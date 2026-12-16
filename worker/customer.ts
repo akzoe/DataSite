@@ -70,18 +70,22 @@ customers.post("/trial",async c=>{
   return c.json({id,amount:100,currency:"TST"},201)
 })
 customers.post("/payments",async c=>{
-  const form=await body(c,z.strictObject({currency,amount:money,nonce}))
+  const form=await body(c,z.strictObject({currency,amount:money,nonce,instructions:z.string().max(800).optional()}))
   requireEnabled(c.env,form.currency)
   const {id:uid}=c.var.member,db=c.env.DB
   const id=uuid()
   const [,found]=await db.batch<Record<string,unknown>>([
     sql(db,`INSERT INTO payments(id,user_id,currency,amount,nonce) SELECT ?,?,?,?,?
-      WHERE (?='TST' OR EXISTS(SELECT 1 FROM settings WHERE currency=? AND active=1))
+      WHERE (?='TST' OR EXISTS(SELECT 1 FROM settings WHERE currency=? AND active=1
+        AND instructions=coalesce(?,instructions)))
       AND (SELECT count(*) FROM payments WHERE user_id=? AND state='pending')<5
-      ON CONFLICT(user_id,nonce) DO NOTHING`,id,uid,form.currency,form.amount,form.nonce,form.currency,form.currency,uid),
+      ON CONFLICT(user_id,nonce) DO NOTHING`,id,uid,form.currency,form.amount,form.nonce,form.currency,form.currency,form.instructions??null,uid),
     sql(db,"SELECT id,currency,amount,state FROM payments WHERE user_id=? AND nonce=?",uid,form.nonce)
   ])
   const payment=found.results[0]
+  if(!payment&&form.instructions!==undefined&&await sql(db,
+    "SELECT 1 FROM settings WHERE currency=? AND instructions IS NOT ?",form.currency,form.instructions).first())
+    fail(409,"instructions_changed")
   if(!payment) fail(409,"payment_limit_or_inactive")
   if(payment.currency!==form.currency || payment.amount!==form.amount)fail(409,"idempotency_conflict")
   return c.json(payment,payment.id===id?201:200)

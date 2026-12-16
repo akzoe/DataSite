@@ -30,11 +30,17 @@ ops.post("/settings",async c=>{
   const form=await body(c,z.strictObject({currency:fiat,instructions:z.string().trim().min(4).max(800),active:z.boolean()}))
   if(form.active && c.env.LIVE_CAPABLE!=="yes") fail(409,"live_locked")
   const [saved]=await c.env.DB.batch<Record<string,unknown>>([
-    sql(c.env.DB,`UPDATE settings SET currency=?,instructions=?,active=? WHERE id=1 AND (currency IS NULL OR currency=?) RETURNING id`,
-      form.currency,form.instructions,Number(form.active),form.currency),
+    sql(c.env.DB,`UPDATE settings SET currency=?,instructions=?,active=? WHERE id=1 AND (currency IS NULL OR currency=?)
+      AND (instructions IS ? OR NOT EXISTS (
+        SELECT 1 FROM payments WHERE state='pending' AND currency=settings.currency
+      )) RETURNING id`,
+      form.currency,form.instructions,Number(form.active),form.currency,form.instructions),
     audit(c,form.active?"funding_enabled":"funding_disabled",form.currency)
   ])
-  if(!saved.results.length) fail(409,"fixed_currency")
+  if(!saved.results.length) {
+    const unit=await c.env.DB.prepare("SELECT currency FROM settings WHERE id=1").first<string>("currency")
+    fail(409,unit===form.currency?"pending_transfers":"fixed_currency")
+  }
   return c.json({ok:true})
 })
 

@@ -82,7 +82,7 @@ export function Dashboard({profile,refresh}:{profile:Profile;refresh:()=>Promise
     {modal==="deposit"&&settings&&<Modal title="申请充值" description="提交后会获得申请编号。请按下方说明转账并备注编号，运营人员核实到账后入账。" onClose={()=>set(null)}>
       <p className="mb-4 rounded-lg bg-slate-50 p-4 text-sm leading-6 break-words whitespace-pre-line">{settings.instructions}</p>
       <Form caption="提交充值申请" submit={async form=>{
-        const result=await api<{id:string}>("/api/me/payments",{currency:settings.currency,amount:minor(str(form,"amount")),nonce:id.current})
+        const result=await api<{id:string}>("/api/me/payments",{currency:settings.currency,amount:minor(str(form,"amount")),nonce:id.current,instructions:settings.instructions})
         show("充值申请");await done("申请已提交。请在转账时备注 "+result.id)
       }}><Money title={"金额 · "+settings.currency}/></Form>
     </Modal>}

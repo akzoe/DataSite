@@ -34,6 +34,8 @@ const messages:Record<string,string>={
   test_source_public_only:"测试数据源只允许公开接口。",currency_not_configured:"请先设置正式币种。",
   slug_taken_or_source_unknown:"路径已使用或数据源不存在。",rights_required:"请先确认数据使用权限。",
   payment_mismatch:"到账金额或币种与申请不符。",duplicate_receipt:"此流水号已入账，请重新核实。",
+  pending_transfers:"请先处理所有待审的正式充值，再更换收款说明。可保留原说明并暂停收款。",
+  instructions_changed:"收款说明已更新，本次申请未提交。请勿转账，刷新后重新核对。",
   already_reviewed:"该笔申请已有审核结论。",self_review:"不能审核自己的正式充值。"
 }
 export class ServerError extends Error {
