@@ -8,15 +8,17 @@ export async function setup(t,{live=true,browser=false}={}){
   const out=resolve(".cloudflare/output/v1/workers/default")
   const observed=[]
   const cost={limit:4000,period:60}
-  const mf=new Miniflare({
-    modules:true,scriptPath:out+"/bundle/index.js",
-    compatibilityDate:"2026-12-10",compatibilityFlags:["nodejs_compat"],host:"127.0.0.1",
-    d1Databases:["DB"],
-    bindings:{AUTH_SECRET:randomBytes(32).toString("base64url"),DATA_KEY:randomBytes(32).toString("base64url"),
-      UPSTREAM_HOSTS:"api.example.org",LIVE_CAPABLE:live?"yes":"no"},
-    ratelimits:{AUTH_LIMIT:{namespace_id:"93625",simple:cost},API_LIMIT:{namespace_id:"93626",simple:cost}},
-    ...browser?{assets:{directory:out+"/assets",run_worker_first:["/api/*","/v1/*"],routerConfig:{has_user_worker:true},assetConfig:{not_found_handling:"single-page-application"}}}:{},
-    outboundService:async req=>{
+  const modulesRoot=out+"/bundle"
+  const modules=Object.fromEntries(readdirSync(modulesRoot,{recursive:true}).filter(f=>f.endsWith(".js")).map(f=>[f,{type:"esm",contents:readFileSync(modulesRoot+"/"+f,"utf8")}]))
+  const env={
+    DB:{type:"d1",id:"DB"},
+    AUTH_SECRET:{type:"text",value:randomBytes(32).toString("base64url")},
+    DATA_KEY:{type:"text",value:randomBytes(32).toString("base64url")},
+    UPSTREAM_HOSTS:{type:"text",value:"api.example.org"},LIVE_CAPABLE:{type:"text",value:live?"yes":"no"},
+    AUTH_LIMIT:{type:"rate-limit",namespace:"93625",simple:cost},
+    API_LIMIT:{type:"rate-limit",namespace:"93626",simple:cost}
+  }
+  const outbound=async req=>{
       const u=new URL(req.url)
       observed.push({url:u.href,auth:req.headers.get("authorization"),cookie:req.headers.has("cookie")})
       const value=u.searchParams.get("q")??"data"
@@ -30,7 +32,13 @@ export async function setup(t,{live=true,browser=false}={}){
       if(value==="empty")return json({other:1})
       if(value==="error")return json({error:"unsuitable",data:{}})
       return json({data:value,sequence:observed.length})
-    }
+  }
+  const mf=new Miniflare({
+    host:"127.0.0.1",cf:false,enableDevRegistry:false,logRequests:false,
+    workers:[{config:{name:"datasite",compatibilityDate:"2026-12-10",compatibilityFlags:["nodejs_compat"],
+      manifest:{mainModule:"index.js",modulesRoot,modules},env,
+      ...browser?{assets:{directory:out+"/assets",hasUserWorker:true,runWorkerFirst:["/api/*","/v1/*"],notFoundHandling:"single-page-application"}}:{}
+    },dev:{outboundService:{type:"fetcher",handler:outbound}}}]
   })
   t.after(()=>mf.dispose())
   const url=(await mf.ready).origin
