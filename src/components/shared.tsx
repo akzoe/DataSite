@@ -1,4 +1,4 @@
-import {useId,useRef,useState,type ReactNode,type FormEvent,type ComponentProps} from "react"
+import {cloneElement,isValidElement,useId,useRef,useState,type ReactNode,type FormEvent,type ComponentProps} from "react"
 import * as Dialog from "@radix-ui/react-dialog"
 import {Check,Copy,X,AlertCircle,Inbox,Download} from "lucide-react"
 import {Button} from "@/components/ui/button"
@@ -57,8 +57,10 @@ export function Form({children,submit,caption,destructive=false,secondary,classN
 export function Field({title,hint,children,...props}:ComponentProps<typeof Input>&{title:string;hint?:string;children?:ReactNode}){
   const id=useId()
   return <div className="space-y-2">
-    {children?<label className="block space-y-2"><span className="block text-sm font-medium">{title}</span>{children}</label>:
-      <><Label htmlFor={id}>{title}</Label><Input id={id} aria-describedby={hint?id+"-hint":undefined} required {...props}/></>}
+    <Label htmlFor={id}>{title}</Label>
+    {isValidElement<{id:string;"aria-describedby"?:string}>(children)?
+      cloneElement(children,{id,"aria-describedby":hint?id+"-hint":undefined}):
+      <Input id={id} aria-describedby={hint?id+"-hint":undefined} required {...props}/>}
     {hint&&<div id={id+"-hint"} className="text-xs leading-5 text-slate-600">{hint}</div>}
   </div>
 }
