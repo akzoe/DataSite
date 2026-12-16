@@ -18,7 +18,7 @@ ops.get("/",async c=>{
     db.prepare(`SELECT p.*,s.name AS source,s.attribution,s.parameter,s.field FROM products p JOIN sources s ON s.id=p.source_id
       ORDER BY p.created_at DESC,p.rowid DESC`),
     db.prepare(`SELECT p.*,u.email FROM payments p JOIN user u ON p.user_id=u.id WHERE nonce<>'TRIAL'
-      ORDER BY (state='pending') DESC,CASE WHEN state='pending' THEN created_at END ASC,reviewed_at DESC LIMIT 100`),
+      ORDER BY (state='pending') DESC,CASE WHEN state='pending' THEN p.created_at END ASC,reviewed_at DESC LIMIT 100`),
     db.prepare("SELECT * FROM audit ORDER BY seq DESC LIMIT 50"),
     db.prepare(`SELECT id,slug,currency,price,created_at,user_id FROM calls WHERE state='reserved' ORDER BY created_at LIMIT 50`)
   ])
