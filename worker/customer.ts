@@ -1,0 +1,81 @@
+import {Hono} from "hono"
+import {z} from "zod"
+import {body,type Ctx,type Site,currency,digest,fail,label,money,nonce,sql,token,uuid} from "./common"
+
+export const customers=new Hono<Site>()
+
+export async function catalog(c:Ctx){
+  const [items,settings]=await c.env.DB.batch<Record<string,unknown>>([
+    c.env.DB.prepare(`SELECT p.slug,p.title,p.description,p.price,p.currency,s.name AS source,s.attribution,s.parameter,s.field
+      FROM products p JOIN sources s ON s.id=p.source_id WHERE p.published=1
+        AND (p.currency='TST' OR EXISTS (SELECT 1 FROM settings WHERE currency=p.currency AND active=1))
+      ORDER BY p.currency,p.created_at,p.slug`),
+    c.env.DB.prepare("SELECT currency FROM settings WHERE active=1")
+  ])
+  return c.json({products:items.results,currency:settings.results[0]?.currency??null})
+}
+
+customers.get("/",async c=>{
+  const member=c.var.member
+  const db=c.env.DB
+  const mine=(query:string)=>sql(db,query,member.id)
+  const [wallets,keys,payments,calls,ledger,settings]=await db.batch<Record<string,unknown>>([
+    mine("SELECT currency,available,held FROM wallets WHERE user_id=?"),
+    mine("SELECT id,label,prefix,currency,created_at,revoked_at FROM api_keys WHERE user_id=? ORDER BY revoked_at IS NULL DESC,created_at DESC,rowid DESC LIMIT 50"),
+    mine(`SELECT id,currency,amount,state,created_at,reviewed_at,note,nonce='TRIAL' AS trial
+      FROM payments WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 50`),
+    mine(`SELECT id,slug,key_id,currency,price,state,failure,created_at,finished_at,
+      CASE WHEN state='succeeded' THEN price ELSE 0 END AS charged FROM calls
+      WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 50`),
+    mine("SELECT * FROM ledger WHERE user_id=? ORDER BY seq DESC LIMIT 50"),
+    db.prepare("SELECT currency,instructions FROM settings WHERE active=1")
+  ])
+  return c.json({member,wallets:wallets.results,keys:keys.results,payments:payments.results,calls:calls.results,
+    ledger:ledger.results,settings:settings.results[0]??null})
+})
+
+customers.post("/keys",async c=>{
+  const form=await body(c,z.strictObject({label:label(40),currency}))
+  const key=token(form.currency==="TST"?"ds_test_":"ds_live_")
+  const id=uuid(),uid=c.var.member.id
+  const saved=await sql(c.env.DB,`INSERT INTO api_keys(id,user_id,label,prefix,digest,currency)
+    SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM api_keys WHERE user_id=? AND revoked_at IS NULL)<12
+    AND (?='TST' OR EXISTS (SELECT 1 FROM settings WHERE currency=? AND active=1)) RETURNING id`,
+    id,uid,form.label,key.slice(0,14),digest(key),form.currency,uid,form.currency,form.currency).first()
+  if(!saved) fail(409,"key_limit_or_inactive")
+  return c.json({id,key},201)
+})
+customers.delete("/keys/:id",async c=>{
+  const id=z.uuid().parse(c.req.param("id"))
+  const revoked=await sql(c.env.DB,`UPDATE api_keys SET revoked_at=coalesce(revoked_at,unixepoch())
+    WHERE id=? AND user_id=? RETURNING id`,id,c.var.member.id).first()
+  if(!revoked) fail(404,"key_not_found")
+  return c.json({ok:true})
+})
+customers.post("/trial",async c=>{
+  const id=uuid(),uid=c.var.member.id,db=c.env.DB
+  const [,credited]=await db.batch<Record<string,unknown>>([
+    sql(db,`INSERT INTO payments(id,user_id,currency,amount,nonce) VALUES(?,?,'TST',100,'TRIAL')
+      ON CONFLICT(user_id,nonce) DO NOTHING`,id,uid),
+    sql(db,`UPDATE payments SET state='approved',reviewer=?,reference='TRIAL-'||user_id,reviewed_at=unixepoch()
+      WHERE id=? AND state='pending' RETURNING id`,uid,id)
+  ])
+  if(!credited.results.length) fail(409,"trial_claimed")
+  return c.json({id,amount:100,currency:"TST"},201)
+})
+customers.post("/payments",async c=>{
+  const form=await body(c,z.strictObject({currency,amount:money,nonce}))
+  const {id:uid}=c.var.member,db=c.env.DB
+  const id=uuid()
+  const [,found]=await db.batch<Record<string,unknown>>([
+    sql(db,`INSERT INTO payments(id,user_id,currency,amount,nonce) SELECT ?,?,?,?,?
+      WHERE (?='TST' OR EXISTS(SELECT 1 FROM settings WHERE currency=? AND active=1))
+      AND (SELECT count(*) FROM payments WHERE user_id=? AND state='pending')<5
+      ON CONFLICT(user_id,nonce) DO NOTHING`,id,uid,form.currency,form.amount,form.nonce,form.currency,form.currency,uid),
+    sql(db,"SELECT id,currency,amount,state FROM payments WHERE user_id=? AND nonce=?",uid,form.nonce)
+  ])
+  const payment=found.results[0]
+  if(!payment) fail(409,"payment_limit_or_inactive")
+  if(payment.currency!==form.currency || payment.amount!==form.amount)fail(409,"idempotency_conflict")
+  return c.json(payment,payment.id===id?201:200)
+})

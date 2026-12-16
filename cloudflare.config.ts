@@ -11,6 +11,7 @@ export default defineConfig({
     assets: {notFoundHandling: "single-page-application", runWorkerFirst: ["/api/*", "/v1/*"]},
     env: {
       DB: bindings.d1({id:"c79de75a-93fa-4190-8491-b2798d366f31", name:"datasite-production"}),
+      LIVE_CAPABLE: bindings.text(process.env.DATASITE_WORKERS_PAID==="1"?"yes":"no"),
       AUTH_SECRET: bindings.secret(),
       DATA_KEY: bindings.secret(),
       UPSTREAM_HOSTS: bindings.text("earthquake.usgs.gov,api.worldbank.org"),

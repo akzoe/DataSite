@@ -1,4 +1,49 @@
-import {Hono} from 'hono'
-const app = new Hono<{Bindings:Env}>()
-app.get('/api/health',async c=>c.json({ready:!!(await c.env.DB.prepare("SELECT 1").first())}))
-export default {fetch: app.fetch, scheduled:async()=>{}} satisfies ExportedHandler<Env>
+import {Hono} from "hono"
+import {ZodError} from "zod"
+import {type Site,Problem,fail} from "./common"
+import {access,operatorOnly,signedIn} from "./auth"
+import {catalog,customers} from "./customer"
+import {ops} from "./operations"
+import {consume,recover} from "./gateway"
+
+const app=new Hono<Site>()
+app.use("*",async (c,next)=>{
+  c.header("Cache-Control","private, no-store")
+  c.header("X-Content-Type-Options","nosniff")
+  c.header("Referrer-Policy","no-referrer")
+  c.header("Content-Security-Policy","default-src 'none'; frame-ancestors 'none'")
+  const {origin,search}=new URL(c.req.url)
+  if(search) fail(400,"query_not_supported")
+  if(c.req.method!=="GET" && c.req.path.startsWith("/api/") && c.req.header("origin")!==origin) fail(403,"origin_required")
+  if(c.req.path.startsWith("/v1/") || c.req.path.startsWith("/api/")){
+    const ip=c.req.header("cf-connecting-ip")??"local"
+    if(!(await c.env.API_LIMIT.limit({key:"traffic:"+ip})).success)fail(429,"rate_limited")
+  }
+  return next()
+})
+app.get("/api/health",async c=>{
+  const ready=!!(c.env.AUTH_SECRET&&c.env.DATA_KEY&&await c.env.DB.prepare("SELECT id FROM settings WHERE id=1").first())
+  return c.json({ready},ready?200:503)
+})
+app.get("/api/catalog",catalog)
+app.route("/api/auth",access)
+app.use("/api/me/*",signedIn)
+app.route("/api/me",customers)
+app.use("/api/ops/*",signedIn,operatorOnly)
+app.route("/api/ops",ops)
+app.post("/v1/:slug",consume)
+app.notFound(c=>c.json({error:"not_found"},404))
+app.onError((e,c)=>{
+  if(e instanceof Problem)return c.json({error:e.code},e.status)
+  if(e instanceof ZodError)return c.json({error:"invalid_input",field:e.issues[0]?.path.join(".")},400)
+  console.error(JSON.stringify({event:"request_error",type:e.name,ray:c.req.header("cf-ray")}))
+  return c.json({error:c.req.path.startsWith("/v1/")?"retry_same_key":"service_unavailable"},503)
+})
+
+export default {
+  fetch:app.fetch,
+  async scheduled(_event,env){
+    const result=await recover(env.DB)
+    if(result.released) console.warn(JSON.stringify({event:"expired_holds",...result}))
+  }
+} satisfies ExportedHandler<Env>
