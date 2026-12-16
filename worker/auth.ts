@@ -1,0 +1,74 @@
+import {betterAuth} from "better-auth/minimal"
+import {drizzleAdapter} from "better-auth/adapters/drizzle"
+import {drizzle} from "drizzle-orm/d1"
+import {createHmac,timingSafeEqual} from "node:crypto"
+import {Buffer} from "node:buffer"
+import {createMiddleware} from "hono/factory"
+import {Hono} from "hono"
+import {z} from "zod"
+import {type Ctx,type Site,body,fail,label,sql,token} from "./common"
+import * as schema from "./schema"
+
+function auth(c:Ctx){
+  const origin=new URL(c.req.url).origin
+  const secret=c.env.AUTH_SECRET
+  if(!secret || secret.length<32) fail(503,"auth_unavailable")
+  const verifier=(key:string)=>createHmac("sha256",secret).update("access/v1:"+key).digest()
+  return betterAuth({
+    appName:"DataSite",baseURL:origin,secret,database:drizzleAdapter(drizzle(c.env.DB,{schema}),{provider:"sqlite",schema}),
+    logger:{disabled:true},session:{expiresIn:86400,disableSessionRefresh:true},
+    advanced:{useSecureCookies:origin.startsWith("https:"),cookiePrefix:"datasite",defaultCookieAttributes:{sameSite:"lax",httpOnly:true}},
+    emailAndPassword:{enabled:true,password:{
+      // Registration only accepts server-generated 256-bit login keys. Never expose the password endpoints.
+      hash:async key=>verifier(key).toString("hex"),
+      verify:async({hash,password})=>timingSafeEqual(Buffer.from(hash,"hex"),verifier(password))
+    }}
+  })
+}
+
+const email=z.email().max(200).transform(v=>v.toLowerCase())
+const login=z.string().regex(/^ds_login_[\w-]{43}$/)
+
+function cookies(c:Ctx,response:Response){
+  for(const cookie of response.headers.getSetCookie()) c.header("Set-Cookie",cookie,{append:true})
+}
+export const access=new Hono<Site>()
+access.use("*",async(c,next)=>{
+  const ip=c.req.header("cf-connecting-ip")??"local"
+  if(!(await c.env.AUTH_LIMIT.limit({key:"auth:"+ip})).success) fail(429,"rate_limited")
+  return next()
+})
+access.post("/register",async c=>{
+  const input=await body(c,z.strictObject({name:label(60),email}))
+  const key=token("ds_login_")
+  const response=await auth(c).api.signUpEmail({body:{...input,password:key},headers:c.req.raw.headers,asResponse:true})
+  if(!response.ok) fail(response.status>=500?503:409,response.status>=500?"auth_unavailable":"registration_failed")
+  cookies(c,response)
+  return c.json({loginKey:key},201)
+})
+access.post("/login",async c=>{
+  const input=await body(c,z.strictObject({email,loginKey:login}))
+  const response=await auth(c).api.signInEmail({body:{email:input.email,password:input.loginKey},headers:c.req.raw.headers,asResponse:true})
+  if(!response.ok) fail(response.status>=500?503:401,response.status>=500?"auth_unavailable":"invalid_login")
+  cookies(c,response)
+  return c.json({ok:true})
+})
+access.post("/logout",async c=>{
+  const response=await auth(c).api.signOut({headers:c.req.raw.headers,asResponse:true})
+  if(!response.ok) fail(503,"logout_failed")
+  cookies(c,response)
+  return c.json({ok:true})
+})
+
+export const signedIn=createMiddleware<Site>(async(c,next)=>{
+  const current=await auth(c).api.getSession({headers:c.req.raw.headers})
+  if(!current) fail(401,"login_required")
+  const {id,email,name}=current.user
+  const operator=!!await sql(c.env.DB,"SELECT 1 FROM operators WHERE user_id=?",id).first()
+  c.set("member",{id,email,name,operator})
+  return next()
+})
+export const operatorOnly=createMiddleware<Site>(async(c,next)=>{
+  if(!c.var.member.operator) fail(403,"operator_required")
+  return next()
+})
