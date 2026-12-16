@@ -134,3 +134,49 @@ test("A test deployment cannot use previously enabled live settings",async t=>{
   await client().call("places",key,randomUUID(),{value:"abc"},409)
   assert.equal(observed.length,0)
 })
+
+test("Replaying after 24 hours returns the original charge with 410, before and after cache cleanup",async t=>{
+  const {admin,user,id,first,exec,observed,call}=await scenario(t)
+  await user.post("/api/me/trial",{},201)
+  const nonce=randomUUID()
+  const {createHash}=await import("node:crypto")
+  const fp=createHash("sha256").update(JSON.stringify([id,"places","Paris"])).digest("hex")
+  await exec(`INSERT INTO calls(id,user_id,key_id,currency,slug,price,nonce,fingerprint,created_at)
+    VALUES('archived',?,?,'TST','places',10,?,?,unixepoch()-86410)`,user.id,id,nonce,fp)
+  await exec("UPDATE calls SET state='succeeded',result='unavailable',finished_at=unixepoch()-86400 WHERE id='archived'")
+  const replay=async()=>{
+    const r=await call(nonce,"Paris",410)
+    assert.equal(r.headers.get("idempotency-replayed"),"true")
+    assert.deepEqual(r.body,{error:"result_expired",requestId:"archived",charged:10,currency:"TST"})
+    assert.equal(observed.length,0)
+    assert.deepEqual(await first("SELECT available,held,(SELECT count(*) FROM ledger WHERE kind='capture') captures FROM wallets"),
+      {available:90,held:0,captures:1})
+  }
+  await replay()
+  assert.equal((await admin.post("/api/ops/recover",{})).pruned,1)
+  await replay()
+})
+
+test("A backlog of 105 expired holds drains in two batches without touching fresh orders or sessions",async t=>{
+  const {admin,user,id,exec,first}=await scenario(t,1)
+  const funding=await user.post('/api/me/payments',{amount:107,currency:'TST',nonce:randomUUID()},201)
+  await admin.post('/api/ops/payments/'+funding.id,{state:'approved',currency:'TST',amount:107,reference:'DEMO-105'})
+  await exec(`WITH RECURSIVE rows(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM rows WHERE n<106)
+    INSERT INTO calls(id,user_id,key_id,currency,slug,price,nonce,fingerprint,created_at)
+    SELECT 'call-'||n,?,?,'TST','places',1,'interruption-'||n,'fixture',unixepoch()-CASE WHEN n=106 THEN 1 ELSE n+120 END FROM rows`,user.id,id)
+  await exec(`INSERT INTO session(id,user_id,token,expires_at,created_at,updated_at)
+    VALUES('old',?,'fixture-session',(unixepoch()-1)*1000,0,0)`,user.id)
+  const check=()=>first(`SELECT available,held,
+    (SELECT count(*) FROM calls WHERE state='reserved') reserved,
+    (SELECT count(*) FROM ledger WHERE kind='release') released FROM wallets`)
+  assert.deepEqual(await check(),{available:1,held:106,reserved:106,released:0})
+  assert.equal((await admin.get('/api/ops/reconcile')).more,true)
+  assert.deepEqual(await admin.post('/api/ops/recover',{}),{released:100,pruned:0,sessions:1})
+  assert.deepEqual(await check(),{available:101,held:6,reserved:6,released:100})
+  assert.equal((await admin.get('/api/ops/reconcile')).issues.length,5)
+  assert.deepEqual(await admin.post('/api/ops/recover',{}),{released:5,pruned:0,sessions:0})
+  assert.deepEqual(await check(),{available:106,held:1,reserved:1,released:105})
+  assert.equal((await first("SELECT id FROM calls WHERE state='reserved'")).id,"call-106")
+  assert.equal((await user.get('/api/me')).wallets[0].held,1)
+  assert.ok((await admin.get('/api/ops/reconcile')).ok)
+})
