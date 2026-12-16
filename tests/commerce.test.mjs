@@ -1,120 +1,163 @@
-import {test} from "node:test"
-import assert from "node:assert/strict"
-import {setup,product} from "./fixture.mjs"
-import {randomBytes,randomUUID} from "node:crypto"
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { setup, product } from './fixture.mjs'
+import { randomBytes, randomUUID } from 'node:crypto'
 
-test("Workers, D1, Better Auth and the manual payment workflow",async t=>{
-  const {client,register,first,observed}=await setup(t)
-  const visitor=client()
-  await visitor.get("/api/health")
-  await visitor.get("/api/me",401)
-  const admin=await register("operator",true)
-  const customer=await register("customer")
-  const bystander=await register("second")
-  await customer.get("/api/ops",403)
-  await customer.post("/api/auth/logout",{})
-  await customer.get("/api/me",401)
-  await customer.post("/api/auth/login",{email:customer.email,loginKey:customer.loginKey})
-  assert.equal((await customer.get("/api/me")).member.id,customer.id)
-  const settings={currency:"HKD",instructions:"Verify the deposit with the bank.",active:true}
-  await admin.post("/api/ops/settings",settings)
-  await admin.post("/api/ops/settings",{...settings,currency:"USD"},409)
-  const secret=randomBytes(30).toString("hex")
-  const sourceId=await product(admin,{currency:"HKD",auth:{header:"Bearer",key:secret}})
-  assert.ok(!(await first("SELECT credential FROM sources WHERE id=?",sourceId)).credential.includes(secret))
-  assert.ok(!JSON.stringify(await admin.get("/api/ops")).includes(secret))
-  const catalog=await visitor.get("/api/catalog")
-  assert.equal(catalog.products.length,1)
-  assert.ok(!JSON.stringify(catalog).includes("api.example.org"))
-  const form={amount:100,currency:"HKD",nonce:randomUUID()}
-  const payment=await customer.post("/api/me/payments",form,201)
-  assert.equal((await customer.post("/api/me/payments",form)).id,payment.id)
-  await customer.post("/api/me/payments",{...form,amount:120},409)
-  const review="/api/ops/payments/"+payment.id
-  const decision={amount:100,currency:"HKD",state:"approved",reference:"bank-123456"}
-  await customer.post(review,decision,403)
-  await admin.post(review,{...decision,amount:101},409)
-  assert.equal((await customer.get("/api/me")).wallets.length,0)
-  const answers=await Promise.all(Array.from({length:10},()=>admin.post(review,decision)))
-  assert.equal(answers.filter(d=>!d.replayed).length,1)
-  assert.equal((await first("SELECT count(*) n FROM ledger")).n,1)
-  const another=await bystander.post("/api/me/payments",{...form,nonce:randomUUID()},201)
-  await admin.post("/api/ops/payments/"+another.id,{...decision,reference:decision.reference.toUpperCase()},409)
-  await admin.post("/api/ops/payments/"+another.id,{state:"rejected",note:"No matching transfer"})
-  const {id,key}=await customer.post("/api/me/keys",{currency:"HKD",label:"Server"},201)
-  await bystander.del("/api/me/keys/"+id,404)
-  const received=await visitor.call("places",key,randomUUID(),{value:"Rome"},200)
-  assert.equal(received.body.data.data,"Rome")
-  assert.equal(received.body.charged,3)
-  assert.equal(observed.length,1)
-  assert.equal(observed[0].auth==="Bearer "+secret,true)
-  assert.equal(observed[0].cookie,false)
-  const profile=await customer.get("/api/me")
-  assert.equal(profile.wallets[0].available,97)
-  assert.equal(profile.wallets[0].held,0)
+test('Workers, D1, Better Auth and the manual payment workflow', async (t) => {
+  const { client, register, first, observed } = await setup(t)
+  const visitor = client()
+  await visitor.get('/api/health')
+  await visitor.get('/api/me', 401)
+  const admin = await register('operator', true)
+  const customer = await register('customer')
+  const bystander = await register('second')
+  await customer.get('/api/ops', 403)
+  await customer.post('/api/auth/logout', {})
+  await customer.get('/api/me', 401)
+  await customer.post('/api/auth/login', { email: customer.email, loginKey: customer.loginKey })
+  assert.equal((await customer.get('/api/me')).member.id, customer.id)
+  const settings = { currency: 'HKD', instructions: 'Verify the deposit with the bank.', active: true }
+  await admin.post('/api/ops/settings', settings)
+  await admin.post('/api/ops/settings', { ...settings, currency: 'USD' }, 409)
+  const secret = randomBytes(30).toString('hex')
+  const sourceId = await product(admin, { currency: 'HKD', auth: { header: 'Bearer', key: secret } })
+  assert.ok(
+    !(await first('SELECT credential FROM sources WHERE id=?', sourceId)).credential.includes(secret),
+  )
+  assert.ok(!JSON.stringify(await admin.get('/api/ops')).includes(secret))
+  const catalog = await visitor.get('/api/catalog')
+  assert.equal(catalog.products.length, 1)
+  assert.ok(!JSON.stringify(catalog).includes('api.example.org'))
+  const form = { amount: 100, currency: 'HKD', nonce: randomUUID() }
+  const payment = await customer.post('/api/me/payments', form, 201)
+  assert.equal((await customer.post('/api/me/payments', form)).id, payment.id)
+  await customer.post('/api/me/payments', { ...form, amount: 120 }, 409)
+  const review = '/api/ops/payments/' + payment.id
+  const decision = { amount: 100, currency: 'HKD', state: 'approved', reference: 'bank-123456' }
+  await customer.post(review, decision, 403)
+  await admin.post(review, { ...decision, amount: 101 }, 409)
+  assert.equal((await customer.get('/api/me')).wallets.length, 0)
+  const answers = await Promise.all(Array.from({ length: 10 }, () => admin.post(review, decision)))
+  assert.equal(answers.filter((d) => !d.replayed).length, 1)
+  assert.equal((await first('SELECT count(*) n FROM ledger')).n, 1)
+  const another = await bystander.post('/api/me/payments', { ...form, nonce: randomUUID() }, 201)
+  await admin.post(
+    '/api/ops/payments/' + another.id,
+    { ...decision, reference: decision.reference.toUpperCase() },
+    409,
+  )
+  await admin.post('/api/ops/payments/' + another.id, {
+    state: 'rejected',
+    note: 'No matching transfer',
+  })
+  const { id, key } = await customer.post('/api/me/keys', { currency: 'HKD', label: 'Server' }, 201)
+  await bystander.del('/api/me/keys/' + id, 404)
+  const received = await visitor.call('places', key, randomUUID(), { value: 'Rome' }, 200)
+  assert.equal(received.body.data.data, 'Rome')
+  assert.equal(received.body.charged, 3)
+  assert.equal(observed.length, 1)
+  assert.equal(observed[0].auth === 'Bearer ' + secret, true)
+  assert.equal(observed[0].cookie, false)
+  const profile = await customer.get('/api/me')
+  assert.equal(profile.wallets[0].available, 97)
+  assert.equal(profile.wallets[0].held, 0)
   assert.ok(!JSON.stringify(profile).includes(key))
-  const other=await bystander.get("/api/me")
-  assert.equal(other.calls.length+other.keys.length+other.wallets.length+other.ledger.length,0)
-  assert.equal((await admin.get("/api/ops/reconcile")).ok,true)
-  assert.equal((await first("SELECT count(*) n FROM audit WHERE action='payment_approved'")).n,1)
-  await customer.del("/api/me/keys/"+id)
-  await visitor.call("places",key,randomUUID(),{value:"Rome"},401)
+  const other = await bystander.get('/api/me')
+  assert.equal(other.calls.length + other.keys.length + other.wallets.length + other.ledger.length, 0)
+  assert.equal((await admin.get('/api/ops/reconcile')).ok, true)
+  assert.equal((await first("SELECT count(*) n FROM audit WHERE action='payment_approved'")).n, 1)
+  await customer.del('/api/me/keys/' + id)
+  await visitor.call('places', key, randomUUID(), { value: 'Rome' }, 401)
 })
 
-test('Unresolved manual transfers keep their original instructions until review, including across a pause', async t=>{
-  const {register,first}=await setup(t)
-  const admin=await register('review',true)
-  const user=await register('member')
-  const active={currency:'HKD',active:true,instructions:'Use account A and quote the transfer number.'}
-  const replacement={...active,instructions:'Use account B after the switchover.'}
-  await admin.post('/api/ops/settings',active)
-  const input={amount:1050,currency:'HKD',nonce:randomUUID(),instructions:active.instructions}
-  const opened=await user.post('/api/me/payments',{amount:input.amount,currency:input.currency,nonce:input.nonce},201)
-  const denied=await admin.post('/api/ops/settings',replacement,409)
-  assert.equal(denied.error,'pending_transfers')
-  assert.equal((await user.get('/api/me')).settings.instructions,active.instructions)
-  await admin.post('/api/ops/settings',{...active,active:false})
-  assert.equal((await user.get('/api/me')).settings,null)
-  assert.equal((await user.post('/api/me/payments',input)).id,opened.id)
-  await user.post('/api/me/payments',{...input,nonce:randomUUID()},409)
-  await admin.post('/api/ops/payments/'+opened.id,{state:'approved',amount:1050,currency:'HKD',reference:'BANK-TICKET-123'})
-  await admin.post('/api/ops/settings',replacement)
-  assert.equal((await user.get('/api/me')).settings.instructions,replacement.instructions)
-  const stale=await user.post('/api/me/payments',{...input,nonce:randomUUID()},409)
-  assert.equal(stale.error,'instructions_changed')
-  assert.deepEqual(await first("SELECT count(*) AS n FROM payments"),{n:1})
-  assert.deepEqual(await first("SELECT available,held FROM wallets"),{available:1050,held:0})
-})
-
-test('A single account has isolated test and live funds, receipts, retry keys and products',async t=>{
-  const {register,client,first,observed}=await setup(t)
-  const admin=await register('operator',true)
-  const user=await register('customer')
-  await admin.post('/api/ops/settings',{currency:'SGD',active:true,instructions:'Local fixture only'})
-  await product(admin,{currency:'SGD',price:72,slug:'formal'})
-  await product(admin,{price:8,slug:'test'})
-  await user.post('/api/me/trial',{},201)
-  const key=async currency=>(await user.post('/api/me/keys',{label:currency,currency},201)).key
-  const [trial,live]=await Promise.all([key('TST'),key('SGD')])
-  const once=randomUUID()
-  const call=(slug,credential,status)=>client().call(slug,credential,once,{value:'SG'},status)
-  await call('formal',trial,404)
-  await call('test',live,404)
-  await call('formal',live,402)
-  assert.equal(observed.length,0)
-  const {id}=await user.post('/api/me/payments',{amount:75,currency:'SGD',nonce:randomUUID()},201)
-  await admin.post('/api/ops/payments/'+id,{state:'approved',amount:75,currency:'SGD',reference:'LOCAL-123456'})
-  const [a,b]=await Promise.all([call('formal',live,200),call('test',trial,200)])
-  assert.equal(a.body.charged,72)
-  assert.equal(b.body.charged,8)
-  assert.notEqual(a.body.requestId,b.body.requestId)
-  assert.deepEqual((await call('test',trial,200)).body,b.body)
-  assert.deepEqual((await call('formal',live,200)).body,a.body)
-  assert.equal(observed.length,2)
-  for(const [currency,available] of [['TST',92],['SGD',3]]){
-    assert.deepEqual(await first('SELECT available,held FROM wallets WHERE currency=?',currency),{available,held:0})
+test('Unresolved manual transfers keep their original instructions until review, including across a pause', async (t) => {
+  const { register, first } = await setup(t)
+  const admin = await register('review', true)
+  const user = await register('member')
+  const active = {
+    currency: 'HKD',
+    active: true,
+    instructions: 'Use account A and quote the transfer number.',
   }
-  const recon=await admin.get('/api/ops/reconcile')
+  const replacement = { ...active, instructions: 'Use account B after the switchover.' }
+  await admin.post('/api/ops/settings', active)
+  const input = { amount: 1050, currency: 'HKD', nonce: randomUUID(), instructions: active.instructions }
+  const opened = await user.post(
+    '/api/me/payments',
+    { amount: input.amount, currency: input.currency, nonce: input.nonce },
+    201,
+  )
+  const denied = await admin.post('/api/ops/settings', replacement, 409)
+  assert.equal(denied.error, 'pending_transfers')
+  assert.equal((await user.get('/api/me')).settings.instructions, active.instructions)
+  await admin.post('/api/ops/settings', { ...active, active: false })
+  assert.equal((await user.get('/api/me')).settings, null)
+  assert.equal((await user.post('/api/me/payments', input)).id, opened.id)
+  await user.post('/api/me/payments', { ...input, nonce: randomUUID() }, 409)
+  await admin.post('/api/ops/payments/' + opened.id, {
+    state: 'approved',
+    amount: 1050,
+    currency: 'HKD',
+    reference: 'BANK-TICKET-123',
+  })
+  await admin.post('/api/ops/settings', replacement)
+  assert.equal((await user.get('/api/me')).settings.instructions, replacement.instructions)
+  const stale = await user.post('/api/me/payments', { ...input, nonce: randomUUID() }, 409)
+  assert.equal(stale.error, 'instructions_changed')
+  assert.deepEqual(await first('SELECT count(*) AS n FROM payments'), { n: 1 })
+  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 1050, held: 0 })
+})
+
+test('A single account has isolated test and live funds, receipts, retry keys and products', async (t) => {
+  const { register, client, first, observed } = await setup(t)
+  const admin = await register('operator', true)
+  const user = await register('customer')
+  await admin.post('/api/ops/settings', {
+    currency: 'SGD',
+    active: true,
+    instructions: 'Local fixture only',
+  })
+  await product(admin, { currency: 'SGD', price: 72, slug: 'formal' })
+  await product(admin, { price: 8, slug: 'test' })
+  await user.post('/api/me/trial', {}, 201)
+  const key = async (currency) =>
+    (await user.post('/api/me/keys', { label: currency, currency }, 201)).key
+  const [trial, live] = await Promise.all([key('TST'), key('SGD')])
+  const once = randomUUID()
+  const call = (slug, credential, status) =>
+    client().call(slug, credential, once, { value: 'SG' }, status)
+  await call('formal', trial, 404)
+  await call('test', live, 404)
+  await call('formal', live, 402)
+  assert.equal(observed.length, 0)
+  const { id } = await user.post(
+    '/api/me/payments',
+    { amount: 75, currency: 'SGD', nonce: randomUUID() },
+    201,
+  )
+  await admin.post('/api/ops/payments/' + id, {
+    state: 'approved',
+    amount: 75,
+    currency: 'SGD',
+    reference: 'LOCAL-123456',
+  })
+  const [a, b] = await Promise.all([call('formal', live, 200), call('test', trial, 200)])
+  assert.equal(a.body.charged, 72)
+  assert.equal(b.body.charged, 8)
+  assert.notEqual(a.body.requestId, b.body.requestId)
+  assert.deepEqual((await call('test', trial, 200)).body, b.body)
+  assert.deepEqual((await call('formal', live, 200)).body, a.body)
+  assert.equal(observed.length, 2)
+  for (const [currency, available] of [
+    ['TST', 92],
+    ['SGD', 3],
+  ]) {
+    assert.deepEqual(await first('SELECT available,held FROM wallets WHERE currency=?', currency), {
+      available,
+      held: 0,
+    })
+  }
+  const recon = await admin.get('/api/ops/reconcile')
   assert.ok(recon.ok)
-  assert.equal(recon.totals.length,2)
+  assert.equal(recon.totals.length, 2)
 })

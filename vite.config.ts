@@ -1,11 +1,11 @@
-import {defineConfig} from 'vite'
+import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import {cloudflare} from '@cloudflare/vite-plugin'
-import {URL,fileURLToPath} from 'node:url'
+import { cloudflare } from '@cloudflare/vite-plugin'
+import { URL, fileURLToPath } from 'node:url'
 
 export default defineConfig({
-  plugins:[react(),tailwindcss(),cloudflare()],
-  resolve:{alias:{"@":fileURLToPath(new URL("./src",import.meta.url))}},
-  build:{minify:true, sourcemap:false},
+  plugins: [react(), tailwindcss(), cloudflare()],
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  build: { minify: true, sourcemap: false },
 })

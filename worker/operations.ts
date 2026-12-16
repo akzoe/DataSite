@@ -1,18 +1,40 @@
-import {Hono} from "hono"
-import {z} from "zod"
-import {body,requireEnabled,type Ctx,type Site,currency,fail,fiat,label,money,seal,slug,sql,uuid} from "./common"
-import {destination,recover} from "./gateway"
+import { Hono } from 'hono'
+import { z } from 'zod'
+import {
+  body,
+  requireEnabled,
+  type Ctx,
+  type Site,
+  currency,
+  fail,
+  fiat,
+  label,
+  money,
+  seal,
+  slug,
+  sql,
+  uuid,
+} from './common'
+import { destination, recover } from './gateway'
 
-export const ops=new Hono<Site>()
-function audit(c:Ctx,action:string,id:string,details:string|null=null){
-  return sql(c.env.DB,`INSERT INTO audit(user_id,action,subject,details) SELECT ?,?,?,? WHERE changes()>0`,
-    c.var.member.id,action,id,details)
+export const ops = new Hono<Site>()
+function audit(c: Ctx, action: string, id: string, details: string | null = null) {
+  return sql(
+    c.env.DB,
+    `INSERT INTO audit(user_id,action,subject,details) SELECT ?,?,?,? WHERE changes()>0`,
+    c.var.member.id,
+    action,
+    id,
+    details,
+  )
 }
 
-ops.get("/",async c=>{
-  const db=c.env.DB
-  const [settings,sources,products,payments,history,holds]=await db.batch<Record<string,unknown>>([
-    db.prepare("SELECT * FROM settings"),
+ops.get('/', async (c) => {
+  const db = c.env.DB
+  const [settings, sources, products, payments, history, holds] = await db.batch<
+    Record<string, unknown>
+  >([
+    db.prepare('SELECT * FROM settings'),
     db.prepare(`SELECT id,name,url,hostname,parameter,field,header,attribution,currency,created_at
       FROM sources ORDER BY created_at DESC,rowid DESC`),
     db.prepare(`SELECT p.*,s.name AS source,s.attribution,s.parameter,s.field FROM products p JOIN sources s ON s.id=p.source_id
@@ -20,121 +42,234 @@ ops.get("/",async c=>{
     db.prepare(`SELECT p.*,u.email FROM payments p JOIN user u ON p.user_id=u.id WHERE nonce<>'TRIAL'
       ORDER BY (state='pending') DESC,CASE WHEN state='pending' THEN currency='TST' END,
         CASE WHEN state='pending' THEN p.created_at END ASC,reviewed_at DESC LIMIT 100`),
-    db.prepare("SELECT * FROM audit ORDER BY seq DESC LIMIT 50"),
-    db.prepare(`SELECT id,slug,currency,price,created_at,user_id FROM calls WHERE state='reserved' ORDER BY created_at LIMIT 50`)
+    db.prepare('SELECT * FROM audit ORDER BY seq DESC LIMIT 50'),
+    db.prepare(
+      `SELECT id,slug,currency,price,created_at,user_id FROM calls WHERE state='reserved' ORDER BY created_at LIMIT 50`,
+    ),
   ])
-  return c.json({settings:settings.results[0],canActivate:c.env.LIVE_CAPABLE==="yes",
-    hosts:c.env.UPSTREAM_HOSTS.split(","),sources:sources.results,products:products.results,
-    payments:payments.results,audit:history.results,holds:holds.results})
+  return c.json({
+    settings: settings.results[0],
+    canActivate: c.env.LIVE_CAPABLE === 'yes',
+    hosts: c.env.UPSTREAM_HOSTS.split(','),
+    sources: sources.results,
+    products: products.results,
+    payments: payments.results,
+    audit: history.results,
+    holds: holds.results,
+  })
 })
-ops.post("/settings",async c=>{
-  const form=await body(c,z.strictObject({currency:fiat,instructions:z.string().trim().min(4).max(800),active:z.boolean()}))
-  if(form.active && c.env.LIVE_CAPABLE!=="yes") fail(409,"live_locked")
-  const [saved]=await c.env.DB.batch<Record<string,unknown>>([
-    sql(c.env.DB,`UPDATE settings SET currency=?,instructions=?,active=? WHERE id=1 AND (currency IS NULL OR currency=?)
+ops.post('/settings', async (c) => {
+  const form = await body(
+    c,
+    z.strictObject({
+      currency: fiat,
+      instructions: z.string().trim().min(4).max(800),
+      active: z.boolean(),
+    }),
+  )
+  if (form.active && c.env.LIVE_CAPABLE !== 'yes') fail(409, 'live_locked')
+  const [saved] = await c.env.DB.batch<Record<string, unknown>>([
+    sql(
+      c.env.DB,
+      `UPDATE settings SET currency=?,instructions=?,active=? WHERE id=1 AND (currency IS NULL OR currency=?)
       AND (instructions IS ? OR NOT EXISTS (
         SELECT 1 FROM payments WHERE state='pending' AND currency=settings.currency
       )) RETURNING id`,
-      form.currency,form.instructions,Number(form.active),form.currency,form.instructions),
-    audit(c,form.active?"funding_enabled":"funding_disabled",form.currency)
+      form.currency,
+      form.instructions,
+      Number(form.active),
+      form.currency,
+      form.instructions,
+    ),
+    audit(c, form.active ? 'funding_enabled' : 'funding_disabled', form.currency),
   ])
-  if(!saved.results.length) {
-    const unit=await c.env.DB.prepare("SELECT currency FROM settings WHERE id=1").first<string>("currency")
-    fail(409,unit===form.currency?"pending_transfers":"fixed_currency")
+  if (!saved.results.length) {
+    const unit = await c.env.DB.prepare('SELECT currency FROM settings WHERE id=1').first<string>(
+      'currency',
+    )
+    fail(409, unit === form.currency ? 'pending_transfers' : 'fixed_currency')
   }
-  return c.json({ok:true})
+  return c.json({ ok: true })
 })
 
-const sourceSchema=z.strictObject({
-  name:label(70),url:z.url().max(700),parameter:z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/).optional(),
-  field:z.string().regex(/^[\w-]{1,50}$/),currency,attribution:label(160),
-  auth:z.strictObject({header:z.enum(["Bearer","X-API-Key"]),key:z.string().regex(/^[!-~]{8,512}$/)}).optional()
+const sourceSchema = z.strictObject({
+  name: label(70),
+  url: z.url().max(700),
+  parameter: z
+    .string()
+    .regex(/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/)
+    .optional(),
+  field: z.string().regex(/^[\w-]{1,50}$/),
+  currency,
+  attribution: label(160),
+  auth: z
+    .strictObject({ header: z.enum(['Bearer', 'X-API-Key']), key: z.string().regex(/^[!-~]{8,512}$/) })
+    .optional(),
 })
-ops.post("/sources",async c=>{
-  const form=await body(c,sourceSchema)
-  const url=destination(c.env,form.url)
-  if(form.parameter && (url.searchParams.has(form.parameter)||/token|secret|key|auth|password/i.test(form.parameter)))fail(400,"invalid_parameter")
-  if(form.currency==="TST" && form.auth) fail(400,"test_source_public_only")
-  const id=uuid()
-  const encrypted=form.auth?await seal(c.env,"source:"+id,form.auth.key):null
-  const [saved]=await c.env.DB.batch<Record<string,unknown>>([
-    sql(c.env.DB,`INSERT INTO sources(id,name,url,hostname,parameter,field,credential,header,attribution,currency)
+ops.post('/sources', async (c) => {
+  const form = await body(c, sourceSchema)
+  const url = destination(c.env, form.url)
+  if (
+    form.parameter &&
+    (url.searchParams.has(form.parameter) || /token|secret|key|auth|password/i.test(form.parameter))
+  )
+    fail(400, 'invalid_parameter')
+  if (form.currency === 'TST' && form.auth) fail(400, 'test_source_public_only')
+  const id = uuid()
+  const encrypted = form.auth ? await seal(c.env, 'source:' + id, form.auth.key) : null
+  const [saved] = await c.env.DB.batch<Record<string, unknown>>([
+    sql(
+      c.env.DB,
+      `INSERT INTO sources(id,name,url,hostname,parameter,field,credential,header,attribution,currency)
       SELECT ?,?,?,?,?,?,?,?,?,? WHERE ?='TST' OR EXISTS(SELECT 1 FROM settings WHERE currency=?) RETURNING id`,
-      id,form.name,url.href,url.hostname,form.parameter??null,form.field,encrypted,form.auth?.header??null,form.attribution,form.currency,
-      form.currency,form.currency),
-    audit(c,"source_created",id,url.hostname)
+      id,
+      form.name,
+      url.href,
+      url.hostname,
+      form.parameter ?? null,
+      form.field,
+      encrypted,
+      form.auth?.header ?? null,
+      form.attribution,
+      form.currency,
+      form.currency,
+      form.currency,
+    ),
+    audit(c, 'source_created', id, url.hostname),
   ])
-  if(!saved.results.length) fail(409,"currency_not_configured")
-  return c.json({id},201)
+  if (!saved.results.length) fail(409, 'currency_not_configured')
+  return c.json({ id }, 201)
 })
-ops.post("/products",async c=>{
-  const form=await body(c,z.strictObject({slug,sourceId:z.uuid(),title:label(70),description:label(260),price:money}))
-  const [saved]=await c.env.DB.batch<Record<string,unknown>>([
-    sql(c.env.DB,`INSERT INTO products(slug,source_id,title,description,price,currency)
+ops.post('/products', async (c) => {
+  const form = await body(
+    c,
+    z.strictObject({
+      slug,
+      sourceId: z.uuid(),
+      title: label(70),
+      description: label(260),
+      price: money,
+    }),
+  )
+  const [saved] = await c.env.DB.batch<Record<string, unknown>>([
+    sql(
+      c.env.DB,
+      `INSERT INTO products(slug,source_id,title,description,price,currency)
       SELECT ?,id,?,?,?,currency FROM sources WHERE id=? ON CONFLICT(slug) DO NOTHING RETURNING slug`,
-      form.slug,form.title,form.description,form.price,form.sourceId),
-    audit(c,"product_created",form.slug,String(form.price))
+      form.slug,
+      form.title,
+      form.description,
+      form.price,
+      form.sourceId,
+    ),
+    audit(c, 'product_created', form.slug, String(form.price)),
   ])
-  if(!saved.results.length) fail(409,"slug_taken_or_source_unknown")
-  return c.json({slug:form.slug},201)
+  if (!saved.results.length) fail(409, 'slug_taken_or_source_unknown')
+  return c.json({ slug: form.slug }, 201)
 })
-ops.post("/products/:slug",async c=>{
-  const name=slug.parse(c.req.param("slug"))
-  const form=await body(c,z.strictObject({published:z.boolean(),rightsConfirmed:z.boolean().optional()}))
-  if(form.published && !form.rightsConfirmed)fail(400,"rights_required")
-  const [changed]=await c.env.DB.batch<Record<string,unknown>>([
-    sql(c.env.DB,"UPDATE products SET published=? WHERE slug=? RETURNING slug",Number(form.published),name),
-    audit(c,form.published?"published_rights_confirmed":"unpublished",name)
+ops.post('/products/:slug', async (c) => {
+  const name = slug.parse(c.req.param('slug'))
+  const form = await body(
+    c,
+    z.strictObject({ published: z.boolean(), rightsConfirmed: z.boolean().optional() }),
+  )
+  if (form.published && !form.rightsConfirmed) fail(400, 'rights_required')
+  const [changed] = await c.env.DB.batch<Record<string, unknown>>([
+    sql(
+      c.env.DB,
+      'UPDATE products SET published=? WHERE slug=? RETURNING slug',
+      Number(form.published),
+      name,
+    ),
+    audit(c, form.published ? 'published_rights_confirmed' : 'unpublished', name),
   ])
-  if(!changed.results.length)fail(404,"unknown_product")
-  return c.json({ok:true})
+  if (!changed.results.length) fail(404, 'unknown_product')
+  return c.json({ ok: true })
 })
 
-const decision=z.discriminatedUnion("state",[
-  z.strictObject({state:z.literal("approved"),amount:money,currency,reference:z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{5,63}$/)}),
-  z.strictObject({state:z.literal("rejected"),note:label(160)})
+const decision = z.discriminatedUnion('state', [
+  z.strictObject({
+    state: z.literal('approved'),
+    amount: money,
+    currency,
+    reference: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9][A-Z0-9_-]{5,63}$/),
+  }),
+  z.strictObject({ state: z.literal('rejected'), note: label(160) }),
 ])
-ops.post("/payments/:id",async c=>{
-  const id=z.uuid().parse(c.req.param("id"))
-  const form=await body(c,decision)
-  const approve=form.state==="approved"
-  const db=c.env.DB
-  const payment=await sql(db,"SELECT user_id,amount,currency,state,reference,note FROM payments WHERE id=?",id).first()
-  if(!payment)fail(404,"payment_missing")
-  if(approve) requireEnabled(c.env,form.currency)
-  if(approve && (payment.amount!==form.amount || payment.currency!==form.currency))fail(409,"payment_mismatch")
-  if(approve && payment.currency!=="TST" && payment.user_id===c.var.member.id)fail(403,"self_review")
-  const reference=approve?form.reference:null
-  const note=approve?null:form.note
-  if(payment.state===form.state && payment.reference===reference && payment.note===note)return c.json({ok:true,replayed:true})
-  if(payment.state!=="pending")fail(409,"already_reviewed")
-  const [changed,,current]=await db.batch<Record<string,unknown>>([
-    sql(db,`UPDATE payments SET state=?,reviewer=?,reference=?,note=?,reviewed_at=unixepoch()
+ops.post('/payments/:id', async (c) => {
+  const id = z.uuid().parse(c.req.param('id'))
+  const form = await body(c, decision)
+  const approve = form.state === 'approved'
+  const db = c.env.DB
+  const payment = await sql(
+    db,
+    'SELECT user_id,amount,currency,state,reference,note FROM payments WHERE id=?',
+    id,
+  ).first()
+  if (!payment) fail(404, 'payment_missing')
+  if (approve) requireEnabled(c.env, form.currency)
+  if (approve && (payment.amount !== form.amount || payment.currency !== form.currency))
+    fail(409, 'payment_mismatch')
+  if (approve && payment.currency !== 'TST' && payment.user_id === c.var.member.id)
+    fail(403, 'self_review')
+  const reference = approve ? form.reference : null
+  const note = approve ? null : form.note
+  if (payment.state === form.state && payment.reference === reference && payment.note === note)
+    return c.json({ ok: true, replayed: true })
+  if (payment.state !== 'pending') fail(409, 'already_reviewed')
+  const [changed, , current] = await db.batch<Record<string, unknown>>([
+    sql(
+      db,
+      `UPDATE payments SET state=?,reviewer=?,reference=?,note=?,reviewed_at=unixepoch()
       WHERE id=? AND state='pending' AND NOT EXISTS(
         SELECT 1 FROM payments other WHERE other.currency=payments.currency AND other.reference=?)
-      RETURNING id`,form.state,c.var.member.id,reference,note,id,reference),
-    audit(c,"payment_"+form.state,id),
-    sql(db,"SELECT state,reference,note FROM payments WHERE id=?",id)
+      RETURNING id`,
+      form.state,
+      c.var.member.id,
+      reference,
+      note,
+      id,
+      reference,
+    ),
+    audit(c, 'payment_' + form.state, id),
+    sql(db, 'SELECT state,reference,note FROM payments WHERE id=?', id),
   ])
-  if(!changed.results.length){
-    const saved=current.results[0]
-    if(saved.state===form.state && saved.reference===reference && saved.note===note)return c.json({ok:true,replayed:true})
-    fail(409,saved.state==="pending"?"duplicate_receipt":"already_reviewed")
+  if (!changed.results.length) {
+    const saved = current.results[0]
+    if (saved.state === form.state && saved.reference === reference && saved.note === note)
+      return c.json({ ok: true, replayed: true })
+    fail(409, saved.state === 'pending' ? 'duplicate_receipt' : 'already_reviewed')
   }
-  return c.json({ok:true,replayed:false})
+  return c.json({ ok: true, replayed: false })
 })
 
-ops.get("/reconcile",async c=>{
-  const db=c.env.DB
-  const [summary,exceptions]=await db.batch<Record<string,unknown>>([
-    db.prepare("SELECT * FROM totals ORDER BY currency"),
-    db.prepare("SELECT * FROM discrepancies LIMIT 51")
+ops.get('/reconcile', async (c) => {
+  const db = c.env.DB
+  const [summary, exceptions] = await db.batch<Record<string, unknown>>([
+    db.prepare('SELECT * FROM totals ORDER BY currency'),
+    db.prepare('SELECT * FROM discrepancies LIMIT 51'),
   ])
-  const ok=!exceptions.results.length && summary.results.every(row=>row.difference===0 && row.held===row.pending)
-  return c.json({ok,totals:summary.results,issues:exceptions.results.slice(0,50),more:exceptions.results.length>50})
+  const ok =
+    !exceptions.results.length &&
+    summary.results.every((row) => row.difference === 0 && row.held === row.pending)
+  return c.json({
+    ok,
+    totals: summary.results,
+    issues: exceptions.results.slice(0, 50),
+    more: exceptions.results.length > 50,
+  })
 })
-ops.post("/recover",async c=>{
-  const result=await recover(c.env.DB)
-  await sql(c.env.DB,"INSERT INTO audit(user_id,action,subject,details) VALUES(?,'recovery','calls',?)",c.var.member.id,JSON.stringify(result)).run()
+ops.post('/recover', async (c) => {
+  const result = await recover(c.env.DB)
+  await sql(
+    c.env.DB,
+    "INSERT INTO audit(user_id,action,subject,details) VALUES(?,'recovery','calls',?)",
+    c.var.member.id,
+    JSON.stringify(result),
+  ).run()
   return c.json(result)
 })
