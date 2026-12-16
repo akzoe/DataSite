@@ -161,3 +161,55 @@ test('A single account has isolated test and live funds, receipts, retry keys an
   assert.ok(recon.ok)
   assert.equal(recon.totals.length, 2)
 })
+
+test('Two operators compete over one bank receipt and opposing decisions on a second application', async (t) => {
+  const { register, first } = await setup(t)
+  const reviewers = await Promise.all([register('reviewer1', true), register('reviewer2', true)])
+  const customers = await Promise.all([register('depositor1'), register('depositor2')])
+  await reviewers[0].post('/api/ops/settings', {
+    currency: 'USD',
+    active: true,
+    instructions: 'Only for isolated testing',
+  })
+  const apply = (customer) =>
+    customer.post('/api/me/payments', { currency: 'USD', amount: 125, nonce: randomUUID() }, 201)
+  const invoices = await Promise.all(customers.map(apply))
+  const decide = (i, id, data) => reviewers[i].request('/api/ops/payments/' + id, 'POST', data)
+  const receipt = { state: 'approved', currency: 'USD', amount: 125, reference: 'UNIQUE-REF-01' }
+  const results = await Promise.all(invoices.map((invoice, i) => decide(i, invoice.id, receipt)))
+  const winner = results.findIndex((r) => r.status === 200)
+  assert.notEqual(winner, -1)
+  const loser = 1 - winner
+  assert.equal(results[loser].status, 409)
+  assert.equal(results[loser].body.error, 'duplicate_receipt')
+  assert.deepEqual(await first('SELECT user_id,currency,available,held FROM wallets'), {
+    user_id: customers[winner].id,
+    currency: 'USD',
+    available: 125,
+    held: 0,
+  })
+  assert.equal((await customers[loser].get('/api/me')).wallets.length, 0)
+  const pending = invoices[loser].id
+  const conflict = await Promise.all([
+    decide(0, pending, { ...receipt, reference: 'UNIQUE-REF-02' }),
+    decide(1, pending, { state: 'rejected', note: 'No matching transfer' }),
+  ])
+  assert.deepEqual(conflict.map((r) => r.status).sort(), [200, 409])
+  assert.equal(conflict.find((r) => r.status === 409).body.error, 'already_reviewed')
+  const approved = conflict[0].status === 200
+  const final = await first(
+    `SELECT state,reviewer,
+    (SELECT count(*) FROM audit WHERE subject=payments.id) decisions,
+    (SELECT count(*) FROM ledger WHERE event_id=payments.id) credits
+    FROM payments WHERE id=?`,
+    pending,
+  )
+  assert.deepEqual(final, {
+    state: approved ? 'approved' : 'rejected',
+    reviewer: reviewers[approved ? 0 : 1].id,
+    decisions: 1,
+    credits: Number(approved),
+  })
+  assert.equal((await first('SELECT sum(available) total FROM wallets')).total, approved ? 250 : 125)
+  assert.ok((await reviewers[1].get('/api/ops/reconcile')).ok)
+})
