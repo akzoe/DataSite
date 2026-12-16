@@ -52,7 +52,7 @@ export function Catalog({products,profile,start,refresh}:Actions){
       </div>
       {list.length===0&&<Empty>{query?<><span>未找到匹配的接口</span><Button variant="outline" onClick={()=>setQuery("")}>清除搜索</Button></>:"暂无已发布的接口"}</Empty>}
     </section>
-    {selected&&<TryApi product={selected} close={()=>setSelected(null)} start={start} profile={profile} refresh={refresh}/>}
+    {selected&&<TryApi key={profile?.member.id} product={selected} close={()=>setSelected(null)} start={start} profile={profile} refresh={refresh}/>}
   </>
 }
 
@@ -74,19 +74,30 @@ function Snippet({p}:{p:Product}){
 }
 function TryApi({product:p,close,profile,start,refresh}:{product:Product;close:()=>void;profile:Profile|null;start:()=>void;refresh:()=>Promise<void>}){
   const [result,setResult]=useState<unknown>()
-  const [retry,setRetry]=useState(false)
-  const nonce=useRef(crypto.randomUUID())
+  const marker="datasite:pending:"+profile?.member.id+":"+p.slug
+  const [pending,remember]=useState<string|null>(()=>{
+    try{return sessionStorage.getItem(marker)}catch{return null}
+  })
+  const nonce=useRef(pending??crypto.randomUUID())
+  function clear(){
+    if(sessionStorage.getItem(marker)===nonce.current)sessionStorage.removeItem(marker)
+    remember(null)
+    nonce.current=crypto.randomUUID()
+  }
   async function submit(form:FormData){
     setResult(null)
+    try{sessionStorage.setItem(marker,nonce.current)}
+    catch{throw new Error("浏览器无法保留请求编号。请启用会话存储，或使用上方命令调用。")}
     try{
       const data=await api("/v1/"+p.slug,p.parameter?{value:str(form,"value")}:{},"POST",{
         Authorization:"Bearer "+str(form,"key"),"Idempotency-Key":nonce.current
       })
-      setResult(data);setRetry(false);nonce.current=crypto.randomUUID()
+      setResult(data);clear()
     }catch(e){
-      const uncertain=!(e instanceof ServerError)||["in_progress","retry_same_key"].includes(e.code)
-      if(!uncertain)nonce.current=crypto.randomUUID()
-      setRetry(uncertain)
+      const definitive=e instanceof ServerError && ["upstream_failed","upstream_timeout","expired_hold","result_expired"].includes(e.code)
+      const rejected=e instanceof ServerError && e.status<500 && e.code!=="in_progress"
+      if(definitive||(!pending&&rejected))clear()
+      else remember(nonce.current)
       throw e
     }finally{void refresh()}
   }
@@ -98,10 +109,13 @@ function TryApi({product:p,close,profile,start,refresh}:{product:Product;close:(
         <p>{p.parameter?"请求体的 value 会作为上游参数 "+p.parameter+" 发送。":"不需要查询参数，请发送空 JSON 对象。"}数据位于 <code>data{Number.isNaN(Number(p.field))?"."+p.field:"["+p.field+"]"}</code>。</p>
       </div>
       <Snippet p={p}/>
-      {hasKey?<Form key={p.slug} submit={submit} caption={retry?"重试原请求":"发送请求 · "+amount(p.price,p.currency)}>
+      {hasKey?<Form key={p.slug} submit={submit} caption={pending?"重试原请求":"发送请求 · "+amount(p.price,p.currency)}>
         <Field title="API 密钥" name="key" type="password" autoComplete="off" placeholder={p.currency==="TST"?"ds_test_…":"ds_live_…"}/>
         {p.parameter&&<Field name="value" title={"参数 · "+p.parameter} maxLength={80}/>}
-        {retry&&<p className="text-sm break-all text-amber-900">请勿更改参数。保留请求编号 {nonce.current}</p>}
+        {pending&&<div className="rounded-md bg-amber-50 p-3 text-sm leading-6 break-all text-amber-950">
+          <p>上次结果未确认。使用原密钥和参数重试，同一编号只扣一次。请求编号 <code>{pending}</code></p>
+          <button type="button" className="mt-2 underline" onClick={clear}>我已核对账本，改用新编号（另行计费）</button>
+        </div>}
       </Form>:<Button onClick={()=>{close();start()}}><KeyRound/>{profile?"去控制台创建密钥":"注册并试用"}</Button>}
       {!!result&&<div role="status"><div className="mb-2 flex items-center gap-1 text-sm text-teal-800"><Check className="size-4"/>请求成功</div><pre className="max-h-72 rounded-lg bg-slate-100 p-4" data-testid="result">{JSON.stringify(result,null,2)}</pre></div>}
     </div>
@@ -120,12 +134,12 @@ export function Docs({products,start,profile}:Actions){
       <section className="space-y-4"><h2 className="text-lg font-semibold">2. 发送请求</h2>
         {item?<><Field title="选择接口"><select value={item.slug} onChange={e=>set(e.target.value)}>{products.map(p=><option key={p.slug} value={p.slug}>{p.title} · {amount(p.price,p.currency)} / 次</option>)}</select></Field>
         <Snippet p={item}/>
-        <p className="guide">{item.parameter?"用 value 传入 "+item.parameter+"，最长 80 个字符。":"请求体为 {}。"} 返回值含 <code>data</code>、来源 <code>source</code>、请求编号 <code>requestId</code>、币种 <code>currency</code> 和扣费 <code>charged</code>。扣费以百分之一单位的整数表示，例如 3 代表 {amount(3,item.currency)}。</p></>:<Empty>暂无已发布接口</Empty>}
+        <p className="guide">{item.parameter?"用 value 传入 "+item.parameter+"，最长 80 个字符。":"请求体为 {}。"} 返回值含 <code>data</code>、来源 <code>source</code>、订单编号 <code>requestId</code>、币种 <code>currency</code> 和扣费 <code>charged</code>。扣费以百分之一单位的整数表示，例如 3 代表 {amount(3,item.currency)}。</p></>:<Empty>暂无已发布接口</Empty>}
       </section>
       <section className="space-y-3"><h2 className="text-lg font-semibold">3. 安全重试和对账</h2>
         <p className="guide">每个新请求使用唯一的 <code>Idempotency-Key</code>，建议使用 UUID。网络中断、收到 503 或 409 in_progress 时，保留原编号、参数和密钥，稍后只重跑 curl 部分。成功结果保留 24 小时，过期后返回 410，同一编号不会再次扣费。</p>
         <ul className="guide space-y-2">{["400 参数有误，检查 JSON 和请求编号。","401 密钥无效或已撤销。402 表示可用余额不足。","404 商品未发布或密钥币种不符。409 idempotency_conflict 表示请求编号已被其他操作占用。","429 调用过于频繁，请稍后重试。502 表示上游失败，冻结金额已退回。"].map(x=><li key={x}>{x}</li>)}</ul>
-        <p className="guide">上游响应上限为 64 KiB，等待上限为 8 秒。中断的冻结记录超过 120 秒后可由后台释放，自动任务每两分钟检查一次。可在控制台用请求编号核对明细。</p>
+        <p className="guide">上游响应上限为 64 KiB，等待上限为 8 秒。中断的冻结记录超过 120 秒后可由后台释放，自动任务每两分钟检查一次。可在控制台用原请求编号或订单编号核对明细。</p>
       </section>
     </div>
   </div>

@@ -29,7 +29,7 @@ customers.get("/",async c=>{
     mine("SELECT id,label,prefix,currency,created_at,revoked_at FROM api_keys WHERE user_id=? ORDER BY revoked_at IS NULL DESC,created_at DESC,rowid DESC LIMIT 50"),
     mine(`SELECT id,currency,amount,state,created_at,reviewed_at,note,nonce='TRIAL' AS trial
       FROM payments WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 50`),
-    mine(`SELECT id,slug,key_id,currency,price,state,failure,created_at,finished_at,
+    mine(`SELECT id,slug,key_id,nonce,currency,price,state,failure,created_at,finished_at,
       CASE WHEN state='succeeded' THEN price ELSE 0 END AS charged FROM calls
       WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 50`),
     mine("SELECT * FROM ledger WHERE user_id=? ORDER BY seq DESC LIMIT 50"),

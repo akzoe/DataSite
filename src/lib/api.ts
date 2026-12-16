@@ -3,7 +3,7 @@ export type Product={slug:string;title:string;description:string;price:number;cu
 export type Wallet={currency:string;available:number;held:number}
 export type Credential={id:string;label:string;prefix:string;currency:string;created_at:number;revoked_at:number|null}
 export type Deposit={id:string;currency:string;amount:number;created_at:number;state:string;note?:string;trial?:number;email?:string;reference?:string}
-export type Call={id:string;currency:string;created_at:number;state:string;slug:string;price:number;failure?:string;charged:number}
+export type Call={id:string;nonce:string;currency:string;created_at:number;state:string;slug:string;price:number;failure?:string;charged:number}
 export type Entry={seq:number;kind:string;currency:string;available_delta:number;held_delta:number;created_at:number;event_id:string}
 export type Profile={
   member:{id:string;name:string;email:string;operator:boolean}

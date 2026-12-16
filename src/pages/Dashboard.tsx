@@ -51,9 +51,9 @@ export function Dashboard({profile,refresh}:{profile:Profile;refresh:()=>Promise
         {["调用记录","账本流水","充值申请"].map(name=><Button key={name} size="sm" variant={tab===name?"secondary":"ghost"} aria-pressed={tab===name} onClick={()=>show(name)}>{name}</Button>)}
         <span className="ml-auto text-xs text-slate-500">最近 50 笔</span>
       </div>
-      {tab==="调用记录"&&(calls.length?<Table head={["时间","接口","状态","实际扣款","请求编号"]}>{calls.map(item=><tr key={item.id}>
+      {tab==="调用记录"&&(calls.length?<Table head={["时间","接口","状态","实际扣款","订单编号","请求编号（Idempotency-Key）"]}>{calls.map(item=><tr key={item.id}>
         <td>{when(item.created_at)}</td><td><code>{item.slug}</code></td><td><State state={item.state}/>{item.failure&&<span className="ml-2 text-xs">{item.failure}</span>}</td>
-        <td>{amount(item.charged,item.currency)}</td><td><code>{item.id}</code></td>
+        <td>{amount(item.charged,item.currency)}</td><td><code>{item.id}</code></td><td><code>{item.nonce}</code></td>
       </tr>)}</Table>:<Empty>还没有调用记录<a href="#catalog" className="text-teal-700 underline">浏览 API 目录</a></Empty>)}
       {tab==="账本流水"&&(ledger.length?<Table head={["时间","类型","可用余额变化","冻结额变化","关联编号"]}>{ledger.map(row=><tr key={row.seq}>
         <td>{when(row.created_at)}</td><td><State state={row.kind}/></td>
