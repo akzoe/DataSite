@@ -74,3 +74,40 @@ test('Reconciliation detects drift even when global wallet sums still match', ()
   assert.equal(db.prepare('SELECT reason FROM discrepancies').get().reason, 'wallet')
   db.close()
 })
+
+test('An isolated SQLite snapshot retains journal guards and rolls back an interrupted write on reopen', async (t) => {
+  const { mkdirSync, mkdtempSync, rmSync } = await import('node:fs')
+  const { backup } = await import('node:sqlite')
+  mkdirSync('tmp', { recursive: true })
+  const folder = mkdtempSync('tmp/restore-')
+  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  const file = folder + '/snapshot.sqlite'
+  const original = fixture()
+  reserve(original, 'unsettled')
+  await backup(original, file)
+  original.close()
+  const pending = new DatabaseSync(file)
+  assert.deepEqual(balance(pending), [2, 3])
+  pending.exec(`BEGIN IMMEDIATE;
+    UPDATE calls SET state='succeeded',finished_at=unixepoch(),result='saved' WHERE state='reserved'`)
+  assert.deepEqual(balance(pending), [2, 0])
+  pending.close()
+  const restored = new DatabaseSync(file)
+  try {
+    assert.equal(restored.prepare('PRAGMA quick_check').get().quick_check, 'ok')
+    assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(), [])
+    assert.deepEqual(balance(restored), [2, 3])
+    assert.equal(restored.prepare("SELECT count(*) n FROM ledger WHERE kind='capture'").get().n, 0)
+    const release = restored.prepare(
+      "UPDATE calls SET state='released',finished_at=unixepoch(),failure='interruption' WHERE state='reserved' AND id='unsettled'",
+    )
+    assert.equal(release.run().changes, 1)
+    assert.equal(release.run().changes, 0)
+    assert.deepEqual(balance(restored), [5, 0])
+    assert.throws(() => reserve(restored, 'unsettled'), /UNIQUE/)
+    assert.throws(() => restored.exec('DELETE FROM ledger'), /immutable_ledger/)
+    clean(restored)
+  } finally {
+    restored.close()
+  }
+})
