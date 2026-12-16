@@ -69,7 +69,7 @@ test('Unresolved manual transfers keep their original instructions until review,
   const replacement={...active,instructions:'Use account B after the switchover.'}
   await admin.post('/api/ops/settings',active)
   const input={amount:1050,currency:'HKD',nonce:randomUUID(),instructions:active.instructions}
-  const opened=await user.post('/api/me/payments',input,201)
+  const opened=await user.post('/api/me/payments',{amount:input.amount,currency:input.currency,nonce:input.nonce},201)
   const denied=await admin.post('/api/ops/settings',replacement,409)
   assert.equal(denied.error,'pending_transfers')
   assert.equal((await user.get('/api/me')).settings.instructions,active.instructions)
