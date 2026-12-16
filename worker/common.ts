@@ -22,6 +22,10 @@ export class Problem extends Error {
 }
 export function fail(status:ContentfulStatusCode, code:string):never {throw new Problem(status,code)}
 
+export function requireEnabled(env:Env,unit:string){
+  if(unit!=="TST" && env.LIVE_CAPABLE!=="yes") fail(409,"live_locked")
+}
+
 export async function readBounded(stream:ReadableStream<Uint8Array>|null,limit:number){
   if(!stream) return ""
   const reader=stream.getReader()

@@ -1,5 +1,5 @@
 import {useRef,useState} from "react"
-import {ArrowRight,Gift,KeyRound,Plus,RefreshCw,Wallet} from "lucide-react"
+import {ArrowRight,Gift,Plus,RefreshCw,Wallet} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {CopyValue,Empty,Field,Form,Modal,Money,Panel,Secret,State,Table,Title} from "@/components/shared"
 import {amount,api,currencyName,minor,str,units,when,type Credential,type Profile} from "@/lib/api"
@@ -34,6 +34,11 @@ export function Dashboard({profile,refresh}:{profile:Profile;refresh:()=>Promise
       })}
     </div>
     {!settings&&<div className="flex gap-2 text-sm leading-6 text-slate-600"><Gift className="mt-1 size-4 shrink-0"/>当前开放测试。正式收款尚未启用，请勿转账。</div>}
+    {settings&&payments.some(p=>p.state==="pending"&&p.currency===settings.currency)&&<section className="rounded-xl border bg-white p-5">
+      <h2 className="font-medium">转账说明 · {settings.currency}</h2>
+      <p className="mt-2 text-sm leading-6 break-words whitespace-pre-line text-slate-600">{settings.instructions}</p>
+      <Button variant="link" className="px-0" onClick={()=>show("充值申请")}>查看充值申请和转账附言</Button>
+    </section>}
     <Panel title="API 密钥" action={<Button onClick={()=>set("key")}><Plus/>创建密钥</Button>}>
       {keys.length?<Table head={["名称","密钥前缀","币种","创建时间","状态","操作"]}>{keys.map(k=><tr key={k.id}>
         <td>{k.label}</td><td><code>{k.prefix}…</code></td><td>{currencyName(k.currency)}</td><td>{when(k.created_at)}</td>

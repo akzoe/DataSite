@@ -1,5 +1,5 @@
 import {z} from "zod"
-import {body,type Ctx,digest,fail,nonce,open,readBounded,seal,slug,sql,uuid} from "./common"
+import {body,requireEnabled,type Ctx,digest,fail,nonce,open,readBounded,seal,slug,sql,uuid} from "./common"
 
 type Source={
   id:string,url:string,parameter:string|null,field:string,credential:string|null,header:string|null,
@@ -74,6 +74,7 @@ export async function consume(c:Ctx){
   }
   const previous=await existing()
   if(previous) return replay(previous)
+  requireEnabled(c.env,unit)
   const source=await sql(db,`SELECT s.*,p.price FROM products p JOIN sources s ON s.id=p.source_id
     WHERE p.slug=? AND p.published=1 AND p.currency=? AND
     (p.currency='TST' OR EXISTS(SELECT 1 FROM settings WHERE currency=p.currency AND active=1))`,product,unit)

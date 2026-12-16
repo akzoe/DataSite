@@ -1,6 +1,6 @@
 import {Hono} from "hono"
 import {z} from "zod"
-import {body,type Ctx,type Site,currency,fail,fiat,label,money,seal,slug,sql,uuid} from "./common"
+import {body,requireEnabled,type Ctx,type Site,currency,fail,fiat,label,money,seal,slug,sql,uuid} from "./common"
 import {destination,recover} from "./gateway"
 
 export const ops=new Hono<Site>()
@@ -94,6 +94,7 @@ ops.post("/payments/:id",async c=>{
   const db=c.env.DB
   const payment=await sql(db,"SELECT user_id,amount,currency,state,reference,note FROM payments WHERE id=?",id).first()
   if(!payment)fail(404,"payment_missing")
+  if(approve) requireEnabled(c.env,form.currency)
   if(approve && (payment.amount!==form.amount || payment.currency!==form.currency))fail(409,"payment_mismatch")
   if(approve && payment.currency!=="TST" && payment.user_id===c.var.member.id)fail(403,"self_review")
   const reference=approve?form.reference:null

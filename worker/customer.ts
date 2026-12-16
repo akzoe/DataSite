@@ -1,6 +1,6 @@
 import {Hono} from "hono"
 import {z} from "zod"
-import {body,type Ctx,type Site,currency,digest,fail,label,money,nonce,sql,token,uuid} from "./common"
+import {body,requireEnabled,type Ctx,type Site,currency,digest,fail,label,money,nonce,sql,token,uuid} from "./common"
 
 export const customers=new Hono<Site>()
 
@@ -12,7 +12,12 @@ export async function catalog(c:Ctx){
       ORDER BY p.currency,p.created_at,p.slug`),
     c.env.DB.prepare("SELECT currency FROM settings WHERE active=1")
   ])
-  return c.json({products:items.results,currency:settings.results[0]?.currency??null})
+  const enabled=c.env.LIVE_CAPABLE==="yes"
+  return c.json({
+    products:items.results.filter(p=>enabled||p.currency==="TST"),
+    currency:enabled?(settings.results[0]?.currency??null):null,
+    sessionPresent:!!c.req.header("cookie")
+  })
 }
 
 customers.get("/",async c=>{
@@ -31,11 +36,12 @@ customers.get("/",async c=>{
     db.prepare("SELECT currency,instructions FROM settings WHERE active=1")
   ])
   return c.json({member,wallets:wallets.results,keys:keys.results,payments:payments.results,calls:calls.results,
-    ledger:ledger.results,settings:settings.results[0]??null})
+    ledger:ledger.results,settings:c.env.LIVE_CAPABLE==="yes"?(settings.results[0]??null):null})
 })
 
 customers.post("/keys",async c=>{
   const form=await body(c,z.strictObject({label:label(40),currency}))
+  requireEnabled(c.env,form.currency)
   const key=token(form.currency==="TST"?"ds_test_":"ds_live_")
   const id=uuid(),uid=c.var.member.id
   const saved=await sql(c.env.DB,`INSERT INTO api_keys(id,user_id,label,prefix,digest,currency)
@@ -65,6 +71,7 @@ customers.post("/trial",async c=>{
 })
 customers.post("/payments",async c=>{
   const form=await body(c,z.strictObject({currency,amount:money,nonce}))
+  requireEnabled(c.env,form.currency)
   const {id:uid}=c.var.member,db=c.env.DB
   const id=uuid()
   const [,found]=await db.batch<Record<string,unknown>>([

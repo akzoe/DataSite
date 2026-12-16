@@ -21,10 +21,11 @@ function App(){
   const refresh=useCallback(async()=>{
     const id=++generation.current
     try{
-      const [items,me]=await Promise.all([api<Data>("/api/catalog"),api<Profile>("/api/me").catch(e=>{
+      const items=await api<Data>("/api/catalog")
+      const me=items.sessionPresent?await api<Profile>("/api/me").catch(e=>{
         if(e instanceof ServerError&&e.status===401)return null
         throw e
-      })])
+      }):null
       if(id===generation.current){list(items);who(me);warn("")}
     }catch(e){if(id===generation.current)warn(describe(e))}
   },[])

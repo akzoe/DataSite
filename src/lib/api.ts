@@ -1,4 +1,4 @@
-export type Catalog={products:Product[];currency:string|null}
+export type Catalog={products:Product[];currency:string|null;sessionPresent:boolean}
 export type Product={slug:string;title:string;description:string;price:number;currency:string;source:string;attribution:string;parameter:string|null;field:string;published?:number}
 export type Wallet={currency:string;available:number;held:number}
 export type Credential={id:string;label:string;prefix:string;currency:string;created_at:number;revoked_at:number|null}
