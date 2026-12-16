@@ -24,16 +24,17 @@ export function OperatorPanel({refresh}:{refresh:()=>Promise<void>}){
   if(!account||!audit)return <div><Feedback error={error}/>{error?<Button onClick={()=>void reload()}>重新加载</Button>:<p role="status">加载运营数据…</p>}</div>
   const {settings,canActivate,hosts,payments,sources,products,holds}=account
   const choices=units(settings.currency)
+  const testReview=modal&&typeof modal==="object"&&"d" in modal&&modal.d.currency==="TST"
   return <div className="space-y-5">
     <Title title="运营管理" text="测试点与正式余额独立结算。" action={<Button variant="outline" onClick={()=>void reload()}><RefreshCw/>刷新</Button>}/>
     <div className="flex flex-wrap gap-1">{sections.map((s,i)=><Button key={s} aria-pressed={i===tab} variant={tab===i?"default":"ghost"} onClick={()=>{change(i);tell("")}}>{s}</Button>)}</div>
     <Feedback error={error}/>
     {!!notice&&<p role="status" className="rounded-lg bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
-    {tab===0&&<Panel title="充值申请" action={<span className="text-sm text-slate-600">优先显示最早的待审申请 · 最多 100 笔</span>}>
+    {tab===0&&<Panel title="充值申请" action={<span className="text-sm text-slate-600">正式待审优先 · 最多 100 笔</span>}>
       {payments.length?<Table head={["申请时间","客户与转账附言","申请金额","状态","审核 / 流水号"]}>{payments.map(d=><tr key={d.id}>
         <td>{when(d.created_at)}</td><td>{d.email}<br/><code>{d.id}</code></td><td>{amount(d.amount,d.currency)}</td>
         <td><State state={d.state}/></td><td>{d.state==="pending"?<div className="flex gap-2">
-          <Button size="sm" onClick={()=>set({d,approve:true})}>核实到账</Button>
+          <Button size="sm" onClick={()=>set({d,approve:true})}>{d.currency==="TST"?"发放测试点":"核实到账"}</Button>
           <Button size="sm" variant="outline" onClick={()=>set({d,approve:false})}>驳回</Button>
         </div>:d.reference||d.note}</td>
       </tr>)}</Table>:<Empty>暂无人工充值申请。客户提交申请后在此核对到账。</Empty>}
@@ -129,15 +130,16 @@ export function OperatorPanel({refresh}:{refresh:()=>Promise<void>}){
         await done(modal.p.published?"已下架。":"已发布。正式商品仅在收款启用后对外开放。")
       }}>{!modal.p.published&&<label className="check"><input required type="checkbox" name="rights"/>我已核对数据源许可、用途和署名。</label>}</Form>
     </Modal>}
-    {modal&&typeof modal==="object"&&"d" in modal&&<Modal confirm title={modal.approve?"核实到账":"驳回申请"} description={modal.d.email+" · "+amount(modal.d.amount,modal.d.currency)} onClose={close}>
-      <Form caption={modal.approve?"确认入账":"确认驳回"} destructive={!modal.approve} submit={async f=>{
+    {modal&&typeof modal==="object"&&"d" in modal&&<Modal confirm title={modal.approve?(testReview?"发放测试点":"核实到账"):"驳回申请"} description={modal.d.email+" · "+amount(modal.d.amount,modal.d.currency)} onClose={close}>
+      <Form caption={modal.approve?(testReview?"确认发放":"确认入账"):"确认驳回"} destructive={!modal.approve} submit={async f=>{
         await api("/api/ops/payments/"+modal.d.id,modal.approve?
           {state:"approved",amount:minor(str(f,"amount")),currency:modal.d.currency,reference:str(f,"reference")}:
           {state:"rejected",note:str(f,"note")})
-        await done(modal.approve?"款项已入账。":"申请已驳回。")
+        await done(modal.approve?(testReview?"测试点已发放。":"款项已入账。"):"申请已驳回。")
       }}>
-        <p className="text-sm break-all">转账附言 · {modal.d.id}</p>
-        {modal.approve?<><Money title={"核实到账金额 · "+currencyName(modal.d.currency)}/><Field title="到账流水号" name="reference" minLength={6} maxLength={64} hint="使用银行的唯一流水号，支持字母、数字、连字符和下划线。"/>
+        <p className="text-sm break-all">{testReview?"测试申请编号":"转账附言"} · {modal.d.id}</p>
+        {modal.approve&&testReview?<><Money title="核实发放数量 · 测试点"/><Field title="测试流水号" name="reference" minLength={6} maxLength={64} hint="填写唯一的模拟编号，支持字母、数字、连字符和下划线。"/>
+          <label className="check"><input type="checkbox" required/>我已核实申请数量。本次只发放测试点，不涉及真实款项。</label></>:modal.approve?<><Money title={"核实到账金额 · "+currencyName(modal.d.currency)}/><Field title="到账流水号" name="reference" minLength={6} maxLength={64} hint="使用银行的唯一流水号，支持字母、数字、连字符和下划线。"/>
           <label className="check"><input type="checkbox" required/><Check className="size-4"/>我已核实到账记录、附言和金额。</label></>:<Field title="驳回原因（客户可见）" name="note" maxLength={160}/>}
       </Form>
     </Modal>}

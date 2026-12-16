@@ -6,6 +6,7 @@ export type Deposit={id:string;currency:string;amount:number;created_at:number;s
 export type Call={id:string;nonce:string;currency:string;created_at:number;state:string;slug:string;price:number;failure?:string;charged:number}
 export type Entry={seq:number;kind:string;currency:string;available_delta:number;held_delta:number;created_at:number;event_id:string}
 export type Profile={
+  trialClaimed:boolean
   member:{id:string;name:string;email:string;operator:boolean}
   wallets:Wallet[];keys:Credential[];payments:Deposit[];calls:Call[];ledger:Entry[]
   settings:{instructions:string;currency:string}|null

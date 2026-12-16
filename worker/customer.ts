@@ -24,19 +24,20 @@ customers.get("/",async c=>{
   const member=c.var.member
   const db=c.env.DB
   const mine=(query:string)=>sql(db,query,member.id)
-  const [wallets,keys,payments,calls,ledger,settings]=await db.batch<Record<string,unknown>>([
+  const [wallets,keys,payments,calls,ledger,settings,trial]=await db.batch<Record<string,unknown>>([
     mine("SELECT currency,available,held FROM wallets WHERE user_id=?"),
     mine("SELECT id,label,prefix,currency,created_at,revoked_at FROM api_keys WHERE user_id=? ORDER BY revoked_at IS NULL DESC,created_at DESC,rowid DESC LIMIT 50"),
     mine(`SELECT id,currency,amount,state,created_at,reviewed_at,note,nonce='TRIAL' AS trial
-      FROM payments WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 50`),
+      FROM payments WHERE user_id=? ORDER BY (state='pending') DESC,created_at DESC,rowid DESC LIMIT 50`),
     mine(`SELECT id,slug,key_id,nonce,currency,price,state,failure,created_at,finished_at,
       CASE WHEN state='succeeded' THEN price ELSE 0 END AS charged FROM calls
       WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 50`),
     mine("SELECT * FROM ledger WHERE user_id=? ORDER BY seq DESC LIMIT 50"),
-    db.prepare("SELECT currency,instructions FROM settings WHERE active=1")
+    db.prepare("SELECT currency,instructions FROM settings WHERE active=1"),
+    mine("SELECT 1 AS claimed FROM payments WHERE user_id=? AND nonce='TRIAL'")
   ])
   return c.json({member,wallets:wallets.results,keys:keys.results,payments:payments.results,calls:calls.results,
-    ledger:ledger.results,settings:c.env.LIVE_CAPABLE==="yes"?(settings.results[0]??null):null})
+    ledger:ledger.results,trialClaimed:trial.results.length>0,settings:c.env.LIVE_CAPABLE==="yes"?(settings.results[0]??null):null})
 })
 
 customers.post("/keys",async c=>{
@@ -78,8 +79,8 @@ customers.post("/payments",async c=>{
     sql(db,`INSERT INTO payments(id,user_id,currency,amount,nonce) SELECT ?,?,?,?,?
       WHERE (?='TST' OR EXISTS(SELECT 1 FROM settings WHERE currency=? AND active=1
         AND instructions=coalesce(?,instructions)))
-      AND (SELECT count(*) FROM payments WHERE user_id=? AND state='pending')<5
-      ON CONFLICT(user_id,nonce) DO NOTHING`,id,uid,form.currency,form.amount,form.nonce,form.currency,form.currency,form.instructions??null,uid),
+      AND (SELECT count(*) FROM payments WHERE user_id=? AND currency=? AND state='pending')<5
+      ON CONFLICT(user_id,nonce) DO NOTHING`,id,uid,form.currency,form.amount,form.nonce,form.currency,form.currency,form.instructions??null,uid,form.currency),
     sql(db,"SELECT id,currency,amount,state FROM payments WHERE user_id=? AND nonce=?",uid,form.nonce)
   ])
   const payment=found.results[0]

@@ -6,7 +6,7 @@ import {amount,api,currencyName,minor,str,units,when,type Credential,type Profil
 import {cn} from "@/lib/utils"
 
 export function Dashboard({profile,refresh}:{profile:Profile;refresh:()=>Promise<void>}){
-  const [modal,set]=useState<"key"|"deposit"|Credential|null>(null)
+  const [modal,set]=useState<"key"|"deposit"|"test-credit"|Credential|null>(null)
   const [secret,setSecret]=useState("")
   const [notice,tell]=useState("")
   const [tab,show]=useState("调用记录")
@@ -15,7 +15,7 @@ export function Dashboard({profile,refresh}:{profile:Profile;refresh:()=>Promise
   const currencies=units(settings?.currency)
   for(const wallet of wallets) if(!currencies.includes(wallet.currency))currencies.push(wallet.currency)
   async function done(message:string){set(null);tell(message);await refresh()}
-  const canClaim=!wallets.some(w=>w.currency==="TST")
+  const canClaim=!profile.trialClaimed
   return <div className="space-y-6">
     <Title title="控制台" text={<span className="break-all">{member.name} · {member.email}</span>} action={<Button variant="outline" onClick={()=>void refresh()}><RefreshCw/>刷新</Button>}/>
     {notice&&<div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm break-all text-teal-900">{notice}<button className="ml-auto underline" onClick={()=>tell("")}>知道了</button></div>}
@@ -33,7 +33,11 @@ export function Dashboard({profile,refresh}:{profile:Profile;refresh:()=>Promise
         </section>
       })}
     </div>
-    {!settings&&<div className="flex gap-2 text-sm leading-6 text-slate-600"><Gift className="mt-1 size-4 shrink-0"/>当前开放测试。正式收款尚未启用，请勿转账。</div>}
+    {!settings&&<div className="flex flex-wrap items-center gap-x-2 text-sm leading-6 text-slate-600"><Gift className="size-4 shrink-0"/>当前开放测试。正式收款尚未启用，请勿转账。
+      {payments.some(p=>p.state==="pending"&&p.currency==="TST")?
+        <Button variant="link" onClick={()=>show("充值申请")}>查看待审测试申请</Button>:
+        <Button variant="link" onClick={()=>{id.current=crypto.randomUUID();set("test-credit")}}>申请测试点</Button>}
+    </div>}
     {settings&&payments.some(p=>p.state==="pending"&&p.currency===settings.currency)&&<section className="rounded-xl border bg-white p-5">
       <h2 className="font-medium">转账说明 · {settings.currency}</h2>
       <p className="mt-2 text-sm leading-6 break-words whitespace-pre-line text-slate-600">{settings.instructions}</p>
@@ -78,6 +82,12 @@ export function Dashboard({profile,refresh}:{profile:Profile;refresh:()=>Promise
     {modal&&typeof modal==="object"&&<Modal confirm title="撤销这把密钥？" description={modal.label+" · "+modal.prefix+"… 撤销后将立即停止接受新请求，操作无法撤回。"} onClose={()=>set(null)}>
       <Form caption="确认撤销" destructive submit={async()=>{await api("/api/me/keys/"+modal.id,undefined,"DELETE");await done("密钥已撤销。")}}
         secondary={<Button variant="outline" type="button" onClick={()=>set(null)}>取消</Button>}/>
+    </Modal>}
+    {modal==="test-credit"&&!settings&&<Modal title="申请测试点" description="由运营人员审核发放。测试点不可提现或兑换，请勿转账。" onClose={()=>set(null)}>
+      <Form caption="提交测试申请" submit={async form=>{
+        await api("/api/me/payments",{currency:"TST",amount:minor(str(form,"amount")),nonce:id.current})
+        show("充值申请");await done("测试点申请已提交，等待审核。无需转账。")
+      }}><Money title="申请数量 · 测试点"/></Form>
     </Modal>}
     {modal==="deposit"&&settings&&<Modal title="申请充值" description="提交后会获得申请编号。请按下方说明转账并备注编号，运营人员核实到账后入账。" onClose={()=>set(null)}>
       <p className="mb-4 rounded-lg bg-slate-50 p-4 text-sm leading-6 break-words whitespace-pre-line">{settings.instructions}</p>
