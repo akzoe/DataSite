@@ -1,0 +1,29 @@
+{
+  "start": {
+    "id": "b51df09e-b0fb-4505-ae3b-dd7b53b36444",
+    "created_at": 1797458043,
+    "finished_at": null,
+    "state": "reserved",
+    "failure": null,
+    "currency": "TST",
+    "price": 3,
+    "available": 0,
+    "held": 3,
+    "releases": 0,
+    "captures": 0
+  },
+  "finish": {
+    "id": "b51df09e-b0fb-4505-ae3b-dd7b53b36444",
+    "created_at": 1797458043,
+    "finished_at": 1797458170,
+    "state": "released",
+    "failure": "expired_hold",
+    "currency": "TST",
+    "price": 3,
+    "available": 3,
+    "held": 0,
+    "releases": 1,
+    "captures": 0
+  },
+  "delaySeconds": 127
+}

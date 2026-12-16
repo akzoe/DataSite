@@ -14,6 +14,8 @@ if(task==="local"){
 }else if(task==="secrets"){
   protect(".deployment.local",JSON.stringify(bindings(),null,2)+"\n")
   console.log("Created local bindings (0600). Existing files are never replaced.")
-}else if(task!=="bootstrap"){
+}else if(task==="bootstrap"){
+  await (await import("./remote.mjs")).bootstrap()
+}else{
   throw Error("Use local, secrets or bootstrap")
 }
