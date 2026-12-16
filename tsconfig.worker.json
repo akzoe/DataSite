@@ -1,0 +1,4 @@
+{
+ "compilerOptions":{"target":"ES2023","lib":["ES2023"],"module":"ESNext","moduleResolution":"bundler","types":["node","./.cloudflare/types/index.d.ts"],"strict":true,"skipLibCheck":true,"noEmit":true,"verbatimModuleSyntax":true,"tsBuildInfoFile":"tmp/worker.tsbuildinfo"},
+ "include":["worker","cloudflare.config.ts","vite.config.ts"]
+}
