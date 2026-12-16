@@ -1,0 +1,58 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import {DatabaseSync} from "node:sqlite"
+import {readdirSync,readFileSync} from "node:fs"
+
+function fixture(){
+  const db=new DatabaseSync(":memory:")
+  for(const file of readdirSync("migrations").sort()) db.exec(readFileSync("migrations/"+file,"utf8"))
+  db.exec(`
+    INSERT INTO user(id,name,email,created_at,updated_at) VALUES('u','U','u@example.com',0,0),('o','O','o@example.com',0,0);
+    INSERT INTO operators(user_id) VALUES('o');
+    INSERT INTO sources(id,name,url,hostname,field,attribution,currency) VALUES('s','S','https://example.org/','example.org','data','source','USD');
+    INSERT INTO products(slug,source_id,title,description,price,currency,published) VALUES('item','s','Title','Description',3,'USD',1);
+    INSERT INTO api_keys(id,user_id,label,prefix,digest,currency) VALUES('k','u','key','prefix','digest','USD');
+    INSERT INTO payments(id,user_id,currency,amount,nonce) VALUES('a','u','USD',5,'A'),('b','u','USD',5,'B');
+    UPDATE payments SET state='approved',reviewed_at=unixepoch(),reviewer='o',reference='BANK01' WHERE id='a';
+  `)
+  return db
+}
+const reserve=(db,id)=>db.prepare("INSERT INTO calls(id,user_id,key_id,currency,slug,price,nonce,fingerprint) VALUES(?,'u','k','USD','item',3,?,'h')").run(id,id)
+const balance=db=>Object.values(db.prepare("SELECT available,held FROM wallets").get())
+const clean=db=>assert.deepEqual(db.prepare("SELECT * FROM discrepancies").all(),[])
+
+test("A bank receipt, reviewer, immutable credit and held funds are one atomic boundary",()=>{
+  const db=fixture()
+  assert.throws(()=>db.exec("UPDATE payments SET state='approved',reviewed_at=1,reviewer='o',reference='BANK01' WHERE id='b'"),/UNIQUE/)
+  assert.throws(()=>db.exec("UPDATE payments SET state='approved',reviewed_at=1,reviewer='u',reference='BANK02' WHERE id='b'"))
+  assert.throws(()=>db.exec("UPDATE payments SET amount=10 WHERE id='a'"))
+  assert.throws(()=>db.exec("UPDATE ledger SET available_delta=10"))
+  assert.throws(()=>db.exec("DELETE FROM ledger"))
+  assert.deepEqual(balance(db),[5,0])
+  reserve(db,"1")
+  assert.deepEqual(balance(db),[2,3])
+  assert.throws(()=>reserve(db,"2"),/CHECK/)
+  assert.equal(db.prepare("SELECT count(*) n FROM calls").get().n,1)
+  assert.equal(db.prepare("SELECT count(*) n FROM ledger").get().n,2)
+  assert.throws(()=>db.exec("UPDATE calls SET state='succeeded',finished_at=unixepoch()"))
+  db.exec("UPDATE calls SET state='released',finished_at=unixepoch(),failure='expired'")
+  assert.deepEqual(balance(db),[5,0])
+  assert.throws(()=>db.exec("UPDATE calls SET state='succeeded',finished_at=unixepoch(),result='late',failure=NULL"))
+  reserve(db,"3")
+  db.exec("UPDATE calls SET state='succeeded',finished_at=unixepoch(),result='saved' WHERE id='3'")
+  assert.deepEqual(balance(db),[2,0])
+  assert.throws(()=>db.exec("UPDATE calls SET result=NULL WHERE id='3'"))
+  assert.equal(db.prepare("SELECT difference FROM totals").get().difference,0)
+  clean(db)
+  db.close()
+})
+
+test("Reconciliation detects drift even when global wallet sums still match",()=>{
+  const db=fixture()
+  reserve(db,"1")
+  clean(db)
+  db.exec("UPDATE wallets SET held=held-1,available=available+1")
+  assert.equal(db.prepare("SELECT difference FROM totals").get().difference,0)
+  assert.equal(db.prepare("SELECT reason FROM discrepancies").get().reason,"wallet")
+  db.close()
+})
