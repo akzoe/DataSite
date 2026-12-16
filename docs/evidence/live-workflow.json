@@ -1,0 +1,70 @@
+{
+  "run": "e03c176f-2b81-4148-9e74-c2f649a5a94b",
+  "started": "2026-12-16T22:20:05.906Z",
+  "unit": "TST",
+  "opening": 6,
+  "checks": [
+    {
+      "event": "manual_credit",
+      "attempts": 6,
+      "posted": 1,
+      "amount": 12
+    },
+    {
+      "event": "duplicate_receipt",
+      "decision": "rejected"
+    },
+    {
+      "event": "same_nonce",
+      "attempts": 8,
+      "status": {
+        "200": 1,
+        "409": 7
+      },
+      "distinctOrders": 1,
+      "replay": 200
+    },
+    {
+      "event": "providers",
+      "usgs": {
+        "status": 200,
+        "records": 15
+      },
+      "bank": {
+        "status": 200,
+        "records": 5
+      },
+      "nws": {
+        "status": 200,
+        "total": 600
+      }
+    },
+    {
+      "event": "competing_calls",
+      "started": 12,
+      "capacity": 4,
+      "status": {
+        "200": 4,
+        "402": 8
+      }
+    },
+    {
+      "event": "independent_d1",
+      "successes": 7,
+      "reserved": 0,
+      "charged": 18,
+      "captured": 18,
+      "rebuilt": 0,
+      "available": 0,
+      "held": 0
+    },
+    {
+      "event": "access",
+      "crossCustomer": "isolated",
+      "revoked": 401,
+      "discrepancies": 0
+    }
+  ],
+  "passed": true,
+  "finished": "2026-12-16T22:20:34.279Z"
+}

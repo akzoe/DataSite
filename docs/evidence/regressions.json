@@ -1,0 +1,111 @@
+[
+  {
+    "before": {
+      "base": "f6f69b33d0e12f322269fd85bb35a1b7ceb96b74",
+      "task": "6cc4069b5e744f1b994561a0bf3d0b06",
+      "snapshot": "662136b5c25a9f6c39bcb55e351fa4054729ae86354b1e32244a0e81c1b086f2",
+      "image": "sha256:ce3449f47ec17e97ab5f90dcb8bc61b5c615d42beafdfd2a7c8d5c67a3d97cd8",
+      "command_sha256": "961e59d7bb6e66c4eb42ca7249c77877ebcaf19988ff2352de0ac7a16b3d7127",
+      "code": 1,
+      "total_ms": 84497,
+      "queue_ms": 76463,
+      "run_ms": 6183,
+      "command": "sh -ec 'npm run build && node --test --test-name-pattern=losing tests/browser.test.mjs'",
+      "summary": [
+        "✖ Chromium: losing a paid response, reloading and hitting a temporary limit must preserve the original order (1503.603871ms)",
+        "ℹ tests 1",
+        "ℹ suites 0",
+        "ℹ pass 0",
+        "ℹ fail 1",
+        "ℹ cancelled 0",
+        "ℹ skipped 0",
+        "ℹ todo 0",
+        "ℹ duration_ms 2038.495485",
+        "✖ Chromium: losing a paid response, reloading and hitting a temporary limit must preserve the original order (1503.603871ms)",
+        "  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:",
+        "    actual: 3,",
+        "    expected: 1,"
+      ]
+    },
+    "after": {
+      "base": "503b357702902b5404145b085aef1c52c136acd3",
+      "task": "007975fa841e4c53873883e24bbb5d51",
+      "snapshot": "6dfe95117c6edc01fba815725dc093ab402a977d73d1c0e178c8d287c0f8b240",
+      "image": "sha256:ce3449f47ec17e97ab5f90dcb8bc61b5c615d42beafdfd2a7c8d5c67a3d97cd8",
+      "command_sha256": "961e59d7bb6e66c4eb42ca7249c77877ebcaf19988ff2352de0ac7a16b3d7127",
+      "code": 0,
+      "total_ms": 7835,
+      "queue_ms": 43,
+      "run_ms": 6237,
+      "command": "sh -ec 'npm run build && node --test --test-name-pattern=losing tests/browser.test.mjs'",
+      "summary": [
+        "Lost response, reload, 429 and retry: 3 attempts, one charge",
+        "✔ Chromium: losing a paid response, reloading and hitting a temporary limit must preserve the original order (1644.220275ms)",
+        "ℹ tests 1",
+        "ℹ suites 0",
+        "ℹ pass 1",
+        "ℹ fail 0",
+        "ℹ cancelled 0",
+        "ℹ skipped 0",
+        "ℹ todo 0",
+        "ℹ duration_ms 2196.134291"
+      ]
+    }
+  },
+  {
+    "before": {
+      "base": "bbfeeea72ec9435cebd0cc3a173453cc27a288d8",
+      "task": "f62c9e2273c04f8b8bb4344131a1f4ab",
+      "snapshot": "6b83b3ae6b76ae28c6e7dbd3dfff987383b853bf76c97f2574168a06a64dbe4f",
+      "image": "sha256:ce3449f47ec17e97ab5f90dcb8bc61b5c615d42beafdfd2a7c8d5c67a3d97cd8",
+      "command_sha256": "a9c538b67d8444cface97efddf55523ddc1381f2efd0af026b7a07e0506712de",
+      "code": 1,
+      "total_ms": 7901,
+      "queue_ms": 46,
+      "run_ms": 6199,
+      "command": "sh -ec 'npm run build && node --test tests/commerce.test.mjs'",
+      "summary": [
+        "✔ Workers, D1, Better Auth and the manual payment workflow (789.264354ms)",
+        "✖ Unresolved manual transfers keep their original instructions until review, including across a pause (467.386799ms)",
+        "✔ A single account has isolated test and live funds, receipts, retry keys and products (562.378228ms)",
+        "ℹ tests 3",
+        "ℹ suites 0",
+        "ℹ pass 2",
+        "ℹ fail 1",
+        "ℹ cancelled 0",
+        "ℹ skipped 0",
+        "ℹ todo 0",
+        "ℹ duration_ms 2121.22547",
+        "✖ Unresolved manual transfers keep their original instructions until review, including across a pause (467.386799ms)",
+        "  AssertionError [ERR_ASSERTION]: POST /api/ops/settings returned 200 ",
+        "    actual: 200,",
+        "    expected: 409,"
+      ]
+    },
+    "after": {
+      "base": "7c4e903bd13342399fbd7696886ebbbc17d40abc",
+      "task": "46eb9b818240417a84ed620fa36b0ca8",
+      "snapshot": "5d0248b0865311d26339e55fb8985fe7aee8bfded4a927bf45c2e7bdc492ccdc",
+      "image": "sha256:ce3449f47ec17e97ab5f90dcb8bc61b5c615d42beafdfd2a7c8d5c67a3d97cd8",
+      "command_sha256": "a9c538b67d8444cface97efddf55523ddc1381f2efd0af026b7a07e0506712de",
+      "code": 0,
+      "total_ms": 8106,
+      "queue_ms": 43,
+      "run_ms": 6348,
+      "command": "sh -ec 'npm run build && node --test tests/commerce.test.mjs'",
+      "summary": [
+        "✔ Workers, D1, Better Auth and the manual payment workflow (796.465801ms)",
+        "✔ Unresolved manual transfers keep their original instructions until review, including across a pause (560.911892ms)",
+        "✔ A single account has isolated test and live funds, receipts, retry keys and products (569.531368ms)",
+        "ℹ tests 3",
+        "ℹ suites 0",
+        "ℹ pass 3",
+        "ℹ fail 0",
+        "ℹ cancelled 0",
+        "ℹ skipped 0",
+        "ℹ todo 0",
+        "ℹ duration_ms 2221.473595"
+      ]
+    }
+  }
+]

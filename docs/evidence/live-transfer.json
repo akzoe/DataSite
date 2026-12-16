@@ -1,0 +1,14 @@
+{
+  "origin": "https://datasite.moneycome.workers.dev",
+  "time": "2026-12-16T22:19:52.122Z",
+  "browser": "159.0.8154.60",
+  "sessions": 2,
+  "opening": 3,
+  "invoice": "d3fe9b47-bd3a-4b00-a765-726271aa9612",
+  "available": 6,
+  "held": 0,
+  "currency": "TST",
+  "state": "approved",
+  "amount": 3,
+  "credits": 1
+}

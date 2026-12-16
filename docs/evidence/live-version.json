@@ -1,0 +1,38 @@
+{
+  "checkedAt": "2026-12-16T22:24:53.354Z",
+  "origin": "https://datasite.moneycome.workers.dev",
+  "version": "2f5e7648-0fa6-4a81-a347-08917462e4d6",
+  "percentage": 100,
+  "worker": "datasite",
+  "compatibilityDate": "2026-12-10",
+  "d1": "datasite-production",
+  "pendingMigrations": [],
+  "applied": [
+    "0001_identity.sql",
+    "0002_market.sql",
+    "0003_billing.sql",
+    "0004_reconciliation.sql"
+  ],
+  "workersPaidActive": false,
+  "canActivate": false,
+  "active": false,
+  "cash": {
+    "payments": 0,
+    "calls": 0,
+    "wallets": 0,
+    "postings": 0
+  },
+  "productCount": 3,
+  "assets": {
+    "/assets/index-CnoLPyPy.js": "f25cd5a05f55c6bd10bf4f5a34f38859b319fec8d849196e139b9437ee2237ed",
+    "/assets/index-Wo3u3WaO.css": "2bc8bf37eebcc6216c95ebefdc28c52a7c953c96c428aaa99faee46481999657",
+    "/assets/inter-latin-wght-normal-B-_oQOMI.woff2": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90",
+    "/assets/jetbrains-mono-latin-wght-normal-B9CIFXIH.woff2": "18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e",
+    "/icon.svg": "442bb6b53ffea5bf0336d3eb7e4f30844a804d3e1feeb227613110819d16be86",
+    "/": "780e1f2a459c48b45d591a5b5dadefd12eddf48b27cba5f1084868bfb5d8ffb8",
+    "/network.svg": "1963d9f04bd467035d3e0e79bc14a9868764462e51d94d04bdd0053673b893ca"
+  },
+  "health": {
+    "ready": true
+  }
+}

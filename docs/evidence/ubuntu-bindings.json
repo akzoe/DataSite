@@ -1,0 +1,27 @@
+{
+  "base": "f91b0036acc89b54df99d97ec79fdec553202433",
+  "task": "10d0e9866b904dcd8a4fe0f9ecc177ea",
+  "snapshot": "326cfd15158047066fceec9dc7de444b1d298e703daf9426bb1d8a015aaff752",
+  "image": "sha256:ce3449f47ec17e97ab5f90dcb8bc61b5c615d42beafdfd2a7c8d5c67a3d97cd8",
+  "command_sha256": "0b46406fc8070cfd4685bcec4b428d3076c4cee4092f99609a0db87d516d2ab6",
+  "code": 0,
+  "total_ms": 9943,
+  "queue_ms": 43,
+  "run_ms": 8582,
+  "command": "sh -ec 'DATASITE_WORKERS_PAID=1 npm run build && node scripts/check-config.mjs yes && node --test --test-name-pattern=\"HKD|single account\" tests/browser.test.mjs tests/commerce.test.mjs && unset DATASITE_WORKERS_PAID && npm run build && node scripts/check-config.mjs no'",
+  "scope": "Isolated Ubuntu builds only. No subscription change or deployment. Test bindings use synthetic credentials and D1.",
+  "summary": [
+    "Checked build: one D1, two secret bindings, API routes, cleanup schedule, LIVE_CAPABLE=yes",
+    "✔ Chromium: two separate sessions complete an operator-reviewed HKD top-up against a local bank fixture (2948.659287ms)",
+    "✔ A single account has isolated test and live funds, receipts, retry keys and products (762.079422ms)",
+    "ℹ tests 2",
+    "ℹ suites 0",
+    "ℹ pass 2",
+    "ℹ fail 0",
+    "ℹ cancelled 0",
+    "ℹ skipped 0",
+    "ℹ todo 0",
+    "ℹ duration_ms 3529.541552",
+    "Checked build: one D1, two secret bindings, API routes, cleanup schedule, LIVE_CAPABLE=no"
+  ]
+}

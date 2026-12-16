@@ -1,0 +1,13 @@
+{
+  "time": "2026-12-16T22:26:31.192Z",
+  "scope": "Validation TST",
+  "activeKeys": 0,
+  "sessions": 0,
+  "successes": 12,
+  "refunds": 2,
+  "fundingEntries": 5,
+  "chargeEntries": 12,
+  "releaseEntries": 2,
+  "holdEntries": 14,
+  "otherCurrencies": 0
+}

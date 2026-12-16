@@ -1,0 +1,24 @@
+{
+  "checkedAt": "2026-12-16T22:24:39.517Z",
+  "ok": true,
+  "units": "hundredths",
+  "rows": [
+    {
+      "currency": "TST",
+      "wallets": 1,
+      "credited": 33,
+      "billed": 30,
+      "available": 3,
+      "frozen": 0,
+      "mismatches": 0,
+      "difference": 0
+    }
+  ],
+  "audit": {
+    "differences": 0,
+    "overdue": 0,
+    "duplicates": 0,
+    "pendingPayments": 0,
+    "foreignKeyErrors": 0
+  }
+}

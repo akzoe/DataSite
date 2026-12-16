@@ -1,0 +1,66 @@
+# DataSite
+
+[打开测试站](https://datasite.moneycome.workers.dev) · [开发文档](https://datasite.moneycome.workers.dev/#docs) · [运维手册](docs/OPERATIONS.md) · [验收记录](docs/CHECKPOINT.md)
+
+一个 Cloudflare Worker 托管 React 静态页面和 Hono API。一个 D1 保存账号、权限、配置、申请、流水、余额和调用。线上运行不依赖开发电脑或 Ubuntu。
+
+当前仅开放测试点（TST）。不要转账。正式收款、正式数据源和正式价格均未启用。只有核实到账的人工审核才能增加正式余额。
+
+## 试用
+
+1. 免费注册。把邮箱和一次性显示的登录密钥存入密码管理器。邮箱是登录标识，本站不验证邮箱归属，不提供邮件找回。
+2. 打开控制台，领取 1.00 测试点。也可选择「申请测试点」，由运营人员审核。测试点没有现金价值。
+3. 创建测试 API 密钥。密钥只显示一次。打开 API 目录，选择接口并输入密钥。也可在自己的服务端设置环境变量 `DATASITE_KEY`，用下面的命令调用。
+4. 在控制台用请求编号或订单编号查扣款。密钥遗失时，撤销旧密钥并重新创建。
+
+```sh
+REQUEST_ID=$(uuidgen)
+curl https://datasite.moneycome.workers.dev/v1/population \
+  -H "Authorization: Bearer $DATASITE_KEY" \
+  -H "Idempotency-Key: $REQUEST_ID" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+同一业务请求只生成一次编号。断网、503、429 或 409 `in_progress` 后，用原密钥、原编号和原参数重试 curl 这一部分。换编号会创建新订单。页面试用仅在当前标签页的会话存储中保留未确认的编号，重试时需重新提供原参数和密钥。
+
+| 接口 | 来源 | 每次成功扣除 | 结果字段 |
+| --- | --- | ---: | --- |
+| `POST /v1/earthquakes` | USGS | 0.03 测试点 | `data.features` |
+| `POST /v1/population` | World Bank | 0.02 测试点 | `data[1]` |
+| `POST /v1/weather-alerts` | NOAA / NWS | 0.01 测试点 | `data.total` |
+
+`GET /api/catalog` 返回当前可用商品和价格。以上三项均接受空 JSON 对象。商品有查询参数时，发送 `{"value":"HK"}`。参数长 1 至 80 个字符，可用英文字母、数字、点、下划线、逗号、空格和短横线。请求体上限是 8 KiB。请求编号长 8 至 96 个字符，建议使用 UUID，不要放个人信息或机密。
+
+成功响应包含 `requestId`（订单编号）、`product`、`currency`、`charged`、`source` 和 `data`。所有金额都是百分之一单位的整数。比如 `charged: 2` 代表 0.02 测试点。重复返回的原收据仍显示原价，响应头 `Idempotency-Replayed: true` 表示重放。
+
+| 状态 | 处理 |
+| --- | --- |
+| 400 / 413 / 415 | 检查参数、请求体大小和内容类型。 |
+| 401 / 402 / 404 | 检查密钥、可用余额、商品状态和币种。 |
+| 409 | `in_progress` 按 Retry-After 重试。`idempotency_conflict` 表示编号和原请求不匹配。 |
+| 410 | 原结果已满 24 小时。仍可查原收费，不会重复扣款。 |
+| 502 | 订单已退回冻结额。确需重新调用时另建请求。 |
+| 429 / 503 | 等待后重试原请求。无法确定结果时，先核对订单。 |
+
+## 开发与复测
+
+使用项目锁定的 Node 24、npm 和 Cloudflare CLI。使用一次性开发环境时先安装依赖和 Chromium。
+
+```sh
+npm ci
+npx playwright install chromium
+npm run setup
+npm run dev
+```
+
+`npm run setup` 创建本地开发密钥并只迁移本地 D1。可重复运行。全新目录没有线上账号、商品或真实余额。使用下面的命令检查本地开发和完整构建。
+
+```sh
+node scripts/verify-dev.mjs
+DATASITE_FULL_DELAY=1 npm run verify
+```
+
+首个命令会在本地建立临时客户并核对测试点。完整验证生成类型、检查 TypeScript、构建 Worker 和前端，然后用 Miniflare、D1、SQLite 与 Chromium 运行测试。开启 `DATASITE_FULL_DELAY` 会额外等待 121 秒再验证扣款失败后的恢复。测试中出现的写入失败是故障注入，结果以断言和退出码为准。
+
+后端使用 Zod 校验输入，Better Auth 和 Drizzle 管理用户与会话。账务使用参数化 D1 SQL 和触发器。前端使用 Vite、React、Tailwind 和 shadcn/ui。目录 `migrations/` 是数据库变更的唯一来源。详见[运行与故障处理](docs/OPERATIONS.md)。

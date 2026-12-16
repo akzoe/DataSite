@@ -1,0 +1,31 @@
+{
+  "origin": "https://datasite.moneycome.workers.dev",
+  "time": "2026-12-16T22:19:38.451Z",
+  "browser": "159.0.8154.60",
+  "checks": [
+    {
+      "width": 1440,
+      "height": 930,
+      "content": 1440
+    },
+    {
+      "width": 820,
+      "height": 1180,
+      "content": 820
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "content": 390
+    },
+    {
+      "width": 320,
+      "height": 700,
+      "content": 320
+    }
+  ],
+  "search": true,
+  "dialog": true,
+  "docs": true,
+  "errors": []
+}
