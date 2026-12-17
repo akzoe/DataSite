@@ -1,26 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, LogOut, ShieldCheck } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Feedback, Field, Form, Modal, Secret } from '@/components/shared'
 import { Catalog, Docs } from '@/pages/Catalog'
 import { Dashboard } from '@/pages/Dashboard'
 import { OperatorPanel } from '@/pages/Operations'
 import { api, describe, ServerError, str, type Catalog as Data, type Profile } from '@/lib/api'
-import { cn } from '@/lib/utils'
 import './styles.css'
 
 function route() {
   return location.hash.slice(1) || 'catalog'
 }
 
+type Prepared = { loginKey: string; proof: string }
 function App() {
   const [page, navigate] = useState(route)
   const [profile, who] = useState<Profile | null>(null),
     [catalog, list] = useState<Data | null>(null)
   const [signIn, open] = useState<'login' | 'register' | null>(null),
     [error, warn] = useState('')
-  const [saved, save] = useState<{ key: string; email: string } | null>(null)
+  const [saved, save] = useState<{ name: string; email: string; step: Prepared } | null>(null)
   const generation = useRef(0)
   const refresh = useCallback(async () => {
     const id = ++generation.current
@@ -55,21 +54,23 @@ function App() {
     if (profile) location.hash = 'dashboard'
     else open('register')
   }
+  async function goTo(target: string) {
+    // Hash changes already refresh the catalog and profile.
+    if (route() === target) await refresh()
+    else location.hash = target
+  }
   async function enter() {
     open(null)
     save(null)
-    await refresh()
-    location.hash = 'dashboard'
+    await goTo('dashboard')
   }
   async function login(form: FormData) {
     const email = str(form, 'email')
     if (signIn === 'register') {
-      const { loginKey } = await api<{ loginKey: string }>('/api/auth/register', {
-        email,
-        name: str(form, 'name'),
-      })
+      const name = str(form, 'name')
+      const step = await api<Prepared>('/api/auth/register', { email, name, step: 'prepare' })
       open(null)
-      save({ key: loginKey, email })
+      save({ name, email, step })
     } else {
       await api('/api/auth/login', { email, loginKey: str(form, 'loginKey') })
       await enter()
@@ -80,8 +81,7 @@ function App() {
       await api('/api/auth/logout', {})
       generation.current++
       who(null)
-      location.hash = 'catalog'
-      await refresh()
+      await goTo('catalog')
     } catch (e) {
       warn(describe(e))
     }
@@ -110,10 +110,7 @@ function App() {
                 key={id}
                 href={'#' + id}
                 aria-current={page === id ? 'page' : undefined}
-                className={cn(
-                  'flex h-11 shrink-0 items-center border-b-2 border-transparent text-sm font-medium text-slate-600 hover:text-teal-800 sm:h-18',
-                  page === id && 'border-teal-700 text-teal-800',
-                )}
+                className="flex h-11 shrink-0 items-center border-b-2 border-transparent text-sm font-medium text-slate-600 hover:text-teal-800 aria-[current=page]:border-teal-700 aria-[current=page]:text-teal-800 sm:h-18"
               >
                 {name}
               </a>
@@ -131,25 +128,24 @@ function App() {
                   </span>
                   <span className="hidden max-w-32 truncate lg:block">{profile.member.name}</span>
                 </button>
-                <Button
+                <button
+                  className="btn btn-ghost btn-icon"
                   aria-label="退出登录"
                   title="退出登录"
-                  variant="ghost"
-                  size="icon"
                   onClick={() => void logout()}
                 >
                   <LogOut />
-                </Button>
+                </button>
               </>
             ) : (
               <>
-                <Button variant="ghost" onClick={() => open('login')}>
+                <button className="btn btn-ghost" onClick={() => open('login')}>
                   登录
-                </Button>
-                <Button onClick={() => open('register')}>
+                </button>
+                <button className="btn btn-primary" onClick={() => open('register')}>
                   免费注册
                   <ArrowRight />
-                </Button>
+                </button>
               </>
             )}
           </div>
@@ -159,9 +155,9 @@ function App() {
         {error && (
           <div className="mb-5 flex flex-wrap items-center gap-2">
             <Feedback error={error} />
-            <Button variant="outline" onClick={() => void refresh()}>
+            <button className="btn btn-outline" onClick={() => void refresh()}>
               重试
-            </Button>
+            </button>
           </div>
         )}
         {!catalog ? (
@@ -178,9 +174,9 @@ function App() {
         ) : page === 'docs' ? (
           <Docs {...common} />
         ) : page === 'ops' && profile?.member.operator ? (
-          <OperatorPanel refresh={refresh} />
+          <OperatorPanel key={profile.member.id} memberId={profile.member.id} refresh={refresh} />
         ) : page === 'dashboard' && profile ? (
-          <Dashboard profile={profile} refresh={refresh} />
+          <Dashboard key={profile.member.id} profile={profile} refresh={refresh} />
         ) : (
           <Catalog {...common} />
         )}
@@ -202,23 +198,23 @@ function App() {
           title={signIn === 'register' ? '创建账号' : '登录 DataSite'}
           description={
             signIn === 'register'
-              ? '注册后请保存系统生成的登录密钥。可在控制台免费领取 1.00 测试点。'
+              ? '先保存系统生成的登录密钥，确认后才创建账号。可在控制台免费领取 1.00 测试点。'
               : '使用注册时保存的登录密钥。API 密钥仅用于调用数据接口。'
           }
           onClose={() => open(null)}
         >
           <Form
             key={signIn}
-            caption={signIn === 'register' ? '创建账号' : '登录'}
+            caption={signIn === 'register' ? '生成登录密钥' : '登录'}
             submit={login}
             secondary={
-              <Button
+              <button
+                className="btn btn-link"
                 type="button"
-                variant="link"
                 onClick={() => open(signIn === 'register' ? 'login' : 'register')}
               >
                 {signIn === 'register' ? '已有账号，去登录' : '还没有账号？注册'}
-              </Button>
+              </button>
             }
           >
             {signIn === 'register' && (
@@ -244,7 +240,17 @@ function App() {
           </Form>
         </Modal>
       )}
-      {saved && <Secret account={saved.email} value={saved.key} onDone={() => void enter()} />}
+      {saved && (
+        <Secret
+          account={saved.email}
+          value={saved.step.loginKey}
+          onDone={async () => {
+            await api('/api/auth/register', saved)
+            await enter()
+          }}
+          onCancel={() => save(null)}
+        />
+      )}
     </div>
   )
 }

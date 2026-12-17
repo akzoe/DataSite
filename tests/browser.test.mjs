@@ -39,7 +39,7 @@ test('Chromium: manage a source and product, register a customer, issue and use 
   await click('创建商品')
   await field('商品名称').fill('世界人口统计')
   await field('描述').fill('获取全球总人口的年度记录，包含统计年份、数值及指标说明。')
-  await field('路径 /v1/ 后的部分').fill('population')
+  await field('路径 /v1/ 后的部分').fill('local-population')
   await field('每次成功调用单价').fill('0.03')
   await click('保存为草稿')
   await click('发布')
@@ -50,10 +50,24 @@ test('Chromium: manage a source and product, register a customer, issue and use 
   await click('免费注册')
   await field('显示名称').fill('Demo')
   await field('邮箱').fill('browser@example.org')
-  await click('创建账号', dialog)
+  await click('生成登录密钥', dialog)
   const loginKey = await desktop.getByTestId('one-time-key').innerText()
   assert.ok(loginKey.startsWith('ds_login_'))
-  await click('我已保存')
+  const count = () => first("SELECT count(*) AS n FROM user WHERE email='browser@example.org'")
+  assert.equal((await count()).n, 0)
+  await desktop.route(
+    '**/api/auth/register',
+    async (route) => {
+      assert.equal((await route.fetch()).status(), 201)
+      await route.abort('failed')
+    },
+    { times: 1 },
+  )
+  await click('我已保存，创建账号')
+  await desktop.getByText(/网络中断/).waitFor()
+  assert.equal((await count()).n, 1)
+  await click('关闭', dialog)
+  await inputs('browser@example.org', loginKey)
   await click('领取 1.00 测试点')
   await find('1.00 测试点')
   await click('创建密钥')
@@ -114,6 +128,10 @@ test('Chromium: two separate sessions complete an operator-reviewed HKD top-up a
     return { p, by, field, text }
   }
   const a = await signIn(staff, 1360)
+  let reconciliations = 0
+  a.p.on('request', (r) => {
+    if (r.url() === url + '/api/ops/reconcile') reconciliations++
+  })
   await a.by('运营管理', 'link').click()
   await a.by('收款设置').click()
   await a.field('结算币种').selectOption('HKD')
@@ -162,6 +180,7 @@ test('Chromium: two separate sessions complete an operator-reviewed HKD top-up a
   await b.by('控制台', 'link').click()
   await b.text('9.76 HKD').waitFor()
   assert.equal(observed.length, 1)
+  assert.equal(reconciliations, 0)
   await a.by('运营对账').click()
   await a.by('刷新').click()
   await a.text('9.76 HKD').waitFor()
@@ -189,12 +208,13 @@ test('Chromium: losing a paid response, reloading and hitting a temporary limit 
   const clicks = []
   await p.route('**/v1/places', async (route) => {
     clicks.push(route.request().headers()['idempotency-key'])
-    if (clicks.length === 1) {
+    if (clicks.length === 1 || clicks.length === 3)
+      return route.fulfill({ status: 429, json: { error: 'rate_limited' } })
+    if (clicks.length === 2) {
       const response = await route.fetch()
       assert.equal(response.status(), 200)
       return route.abort('failed')
     }
-    if (clicks.length === 2) return route.fulfill({ status: 429, json: { error: 'rate_limited' } })
     return route.continue()
   })
   const button = (name) => p.getByRole('button', { name, exact: true }).first()
@@ -214,6 +234,9 @@ test('Chromium: losing a paid response, reloading and hitting a temporary limit 
   const submit = () => p.getByRole('dialog').locator('button[type="submit"]').click()
   await open()
   await submit()
+  await p.getByText(/请求太频繁/).waitFor()
+  assert.equal(await p.evaluate(() => Object.values(sessionStorage).join()), clicks[0])
+  await submit()
   await p.getByText(/网络中断/).waitFor()
   assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 89, held: 0 })
   assert.equal(await p.evaluate(() => Object.values(sessionStorage).join()), clicks[0])
@@ -223,7 +246,7 @@ test('Chromium: losing a paid response, reloading and hitting a temporary limit 
   await p.getByText(/请求太频繁/).waitFor()
   await submit()
   const receipt = JSON.parse(await p.getByTestId('result').innerText())
-  assert.equal(clicks.length, 3)
+  assert.equal(clicks.length, 4)
   assert.equal(new Set(clicks).size, 1)
   assert.equal(observed.length, 1)
   assert.deepEqual(await first('SELECT id,nonce,state FROM calls'), {
@@ -260,4 +283,45 @@ test('Chromium: a customer requests test points and a second operator session ap
   await b.post('/api/me/trial', {}, 201)
   assert.equal((await b.get('/api/me')).trialClaimed, true)
   assert.equal((await first('SELECT available FROM wallets')).available, 103)
+})
+
+test('Chromium: retrying a lost top-up response after approval never asks for a second transfer', async (t) => {
+  const { url, register, first } = await setup(t, { browser: true })
+  const staff = await register('treasurer', true)
+  const buyer = await register('depositor')
+  await staff.post('/api/ops/settings', { currency: 'HKD', instructions: 'Local fixture', active: true })
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const p = await browser.newPage()
+  p.setDefaultTimeout(6000)
+  const button = (name) => p.getByRole('button', { name, exact: true }).first()
+  await p.goto(url)
+  await button('登录').click()
+  await p.getByLabel('邮箱', { exact: true }).fill(buyer.email)
+  await p.getByLabel('登录密钥', { exact: true }).fill(buyer.loginKey)
+  await p.getByRole('dialog').getByRole('button', { name: '登录', exact: true }).click()
+  await button('申请充值').click()
+  await p.getByLabel('金额 · HKD').fill('1.00')
+  await p.route(
+    '**/api/me/payments',
+    async (route) => {
+      const response = await route.fetch()
+      assert.equal(response.status(), 201)
+      await route.abort('failed')
+    },
+    { times: 1 },
+  )
+  await button('提交充值申请').click()
+  await p.getByText(/网络中断/).waitFor()
+  const { id } = await first('SELECT id FROM payments')
+  await staff.post('/api/ops/payments/' + id, {
+    state: 'approved',
+    currency: 'HKD',
+    amount: 100,
+    reference: 'LOCAL-001',
+  })
+  await button('提交充值申请').click()
+  await p.getByText('已入账', { exact: true }).waitFor()
+  assert.match(await p.getByRole('status').innerText(), /已入账.*请勿重复转账/)
+  assert.equal((await first('SELECT count(*) n FROM payments')).n, 1)
 })

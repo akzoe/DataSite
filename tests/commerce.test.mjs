@@ -213,3 +213,56 @@ test('Two operators compete over one bank receipt and opposing decisions on a se
   assert.equal((await first('SELECT sum(available) total FROM wallets')).total, approved ? 250 : 125)
   assert.ok((await reviewers[1].get('/api/ops/reconcile')).ok)
 })
+
+test('An operator cannot approve or reject their own live payment', async (t) => {
+  const { register, first } = await setup(t)
+  const admin = await register('reviewer', true)
+  await admin.post('/api/ops/settings', { currency: 'HKD', instructions: 'Local fixture', active: true })
+  assert.equal((await admin.get('/api/me')).canRequestTransfer, false)
+  const blocked = await admin.post(
+    '/api/me/payments',
+    { currency: 'HKD', amount: 100, nonce: randomUUID() },
+    409,
+  )
+  assert.equal(blocked.error, 'reviewer_required')
+  assert.equal((await first('SELECT count(*) n FROM payments')).n, 0)
+  const second = await register('second', true)
+  assert.equal((await admin.get('/api/me')).canRequestTransfer, true)
+  const { id } = await admin.post(
+    '/api/me/payments',
+    {
+      currency: 'HKD',
+      amount: 100,
+      nonce: randomUUID(),
+    },
+    201,
+  )
+  for (const decision of [
+    { state: 'approved', currency: 'HKD', amount: 100, reference: 'LOCAL01' },
+    { state: 'rejected', note: 'Cancel' },
+  ]) {
+    assert.equal((await admin.post('/api/ops/payments/' + id, decision, 403)).error, 'self_review')
+  }
+  assert.deepEqual(
+    await first(
+      `SELECT state,(SELECT count(*) FROM audit WHERE subject=payments.id) decisions FROM payments`,
+    ),
+    { state: 'pending', decisions: 0 },
+  )
+  await second.post('/api/ops/payments/' + id, { state: 'rejected', note: 'No transfer' })
+  assert.equal((await first('SELECT state FROM payments')).state, 'rejected')
+})
+
+test('Prepared registration creates nothing until the original server key is confirmed', async (t) => {
+  const { client, first } = await setup(t)
+  const c = client(),
+    data = { name: 'Example', email: 'prepared@example.org' }
+  const path = '/api/auth/register'
+  const step = await c.post(path, { ...data, step: 'prepare' })
+  assert.equal((await first('SELECT count(*) n FROM user')).n, 0)
+  await c.post(path, { ...data, step: { ...step, loginKey: 'ds_login_' + 'a'.repeat(43) } }, 400)
+  await c.post(path, { ...data, email: 'other@example.org', step }, 400)
+  assert.equal((await first('SELECT count(*) n FROM user')).n, 0)
+  assert.deepEqual(await c.post(path, { ...data, step }, 201), { ok: true })
+  assert.equal((await c.get('/api/me')).member.email, data.email)
+})

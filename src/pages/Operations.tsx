@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Check, Plus, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Plus, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react'
 import {
   Empty,
   Feedback,
@@ -27,28 +26,37 @@ import {
   type Product,
   type Reconciliation,
 } from '@/lib/api'
-import { cn } from '@/lib/utils'
 
 const sections = ['充值审核', '数据源与商品', '运营对账', '收款设置']
 type Overlay = 'source' | 'product' | { p: Product } | { d: Deposit; approve: boolean } | null
-export function OperatorPanel({ refresh }: { refresh: () => Promise<void> }) {
+export function OperatorPanel({
+  memberId,
+  refresh,
+}: {
+  memberId: string
+  refresh: () => Promise<void>
+}) {
   const [tab, change] = useState(0),
     [modal, set] = useState<Overlay>(null)
   const [account, load] = useState<Operations>(),
     [audit, report] = useState<Reconciliation>()
   const [notice, tell] = useState(''),
     [error, warn] = useState('')
-  const reload = useCallback(async () => {
+  const generation = useRef(0)
+  const reload = useCallback(async (reconcile = false) => {
+    const id = ++generation.current
     warn('')
+    report(undefined)
     try {
       const [ops, totals] = await Promise.all([
         api<Operations>('/api/ops'),
-        api<Reconciliation>('/api/ops/reconcile'),
+        reconcile ? api<Reconciliation>('/api/ops/reconcile') : undefined,
       ])
+      if (id !== generation.current) return
       load(ops)
       report(totals)
     } catch (e) {
-      warn(describe(e))
+      if (id === generation.current) warn(describe(e))
     }
   }, [])
   useEffect(() => {
@@ -57,15 +65,17 @@ export function OperatorPanel({ refresh }: { refresh: () => Promise<void> }) {
   async function done(message: string) {
     set(null)
     tell(message)
-    await Promise.all([reload(), refresh()])
+    await Promise.all([reload(tab === 2), refresh()])
   }
   const close = () => set(null)
-  if (!account || !audit)
+  if (!account)
     return (
       <div>
         <Feedback error={error} />
         {error ? (
-          <Button onClick={() => void reload()}>重新加载</Button>
+          <button className="btn btn-primary" onClick={() => void reload()}>
+            重新加载
+          </button>
         ) : (
           <p role="status">加载运营数据…</p>
         )}
@@ -80,25 +90,26 @@ export function OperatorPanel({ refresh }: { refresh: () => Promise<void> }) {
         title="运营管理"
         text="测试点与正式余额独立结算。"
         action={
-          <Button variant="outline" onClick={() => void reload()}>
+          <button className="btn btn-outline" onClick={() => void reload(tab === 2)}>
             <RefreshCw />
             刷新
-          </Button>
+          </button>
         }
       />
       <div className="flex flex-wrap gap-1">
         {sections.map((s, i) => (
-          <Button
+          <button
             key={s}
             aria-pressed={i === tab}
-            variant={tab === i ? 'default' : 'ghost'}
+            className={tab === i ? 'btn btn-primary' : 'btn btn-ghost'}
             onClick={() => {
+              if (i === 2 && tab !== 2) void reload(true)
               change(i)
               tell('')
             }}
           >
             {s}
-          </Button>
+          </button>
         ))}
       </div>
       <Feedback error={error} />
@@ -127,14 +138,23 @@ export function OperatorPanel({ refresh }: { refresh: () => Promise<void> }) {
                     <State state={d.state} />
                   </td>
                   <td>
-                    {d.state === 'pending' ? (
+                    {d.state === 'pending' && d.currency !== 'TST' && d.user_id === memberId ? (
+                      '需由其他运营人员审核'
+                    ) : d.state === 'pending' ? (
                       <div className="flex gap-2">
-                        <Button size="sm" onClick={() => set({ d, approve: true })}>
+                        <button
+                          className="btn btn-primary btn-sm"
+                          disabled={d.currency !== 'TST' && !canActivate}
+                          onClick={() => set({ d, approve: true })}
+                        >
                           {d.currency === 'TST' ? '发放测试点' : '核实到账'}
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => set({ d, approve: false })}>
+                        </button>
+                        <button
+                          className="btn btn-outline btn-sm"
+                          onClick={() => set({ d, approve: false })}
+                        >
                           驳回
-                        </Button>
+                        </button>
                       </div>
                     ) : (
                       d.reference || d.note
@@ -153,10 +173,10 @@ export function OperatorPanel({ refresh }: { refresh: () => Promise<void> }) {
           <Panel
             title="上游数据源"
             action={
-              <Button onClick={() => set('source')}>
+              <button className="btn btn-primary" onClick={() => set('source')}>
                 <Plus />
                 添加数据源
-              </Button>
+              </button>
             }
           >
             {sources.length ? (
@@ -181,10 +201,14 @@ export function OperatorPanel({ refresh }: { refresh: () => Promise<void> }) {
           <Panel
             title="API 商品"
             action={
-              <Button disabled={!sources.length} onClick={() => set('product')}>
+              <button
+                className="btn btn-primary"
+                disabled={!sources.length}
+                onClick={() => set('product')}
+              >
                 <Plus />
                 创建商品
-              </Button>
+              </button>
             }
           >
             {products.length ? (
@@ -199,9 +223,9 @@ export function OperatorPanel({ refresh }: { refresh: () => Promise<void> }) {
                     <td>{amount(p.price, p.currency)}</td>
                     <td>{p.published ? '已发布' : '未发布'}</td>
                     <td>
-                      <Button size="sm" variant="outline" onClick={() => set({ p })}>
+                      <button className="btn btn-outline btn-sm" onClick={() => set({ p })}>
                         {p.published ? '下架' : '发布'}
-                      </Button>
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -212,13 +236,14 @@ export function OperatorPanel({ refresh }: { refresh: () => Promise<void> }) {
           </Panel>
         </>
       )}
-      {tab === 2 && (
+      {tab === 2 && !audit && !error && <p role="status">正在核对账目…</p>}
+      {tab === 2 && audit && (
         <>
           <div
-            className={cn(
-              'flex items-center gap-3 rounded-xl p-4',
-              audit.ok ? 'bg-teal-50 text-teal-900' : 'bg-amber-50 text-amber-900',
-            )}
+            className={
+              'flex items-center gap-3 rounded-xl p-4 ' +
+              (audit.ok ? 'bg-teal-50 text-teal-900' : 'bg-amber-50 text-amber-900')
+            }
           >
             {audit.ok ? <ShieldCheck /> : <TriangleAlert />}
             <div>
@@ -305,6 +330,7 @@ export function OperatorPanel({ refresh }: { refresh: () => Promise<void> }) {
       {tab === 3 && (
         <Panel title="正式收款">
           <Form
+            key={JSON.stringify(settings)}
             className="max-w-xl px-5 pb-6"
             caption="保存设置"
             submit={async (f) => {
@@ -350,7 +376,7 @@ export function OperatorPanel({ refresh }: { refresh: () => Promise<void> }) {
                 type="checkbox"
                 name="active"
                 disabled={!canActivate}
-                defaultChecked={!!settings.active}
+                defaultChecked={canActivate && !!settings.active}
               />
               向客户开放正式商品和人工转账
             </label>
@@ -538,35 +564,30 @@ export function OperatorPanel({ refresh }: { refresh: () => Promise<void> }) {
             <p className="text-sm break-all">
               {testReview ? '测试申请编号' : '转账附言'} · {modal.d.id}
             </p>
-            {modal.approve && testReview ? (
+            {modal.approve ? (
               <>
-                <Money title="核实发放数量 · 测试点" />
+                <Money
+                  title={
+                    testReview
+                      ? '核实发放数量 · 测试点'
+                      : '核实到账金额 · ' + currencyName(modal.d.currency)
+                  }
+                />
                 <Field
-                  title="测试流水号"
+                  title={testReview ? '测试流水号' : '到账流水号'}
                   name="reference"
                   minLength={6}
                   maxLength={64}
-                  hint="填写唯一的模拟编号，支持字母、数字、连字符和下划线。"
+                  hint={
+                    (testReview ? '填写唯一的模拟编号' : '使用银行的唯一流水号') +
+                    '，支持字母、数字、连字符和下划线。'
+                  }
                 />
                 <label className="check">
                   <input type="checkbox" required />
-                  我已核实申请数量。本次只发放测试点，不涉及真实款项。
-                </label>
-              </>
-            ) : modal.approve ? (
-              <>
-                <Money title={'核实到账金额 · ' + currencyName(modal.d.currency)} />
-                <Field
-                  title="到账流水号"
-                  name="reference"
-                  minLength={6}
-                  maxLength={64}
-                  hint="使用银行的唯一流水号，支持字母、数字、连字符和下划线。"
-                />
-                <label className="check">
-                  <input type="checkbox" required />
-                  <Check className="size-4" />
-                  我已核实到账记录、附言和金额。
+                  {testReview
+                    ? '我已核实申请数量。本次只发放测试点，不涉及真实款项。'
+                    : '我已核实到账记录、附言和金额。'}
                 </label>
               </>
             ) : (

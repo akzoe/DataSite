@@ -10,11 +10,7 @@ import {
 } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Check, Copy, X, AlertCircle, Inbox, Download } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { Input } from '@/components/ui/input'
 import { describe, stateName } from '@/lib/api'
-import { cn } from '@/lib/utils'
 
 export function Modal({
   title,
@@ -64,26 +60,22 @@ export function Modal({
           onEscapeKeyDown={(e) => {
             if (locked) e.preventDefault()
           }}
-          className={cn(
-            'fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] -translate-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl sm:p-7',
-            wide ? 'max-w-2xl' : 'max-w-md',
-          )}
+          className={
+            'fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] -translate-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl sm:p-7 ' +
+            (wide ? 'max-w-2xl' : 'max-w-md')
+          }
         >
           <Dialog.Title className="pr-7 text-xl font-semibold">{title}</Dialog.Title>
           <Dialog.Description className="mt-2 mb-5 text-sm leading-6 text-slate-600">
             {description}
           </Dialog.Description>
           {!locked && (
-            <Dialog.Close asChild>
-              <Button
-                ref={cancel}
-                aria-label="关闭"
-                className="absolute right-4 top-4"
-                variant="ghost"
-                size="icon"
-              >
-                <X />
-              </Button>
+            <Dialog.Close
+              ref={cancel}
+              aria-label="关闭"
+              className="btn btn-ghost btn-icon absolute right-4 top-4"
+            >
+              <X />
             </Dialog.Close>
           )}
           {children}
@@ -135,15 +127,17 @@ export function Form({
     }
   }
   return (
-    <form className={cn('space-y-4', className)} onSubmit={send} aria-busy={busy}>
-      {children}
-      <Feedback error={error} />
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant={destructive ? 'destructive' : 'default'} disabled={busy}>
-          {busy ? '正在处理…' : caption}
-        </Button>
-        {secondary}
-      </div>
+    <form className={className} onSubmit={send} aria-busy={busy}>
+      <fieldset disabled={busy} className="min-w-0 space-y-4">
+        {children}
+        <Feedback error={error} />
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className={destructive ? 'btn btn-danger' : 'btn btn-primary'}>
+            {busy ? '正在处理…' : caption}
+          </button>
+          {secondary}
+        </div>
+      </fieldset>
     </form>
   )
 }
@@ -153,15 +147,23 @@ export function Field({
   hint,
   children,
   ...props
-}: ComponentProps<typeof Input> & { title: string; hint?: string; children?: ReactNode }) {
+}: ComponentProps<'input'> & { title: string; hint?: string; children?: ReactNode }) {
   const id = useId()
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{title}</Label>
+      <label className="block text-sm leading-none font-medium select-none" htmlFor={id}>
+        {title}
+      </label>
       {isValidElement<{ id: string; 'aria-describedby'?: string }>(children) ? (
         cloneElement(children, { id, 'aria-describedby': hint ? id + '-hint' : undefined })
       ) : (
-        <Input id={id} aria-describedby={hint ? id + '-hint' : undefined} required {...props} />
+        <input
+          className="input"
+          id={id}
+          aria-describedby={hint ? id + '-hint' : undefined}
+          required
+          {...props}
+        />
       )}
       {hint && (
         <div id={id + '-hint'} className="text-xs leading-5 text-slate-600">
@@ -194,10 +196,9 @@ export function Money({
 export function CopyValue({ value, label = '复制' }: { value: string; label?: string }) {
   const [state, set] = useState('')
   return (
-    <Button
+    <button
+      className="btn btn-outline btn-sm"
       type="button"
-      variant="outline"
-      size="sm"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value)
@@ -210,17 +211,19 @@ export function CopyValue({ value, label = '复制' }: { value: string; label?: 
     >
       {state === '已复制' ? <Check /> : <Copy />}
       <span aria-live="polite">{state || label}</span>
-    </Button>
+    </button>
   )
 }
 export function Secret({
   value,
   onDone,
   account,
+  onCancel,
 }: {
   value: string
-  onDone: () => void
+  onDone: () => void | Promise<void>
   account?: string
+  onCancel?: () => void
 }) {
   const kind = account ? '登录密钥' : 'API 密钥'
   return (
@@ -241,10 +244,9 @@ export function Secret({
       </code>
       <div className="my-4 flex gap-2">
         <CopyValue value={value} label={'复制' + kind} />
-        <Button
+        <button
+          className="btn btn-outline btn-sm"
           type="button"
-          variant="outline"
-          size="sm"
           onClick={() => {
             const a = document.createElement('a')
             const file = URL.createObjectURL(
@@ -260,11 +262,25 @@ export function Secret({
         >
           <Download />
           下载
-        </Button>
+        </button>
       </div>
-      <Button className="w-full" onClick={onDone}>
-        我已保存
-      </Button>
+      {account ? (
+        <Form
+          caption="我已保存，创建账号"
+          submit={async () => onDone()}
+          secondary={
+            <button type="button" className="btn btn-outline" onClick={onCancel}>
+              关闭
+            </button>
+          }
+        >
+          <p className="text-sm text-slate-600">如果创建时断网，请用已保存的密钥尝试登录。</p>
+        </Form>
+      ) : (
+        <button className="btn btn-primary w-full" onClick={onDone}>
+          我已保存
+        </button>
+      )}
     </Modal>
   )
 }
@@ -297,14 +313,14 @@ export function Empty({ children }: { children: ReactNode }) {
 export function State({ state }: { state: string }) {
   return (
     <span
-      className={cn(
-        'rounded-md px-2 py-1 text-xs font-medium',
-        ['approved', 'succeeded', 'credit'].includes(state)
+      className={
+        'rounded-md px-2 py-1 text-xs font-medium ' +
+        (['approved', 'succeeded', 'credit'].includes(state)
           ? 'bg-emerald-50 text-emerald-800'
           : ['pending', 'reserved', 'hold'].includes(state)
             ? 'bg-amber-50 text-amber-900'
-            : 'bg-slate-100 text-slate-700',
-      )}
+            : 'bg-slate-100 text-slate-700')
+      }
     >
       {stateName[state] ?? state}
     </span>

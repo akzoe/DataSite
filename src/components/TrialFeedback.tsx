@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { Feedback } from '@/components/shared'
 import { api, describe } from '@/lib/api'
 
@@ -44,12 +43,12 @@ export function TrialFeedback({ account }: { account: string }) {
         <div>
           <h2 className="font-semibold">你会选官方直连，还是 DataSite？</h2>
           <p className="text-slate-600">
-            自愿参与。按账号记录首次打开时间和最新答案，可撤回答案。不会扣费。
+            自愿参与。按账号记录首次打开时间和最新答案。调查期内可撤回答案，结项后仅保留汇总。不会扣费。
           </p>
         </div>
-        <Button
+        <button
+          className="btn btn-outline"
           type="button"
-          variant="outline"
           aria-expanded={!!saved}
           disabled={busy}
           onClick={() => {
@@ -61,7 +60,7 @@ export function TrialFeedback({ account }: { account: string }) {
           }}
         >
           {saved ? '收起调查' : '打开价格调查'}
-        </Button>
+        </button>
       </div>
       {saved && (
         <form
@@ -101,13 +100,22 @@ export function TrialFeedback({ account }: { account: string }) {
             仅调查意愿。没有正式报价、订单或付款义务。测试点没有现金价值。
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={busy || !choice || choice === saved.choice}>
+            <button
+              className="btn btn-primary"
+              type="submit"
+              disabled={busy || !choice || choice === saved.choice}
+            >
               保存答案
-            </Button>
+            </button>
             {saved.choice && (
-              <Button type="button" variant="outline" disabled={busy} onClick={() => void send(null)}>
+              <button
+                className="btn btn-outline"
+                type="button"
+                disabled={busy}
+                onClick={() => void send(null)}
+              >
                 撤回答案
-              </Button>
+              </button>
             )}
           </div>
         </form>

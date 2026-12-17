@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   Activity,
   ArrowRight,
@@ -13,20 +13,8 @@ import {
   Check,
   KeyRound,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { CopyValue, Empty, Field, Form, Modal, Title } from '@/components/shared'
 import { amount, api, ServerError, str, type Product, type Profile } from '@/lib/api'
-import { cn } from '@/lib/utils'
-
-const direct = new Map([
-  ['earthquakes', 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson'],
-  [
-    'population',
-    'https://api.worldbank.org/v2/country/WLD/indicator/SP.POP.TOTL?format=json&per_page=5',
-  ],
-  ['weather-alerts', 'https://api.weather.gov/alerts/active/count'],
-])
 
 export type Actions = {
   profile: Profile | null
@@ -43,7 +31,7 @@ function SymbolMark({ product: p }: { product: Product }) {
         ? ([CloudSun, 'bg-amber-50 text-amber-700'] as const)
         : ([Database, 'bg-slate-100 text-teal-700'] as const)
   return (
-    <div className={cn('grid size-12 place-items-center rounded-xl', style)}>
+    <div className={'grid size-12 place-items-center rounded-xl ' + style}>
       <Icon className="size-6" strokeWidth={1.8} />
     </div>
   )
@@ -51,9 +39,10 @@ function SymbolMark({ product: p }: { product: Product }) {
 export function Catalog({ products, profile, start, refresh }: Actions) {
   const [query, setQuery] = useState(''),
     [selected, setSelected] = useState<Product | null>(null)
+  const search = query.trim().toLowerCase()
   const list = products.filter((p) =>
     [p.title, p.source, p.description, p.slug, p.attribution].some((v) =>
-      v.toLowerCase().includes(query.trim().toLowerCase()),
+      v.toLowerCase().includes(search),
     ),
   )
   return (
@@ -75,25 +64,17 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
             一个密钥访问多个数据源。逐次检查结果格式，24 小时内可重取原结果，同一请求只计费一次。
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Button
-              size="lg"
+            <button
               onClick={start}
-              className="bg-teal-200 px-5 font-semibold text-teal-950 hover:bg-teal-100"
+              className="btn btn-lg bg-teal-200 font-semibold text-teal-950 hover:bg-teal-100"
             >
               {profile ? '进入控制台' : '免费试用'}
               <ArrowRight />
-            </Button>
-            <Button
-              size="lg"
-              variant="ghost"
-              asChild
-              className="text-teal-50 hover:bg-teal-900 hover:text-white"
-            >
-              <a href="#docs">
-                <BookOpen />
-                开发文档
-              </a>
-            </Button>
+            </button>
+            <a href="#docs" className="btn btn-lg text-teal-50 hover:bg-teal-900 hover:text-white">
+              <BookOpen />
+              开发文档
+            </a>
           </div>
         </div>
       </section>
@@ -107,13 +88,13 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
           </div>
           <label className="relative w-full sm:w-72">
             <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500" />
-            <Input
+            <input
               aria-label="搜索接口或数据源"
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜索接口或数据源"
-              className="h-10 rounded-lg bg-white pl-9"
+              className="input h-10 rounded-lg bg-white pl-9"
             />
           </label>
         </div>
@@ -155,9 +136,9 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
             {query ? (
               <>
                 <span>未找到匹配的接口</span>
-                <Button variant="outline" onClick={() => setQuery('')}>
+                <button className="btn btn-outline" onClick={() => setQuery('')}>
                   清除搜索
-                </Button>
+                </button>
               </>
             ) : (
               '暂无已发布的接口'
@@ -203,6 +184,12 @@ function Snippet({ p }: { p: Product }) {
     </div>
   )
 }
+function resultPath(field: string) {
+  if (/^[a-zA-Z_]\w*$/.test(field)) return 'data.' + field
+  if (/^(0|[1-9]\d*)$/.test(field)) return 'data[' + field + ']'
+  return 'data[' + JSON.stringify(field) + ']'
+}
+
 function TryApi({
   product: p,
   close,
@@ -217,7 +204,7 @@ function TryApi({
   refresh: () => Promise<void>
 }) {
   const [result, setResult] = useState<unknown>()
-  const official = p.currency === 'TST' ? direct.get(p.slug) : null
+  const official = p.official
   const marker = 'datasite:pending:' + profile?.member.id + ':' + p.slug
   const [pending, remember] = useState<string | null>(() => {
     try {
@@ -226,36 +213,36 @@ function TryApi({
       return null
     }
   })
-  const nonce = useRef(pending ?? crypto.randomUUID())
-  function clear() {
-    if (sessionStorage.getItem(marker) === nonce.current) sessionStorage.removeItem(marker)
+  function clear(nonce: string) {
+    if (sessionStorage.getItem(marker) === nonce) sessionStorage.removeItem(marker)
     remember(null)
-    nonce.current = crypto.randomUUID()
   }
   async function submit(form: FormData) {
     setResult(null)
+    const nonce = pending ?? crypto.randomUUID()
     try {
-      sessionStorage.setItem(marker, nonce.current)
+      sessionStorage.setItem(marker, nonce)
     } catch {
       throw new Error('浏览器无法保留请求编号。请启用会话存储，或使用上方命令调用。')
     }
     try {
       const data = await api('/v1/' + p.slug, p.parameter ? { value: str(form, 'value') } : {}, 'POST', {
         Authorization: 'Bearer ' + str(form, 'key'),
-        'Idempotency-Key': nonce.current,
+        'Idempotency-Key': nonce,
       })
       setResult(data)
-      clear()
+      clear(nonce)
+      void refresh()
     } catch (e) {
       const definitive =
         e instanceof ServerError &&
         ['upstream_failed', 'upstream_timeout', 'expired_hold', 'result_expired'].includes(e.code)
-      const rejected = e instanceof ServerError && e.status < 500 && e.code !== 'in_progress'
-      if (definitive || (!pending && rejected)) clear()
-      else remember(nonce.current)
+      const limited = e instanceof ServerError && e.status === 429
+      const rejected = e instanceof ServerError && e.status < 500 && !limited && e.code !== 'in_progress'
+      if (definitive || (!pending && rejected)) clear(nonce)
+      else remember(nonce)
+      if (!rejected && !limited) void refresh()
       throw e
-    } finally {
-      void refresh()
     }
   }
   const hasKey = profile?.keys.some((k) => !k.revoked_at && k.currency === p.currency)
@@ -287,14 +274,12 @@ function TryApi({
             {p.parameter
               ? '请求体的 value 会作为上游参数 ' + p.parameter + ' 发送。'
               : '不需要查询参数，请发送空 JSON 对象。'}
-            数据位于{' '}
-            <code>data{Number.isNaN(Number(p.field)) ? '.' + p.field : '[' + p.field + ']'}</code>。
+            数据位于 <code>{resultPath(p.field)}</code>。
           </p>
         </div>
         <Snippet p={p} />
         {hasKey ? (
           <Form
-            key={p.slug}
             submit={submit}
             caption={pending ? '重试原请求' : '发送请求 · ' + amount(p.price, p.currency)}
           >
@@ -311,14 +296,15 @@ function TryApi({
                 <p>
                   上次结果未确认。使用原密钥和参数重试，同一编号只扣一次。请求编号 <code>{pending}</code>
                 </p>
-                <button type="button" className="mt-2 underline" onClick={clear}>
+                <button type="button" className="mt-2 underline" onClick={() => clear(pending)}>
                   我已核对账本，改用新编号（另行计费）
                 </button>
               </div>
             )}
           </Form>
         ) : (
-          <Button
+          <button
+            className="btn btn-primary"
             onClick={() => {
               close()
               start()
@@ -326,7 +312,7 @@ function TryApi({
           >
             <KeyRound />
             {profile ? '去控制台创建密钥' : '注册并试用'}
-          </Button>
+          </button>
         )}
         {!!result && (
           <div role="status">
@@ -362,10 +348,10 @@ export function Docs({ products, start, profile }: Actions) {
             登录后在控制台领取一次性测试点，创建测试密钥。正式接口须使用同币种的正式密钥。把密钥保存为服务端环境变量{' '}
             <code>DATASITE_KEY</code>。登录密钥只用于登录。
           </p>
-          <Button variant="outline" onClick={start}>
+          <button className="btn btn-outline" onClick={start}>
             {profile ? '进入控制台' : '注册账号'}
             <ArrowRight />
-          </Button>
+          </button>
         </section>
         <section className="space-y-4">
           <h2 className="text-lg font-semibold">2. 发送请求</h2>
@@ -397,8 +383,8 @@ export function Docs({ products, start, profile }: Actions) {
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">3. 安全重试和对账</h2>
           <p className="guide">
-            每个新请求使用唯一的 <code>Idempotency-Key</code>，建议使用 UUID。网络中断、收到 503 或 409
-            in_progress 时，保留原编号、参数和密钥，稍后只重跑 curl 部分。成功结果保留 24
+            每个新请求使用唯一的 <code>Idempotency-Key</code>，建议使用 UUID。网络中断、收到 429、503 或
+            409 in_progress 时，保留原编号、参数和密钥，稍后只重跑 curl 部分。成功结果保留 24
             小时，过期后返回 410，同一编号不会再次扣费。
           </p>
           <ul className="guide space-y-2">

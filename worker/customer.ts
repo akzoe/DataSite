@@ -22,7 +22,8 @@ export const customers = new Hono<Site>()
 export async function catalog(c: Ctx) {
   const [items, settings] = await c.env.DB.batch<Record<string, unknown>>([
     c.env.DB
-      .prepare(`SELECT p.slug,p.title,p.description,p.price,p.currency,s.name AS source,s.attribution,s.parameter,s.field
+      .prepare(`SELECT p.slug,p.title,p.description,p.price,p.currency,s.name AS source,s.attribution,s.parameter,s.field,
+      (SELECT url FROM trial_products WHERE slug=p.slug) AS official
       FROM products p JOIN sources s ON s.id=p.source_id WHERE p.published=1
         AND (p.currency='TST' OR EXISTS (SELECT 1 FROM settings WHERE currency=p.currency AND active=1))
       ORDER BY p.currency,p.created_at,p.slug`),
@@ -54,8 +55,9 @@ customers.get('/', async (c) => {
       WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 50`),
     mine('SELECT * FROM ledger WHERE user_id=? ORDER BY seq DESC LIMIT 50'),
     db.prepare('SELECT currency,instructions FROM settings WHERE active=1'),
-    mine(`SELECT EXISTS(SELECT 1 FROM payments p WHERE p.user_id=a.user_id AND p.nonce='TRIAL') AS claimed,
-      a.cohort='unverified' AND a.tried AS eligible FROM trial_audience a WHERE a.user_id=?`),
+    mine(`SELECT EXISTS(SELECT 1 FROM payments p WHERE p.user_id=?1 AND p.nonce='TRIAL') AS claimed,
+      EXISTS(SELECT 1 FROM trial_eligible WHERE user_id=?1) AS eligible,
+      EXISTS(SELECT 1 FROM operators WHERE user_id<>?1) AS reviewer`),
   ])
   return c.json({
     member,
@@ -64,6 +66,7 @@ customers.get('/', async (c) => {
     payments: payments.results,
     calls: calls.results,
     ledger: ledger.results,
+    canRequestTransfer: trial.results[0]?.reviewer === 1,
     trialClaimed: trial.results[0]?.claimed === 1,
     trialFeedback: c.env.LIVE_CAPABLE === 'no' && trial.results[0]?.eligible === 1,
     settings: c.env.LIVE_CAPABLE === 'yes' ? (settings.results[0] ?? null) : null,
@@ -144,7 +147,8 @@ customers.post('/payments', async (c) => {
       db,
       `INSERT INTO payments(id,user_id,currency,amount,nonce) SELECT ?,?,?,?,?
       WHERE (?='TST' OR EXISTS(SELECT 1 FROM settings WHERE currency=? AND active=1
-        AND instructions=coalesce(?,instructions)))
+        AND instructions=coalesce(?,instructions))
+        AND EXISTS(SELECT 1 FROM operators WHERE user_id<>?))
       AND (SELECT count(*) FROM payments WHERE user_id=? AND currency=? AND state='pending')<5
       ON CONFLICT(user_id,nonce) DO NOTHING`,
       id,
@@ -155,6 +159,7 @@ customers.post('/payments', async (c) => {
       form.currency,
       form.currency,
       form.instructions ?? null,
+      uid,
       uid,
       form.currency,
     ),
@@ -177,6 +182,12 @@ customers.post('/payments', async (c) => {
     ).first())
   )
     fail(409, 'instructions_changed')
+  if (
+    !payment &&
+    form.currency !== 'TST' &&
+    !(await sql(db, 'SELECT 1 FROM operators WHERE user_id<>? LIMIT 1', uid).first())
+  )
+    fail(409, 'reviewer_required')
   if (!payment) fail(409, 'payment_limit_or_inactive')
   if (payment.currency !== form.currency || payment.amount !== form.amount)
     fail(409, 'idempotency_conflict')

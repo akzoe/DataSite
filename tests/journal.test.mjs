@@ -111,3 +111,29 @@ test('An isolated SQLite snapshot retains journal guards and rolls back an inter
     restored.close()
   }
 })
+
+test('A closed UTC settlement interval exports every credit once beyond the 100-row console limit', async () => {
+  const { settlements } = await import('../scripts/settlements.mjs')
+  const db = fixture()
+  const read = (sql, params = []) => db.prepare(sql).all(...params)
+  const add = db.prepare(
+    "INSERT INTO payments(id,user_id,currency,amount,nonce) VALUES(?,'u','USD',1,?)",
+  )
+  const approve = db.prepare(
+    "UPDATE payments SET state='approved',reviewed_at=?,reviewer='o',reference='BANK-'||id WHERE id=?",
+  )
+  for (let i = 0; i < 207; i++) {
+    const id = 'row' + i
+    add.run(id, id)
+    approve.run(1704067200 + (i === 0 ? -1 : i === 206 ? 86400 : 0), id)
+  }
+  const rows = [...settlements(read, '2024-01-01', '2024-01-02')]
+  assert.deepEqual(
+    rows.map((r) => r.id),
+    Array.from({ length: 205 }, (_, i) => 'row' + (i + 1)),
+  )
+  assert.throws(() => [...settlements(read, '2024-02-30', '2024-03-02')])
+  assert.throws(() => [...settlements(read, '2024-01-01', '2999-01-01')])
+  clean(db)
+  db.close()
+})

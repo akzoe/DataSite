@@ -26,9 +26,6 @@ type Source = {
 }
 type Order = {
   id: string
-  user_id: string
-  key_id: string
-  slug: string
   price: number
   currency: string
   fingerprint: string
@@ -138,7 +135,7 @@ export async function consume(c: Ctx) {
   const existing = async () =>
     sql(
       db,
-      `SELECT id,user_id,key_id,currency,slug,price,state,fingerprint,failure,
+      `SELECT id,currency,price,state,fingerprint,failure,
     CASE WHEN finished_at>unixepoch()-86400 THEN result END AS result FROM calls
     WHERE user_id=? AND currency=? AND nonce=?`,
       uid,
@@ -215,31 +212,57 @@ export async function consume(c: Ctx) {
         : 'upstream_failed'
   }
   // A failed acknowledgement is ambiguous. Only the stored transition may decide the outcome.
-  await sql(
+  const updated = await sql(
     db,
     `UPDATE calls SET state=?,finished_at=unixepoch(),result=?,failure=?
-    WHERE id=? AND state='reserved' AND created_at>unixepoch()-120`,
+    WHERE id=? AND state='reserved' AND created_at>unixepoch()-120
+    RETURNING id,currency,price,state,fingerprint,failure,result`,
     sealed ? 'succeeded' : 'released',
     sealed,
     failure,
     id,
-  ).run()
-  const settled = await existing()
+  ).first<Order>()
+  // A sweeper may have won the race, or the hold may have just expired.
+  const settled = updated ?? (await existing())
   if (!settled) fail(503, 'retry_same_key')
   return reply(c, settled, false)
 }
 
-export async function recover(db: D1Database) {
-  const [expired, pruned, sessions] = await db.batch([
-    db.prepare(`UPDATE calls SET state='released',finished_at=unixepoch(),failure='expired_hold'
-      WHERE state='reserved' AND id IN (SELECT id FROM calls WHERE state='reserved'
-      AND created_at<=unixepoch()-120 ORDER BY created_at LIMIT 100) RETURNING id`),
-    db.prepare(`UPDATE calls SET result=NULL WHERE id IN (SELECT id FROM calls WHERE result IS NOT NULL
-      AND finished_at<=unixepoch()-86400 ORDER BY finished_at LIMIT 100) RETURNING id`),
-    db.prepare(
-      `DELETE FROM session WHERE id IN (SELECT id FROM session WHERE expires_at<unixepoch()*1000 LIMIT 200) RETURNING id`,
+export async function recover(db: D1Database, operatorId?: string) {
+  // Manual recovery logs the exact bounded batch before applying it. Use a single
+  // database timestamp so crossing a second cannot change eligibility mid-batch.
+  const now = operatorId ? await db.prepare('SELECT unixepoch() AS t').first<number>('t') : null
+  const cutoff = 'coalesce(?1,unixepoch())'
+  const holds = `SELECT id FROM calls WHERE state='reserved' AND created_at<=${cutoff}-120
+    ORDER BY created_at LIMIT 100`
+  const results = `SELECT id FROM calls WHERE result IS NOT NULL AND finished_at<=${cutoff}-86400
+    ORDER BY finished_at LIMIT 100`
+  const expiredSessions = `SELECT id FROM session WHERE expires_at<${cutoff}*1000 LIMIT 200`
+  const statements = [
+    sql(
+      db,
+      `UPDATE calls SET state='released',finished_at=unixepoch(),failure='expired_hold'
+      WHERE state='reserved' AND id IN (${holds}) RETURNING id`,
+      now,
     ),
-  ])
+    sql(db, `UPDATE calls SET result=NULL WHERE id IN (${results}) RETURNING id`, now),
+    sql(db, `DELETE FROM session WHERE id IN (${expiredSessions}) RETURNING id`, now),
+  ]
+  if (operatorId) {
+    statements.unshift(
+      sql(
+        db,
+        `INSERT INTO audit(user_id,action,subject,details)
+      VALUES(?2,'recovery','calls',json_object(
+        'released',(SELECT count(*) FROM (${holds})),
+        'pruned',(SELECT count(*) FROM (${results})),
+        'sessions',(SELECT count(*) FROM (${expiredSessions}))))`,
+        now,
+        operatorId,
+      ),
+    )
+  }
+  const [expired, pruned, sessions] = (await db.batch(statements)).slice(-3)
   return {
     released: expired.results.length,
     pruned: pruned.results.length,

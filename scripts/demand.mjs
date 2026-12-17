@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { query } from './remote.mjs'
-import { bounds, demandSql } from './demand-query.mjs'
+import { bounds, demandSql, shouldStop } from './demand-query.mjs'
 
 const cohorts = query(demandSql)
 for (const r of cohorts) {
@@ -16,11 +16,11 @@ const [cash] = query(`SELECT unixepoch() AS asOf,active,
 const prospects = cohorts.find((r) => r.cohort === 'unverified')
 const report = {
   scope:
-    'Lifetime account counts. Unverified excludes operators and reserved addresses, not all possible bots. Three TST feeds. No unique visitor or customer inference.',
+    'Accounts, funding and keys are lifetime totals. Usage and feedback cover the 30-day trial window. Unverified excludes operators and reserved addresses, not all possible bots. Three TST feeds. No unique visitor or customer inference.',
   offer: 'usd-cent-1000-v1',
   cohorts,
   interestBounds: bounds(prospects),
   cash,
 }
 console.log(JSON.stringify(report, null, 2))
-if (cash.differences || cohorts.some((r) => r.excludedOpens)) process.exitCode = 1
+if (shouldStop(report)) process.exitCode = 1

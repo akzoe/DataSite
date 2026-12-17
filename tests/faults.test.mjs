@@ -93,3 +93,29 @@ test('Failed reservation and settlement writes have distinct, retry-safe outcome
     )
   }
 })
+
+test('Manual recovery and its audit entry commit together', async (t) => {
+  const { register, first, exec } = await setup(t)
+  const admin = await register('manager', true)
+  const user = await register('member')
+  await product(admin)
+  await user.post('/api/me/trial', {}, 201)
+  const { id } = await user.post('/api/me/keys', { label: 'Test', currency: 'TST' }, 201)
+  await exec(
+    `INSERT INTO calls(id,user_id,key_id,currency,slug,price,nonce,fingerprint,created_at)
+    VALUES('old',?,?,'TST','places',3,'recovery','fixture',unixepoch()-121)`,
+    user.id,
+    id,
+  )
+  await exec(`CREATE TRIGGER fail_recovery BEFORE INSERT ON audit WHEN NEW.action='recovery'
+    BEGIN SELECT RAISE(ABORT,'simulated_write_failure'); END`)
+  await admin.post('/api/ops/recover', {}, 503)
+  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 97, held: 3 })
+  await exec('DROP TRIGGER fail_recovery')
+  const result = await admin.post('/api/ops/recover', {})
+  assert.deepEqual(result, { released: 1, pruned: 0, sessions: 0 })
+  const audit = await first("SELECT user_id,details FROM audit WHERE action='recovery'")
+  assert.equal(audit.user_id, admin.id)
+  assert.deepEqual(JSON.parse(audit.details), result)
+  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 100, held: 0 })
+})

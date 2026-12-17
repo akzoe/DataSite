@@ -57,10 +57,35 @@ access.use('*', async (c, next) => {
   return next()
 })
 access.post('/register', async (c) => {
-  const input = await body(c, z.strictObject({ name: label(60), email }))
-  const key = token('ds_login_')
-  const response = await auth(c).api.signUpEmail({
-    body: { ...input, password: key },
+  const {
+    name,
+    email: address,
+    step,
+  } = await body(
+    c,
+    z.strictObject({
+      name: label(60),
+      email,
+      step: z
+        .union([
+          z.literal('prepare'),
+          z.strictObject({ loginKey: login, proof: z.string().regex(/^[a-f0-9]{64}$/) }),
+        ])
+        .optional(),
+    }),
+  )
+  const service = auth(c)
+  // Bind a server-issued key to this registration before creating the account.
+  const key = typeof step === 'object' ? step.loginKey : token('ds_login_')
+  if (step) {
+    const proof = createHmac('sha256', c.env.AUTH_SECRET)
+      .update(JSON.stringify(['register/v1', address, name, key]))
+      .digest()
+    if (step === 'prepare') return c.json({ loginKey: key, proof: proof.toString('hex') })
+    if (!timingSafeEqual(proof, Buffer.from(step.proof, 'hex'))) fail(400, 'invalid_input')
+  }
+  const response = await service.api.signUpEmail({
+    body: { name, email: address, password: key },
     headers: c.req.raw.headers,
     asResponse: true,
   })
@@ -70,7 +95,7 @@ access.post('/register', async (c) => {
       response.status >= 500 ? 'auth_unavailable' : 'registration_failed',
     )
   cookies(c, response)
-  return c.json({ loginKey: key }, 201)
+  return c.json(step ? { ok: true } : { loginKey: key }, 201)
 })
 access.post('/login', async (c) => {
   const input = await body(c, z.strictObject({ email, loginKey: login }))

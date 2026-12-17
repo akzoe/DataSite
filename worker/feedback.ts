@@ -19,8 +19,7 @@ export async function feedback(c: Ctx) {
   const db = c.env.DB
   const id = c.var.member.id
   if (id !== data.account) fail(409, 'feedback_changed')
-  const eligible =
-    "SELECT user_id FROM trial_audience WHERE user_id=? AND cohort='unverified' AND tried=1"
+  const eligible = 'SELECT user_id FROM trial_eligible WHERE user_id=?'
   const write =
     'choice' in data
       ? sql(

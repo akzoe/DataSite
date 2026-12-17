@@ -2,29 +2,33 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { client, dbId, operator, origin, query } from './remote.mjs'
+import { client, dbId, login, origin, query } from './remote.mjs'
+import { base, checkedBuild } from './check-config.mjs'
 
 const cf = (...args) =>
   JSON.parse(execFileSync('cf', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }))
-const base = '.cloudflare/output/v1/workers/default/'
-const config = JSON.parse(readFileSync(base + 'worker.config.json', 'utf8'))
-assert.equal(config.name, 'datasite')
-assert.equal(config.env.DB.id, dbId)
-assert.equal(config.env.LIVE_CAPABLE.value, 'no')
-assert.deepEqual(config.triggers, [{ type: 'scheduled', schedule: '*/2 * * * *' }])
-const [active] = cf('workers', 'deployments', 'list', '--worker', config.name).deployments
-assert.equal(active.versions.length, 1)
-const [{ version_id: version, percentage }] = active.versions
-assert.equal(percentage, 100)
-assert.equal(version, process.argv[2], 'Pass the expected active Worker version as the argument')
+const expected = process.argv[3] ?? 'no'
+const config = checkedBuild(expected)
+const live = expected === 'yes'
 const migrations = cf('d1', 'migrations', 'list', dbId)
 assert.deepEqual(migrations, [])
 const applied = query('SELECT name FROM d1_migrations ORDER BY name').map((row) => row.name)
 assert.deepEqual(applied, readdirSync('migrations').sort())
 const subscriptions = cf('accounts', 'subscriptions', 'get')
 const paid = subscriptions.some((row) => row.rate_plan?.id === 'workers_paid' && row.state === 'Paid')
-const bindings = Object.keys(config.env).filter((name) => config.env[name].type === 'd1')
-assert.deepEqual(bindings, ['DB'])
+if (live) assert.ok(paid, 'Workers Paid is required for a live-capable build')
+const [state] = query(`SELECT active,(SELECT count(*) FROM trial_products t JOIN products p USING(slug)
+ WHERE p.published=1) AS feeds,(SELECT count(*) FROM discrepancies) AS differences FROM settings`)
+assert.deepEqual(state, { active: 0, feeds: 3, differences: 0 })
+if (process.argv[2] === '--preflight') {
+  console.log('Verified migrations, official feeds, reconciliation and paused funding')
+  process.exit(0)
+}
+const [active] = cf('workers', 'deployments', 'list', '--worker', config.name).deployments
+assert.equal(active.versions.length, 1)
+const [{ version_id: version, percentage }] = active.versions
+assert.equal(percentage, 100)
+assert.equal(version, process.argv[2], 'Pass the expected active Worker version as the argument')
 const assets = {}
 const directory = base + 'assets/'
 for (const path of readdirSync(directory, { recursive: true }).sort()) {
@@ -46,16 +50,16 @@ const catalog = await anon.get('/api/catalog')
 assert.equal(catalog.currency, null)
 assert.ok(catalog.products.length >= 3 && catalog.products.every((p) => p.currency === 'TST'))
 await anon.get('/api/ops', 401)
-const admin = await operator()
+const admin = await login('operator')
 try {
   const { settings, canActivate } = await admin.get('/api/ops')
-  assert.equal(canActivate, false)
+  assert.equal(canActivate, live)
   assert.equal(settings.active, 0)
   const [cash] = query(`SELECT (SELECT count(*) FROM payments WHERE currency<>'TST') AS payments,
     (SELECT count(*) FROM calls WHERE currency<>'TST') AS calls,
     (SELECT count(*) FROM wallets WHERE currency<>'TST') AS wallets,
     (SELECT count(*) FROM ledger WHERE currency<>'TST') AS postings`)
-  assert.deepEqual(cash, { payments: 0, calls: 0, wallets: 0, postings: 0 })
+  if (!live) assert.deepEqual(cash, { payments: 0, calls: 0, wallets: 0, postings: 0 })
   console.log(
     JSON.stringify(
       {

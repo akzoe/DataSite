@@ -9,6 +9,7 @@ export type Product = {
   attribution: string
   parameter: string | null
   field: string
+  official?: string | null
   published?: number
 }
 export type Wallet = { currency: string; available: number; held: number }
@@ -52,6 +53,7 @@ export type Entry = {
   event_id: string
 }
 export type Profile = {
+  canRequestTransfer: boolean
   trialClaimed: boolean
   trialFeedback: boolean
   member: { id: string; name: string; email: string; operator: boolean }
@@ -78,8 +80,8 @@ export type Operations = {
   hosts: string[]
   sources: Source[]
   products: Product[]
-  payments: Deposit[]
-  holds: Call[]
+  payments: (Deposit & { user_id: string; email: string })[]
+  holds: Pick<Call, 'id' | 'slug' | 'currency' | 'price' | 'created_at'>[]
   audit: { seq: number; action: string; subject: string; created_at: number }[]
 }
 export type Reconciliation = {
@@ -97,10 +99,17 @@ export type Reconciliation = {
     successes: number
     released: number
   }[]
-  issues: { reason: string; event_id: string; user_id: string; currency: string }[]
+  issues: { reason: string; event_id: string | null; user_id: string; currency: string }[]
 }
 
 const messages: Record<string, string> = {
+  configuration_changed: '商品或密钥状态已更新，请刷新后重试。',
+  too_large: '请求体不能超过 8 KiB。',
+  service_unavailable: '服务暂不可用，请稍后重试。',
+  logout_failed: '退出未完成，请重试。',
+  key_not_found: '未找到这把密钥，请刷新后核对。',
+  payment_missing: '未找到这笔申请，请刷新后核对。',
+  unknown_product: '未找到这个商品，请刷新后核对。',
   invalid_input: '请检查输入格式和长度。',
   invalid_json: '请提供有效的 JSON。',
   invalid_login: '邮箱或登录密钥有误。',
@@ -131,20 +140,21 @@ const messages: Record<string, string> = {
   invalid_upstream: '请使用已允许域名的 HTTPS 地址，密钥单独填写。',
   test_source_public_only: '测试数据源只允许公开接口。',
   currency_not_configured: '请先设置正式币种。',
-  slug_taken_or_source_unknown: '路径已使用或数据源不存在。',
+  slug_taken_or_source_unknown: '路径已使用、数据源不存在或与保留的示例路径不匹配。',
   rights_required: '请先确认数据使用权限。',
   payment_mismatch: '到账金额或币种与申请不符。',
   duplicate_receipt: '此流水号已入账，请重新核实。',
   pending_transfers: '请先处理所有待审的正式充值，再更换收款说明。可保留原说明并暂停收款。',
   instructions_changed: '收款说明已更新，本次申请未提交。请勿转账，刷新后重新核对。',
   already_reviewed: '该笔申请已有审核结论。',
+  reviewer_required: '暂无其他运营人员可审核，无法申请正式充值。',
   self_review: '不能审核自己的正式充值。',
 }
 export class ServerError extends Error {
   constructor(
     public code: string,
     public status: number,
-    public field?: string,
+    field?: string,
   ) {
     super((messages[code] ?? '请求未完成，请稍后重试。') + (field ? ' (' + field + ')' : ''))
   }

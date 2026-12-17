@@ -16,18 +16,6 @@
 @theme inline {
   --font-sans: Inter, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --color-primary: var(--color-teal-800);
-  --color-primary-foreground: var(--color-white);
-  --color-foreground: var(--color-slate-900);
-  --color-background: var(--color-white);
-  --color-muted-foreground: var(--color-slate-500);
-  --color-accent: var(--color-teal-50);
-  --color-accent-foreground: var(--color-teal-900);
-  --color-input: var(--color-slate-300);
-  --color-ring: var(--color-teal-600);
-  --color-destructive: var(--color-red-700);
-  --color-secondary: var(--color-slate-100);
-  --color-secondary-foreground: var(--color-slate-900);
 }
 @layer base {
   * {
@@ -86,6 +74,42 @@
   }
 }
 @layer components {
+  .input {
+    @apply h-9 w-full min-w-0 rounded-md border border-slate-300 bg-transparent px-3 py-1 text-base shadow-xs outline-none placeholder:text-slate-500 focus-visible:border-teal-600 focus-visible:ring-3 focus-visible:ring-teal-600/50 md:text-sm;
+  }
+  .btn {
+    @apply inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-teal-600/50 disabled:pointer-events-none disabled:opacity-50 has-[>svg]:px-3;
+  }
+  .btn > svg {
+    @apply size-4 shrink-0 pointer-events-none;
+  }
+  .btn-primary {
+    @apply bg-teal-800 text-white hover:bg-teal-800/90;
+  }
+  .btn-outline {
+    @apply border bg-white text-slate-800 shadow-xs hover:bg-teal-50;
+  }
+  .btn-secondary {
+    @apply bg-slate-100 text-slate-900 hover:bg-slate-100/80;
+  }
+  .btn-ghost {
+    @apply hover:bg-teal-50 hover:text-teal-900;
+  }
+  .btn-link {
+    @apply text-teal-800 underline-offset-4 hover:underline;
+  }
+  .btn-danger {
+    @apply bg-red-700 text-white hover:bg-red-700/90 focus-visible:ring-red-700/20;
+  }
+  .btn-sm {
+    @apply h-8 gap-1.5 px-3 has-[>svg]:px-2.5;
+  }
+  .btn-lg {
+    @apply h-10 has-[>svg]:px-4;
+  }
+  .btn-icon {
+    @apply size-9 p-0 has-[>svg]:px-0;
+  }
   .shell {
     @apply mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12;
   }
@@ -95,9 +119,6 @@
   .check {
     @apply flex items-start gap-2 text-sm leading-5 text-slate-700;
   }
-}
-[data-slot='button'][data-variant='outline'] {
-  @apply text-slate-800;
 }
 footer {
   padding-bottom: env(safe-area-inset-bottom);

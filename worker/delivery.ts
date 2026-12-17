@@ -1,3 +1,4 @@
+import { feedUrls } from '../shared/feeds.ts'
 import { z } from 'zod'
 
 const count = z.int().nonnegative()
@@ -24,12 +25,9 @@ const population = z.object({
 })
 
 const feeds = new Map<string, z.ZodType>([
+  [feedUrls.earthquakes, z.object({ type: z.literal('FeatureCollection'), features: z.array(quake) })],
   [
-    'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson',
-    z.object({ type: z.literal('FeatureCollection'), features: z.array(quake) }),
-  ],
-  [
-    'https://api.worldbank.org/v2/country/WLD/indicator/SP.POP.TOTL?format=json&per_page=5',
+    feedUrls.population,
     z.tuple([
       z.object({}),
       z
@@ -39,7 +37,7 @@ const feeds = new Map<string, z.ZodType>([
     ]),
   ],
   [
-    'https://api.weather.gov/alerts/active/count',
+    feedUrls['weather-alerts'],
     z.object({
       total: count,
       land: count,
@@ -52,5 +50,8 @@ const feeds = new Map<string, z.ZodType>([
 ])
 
 export function validateDelivery(url: string, data: unknown) {
-  feeds.get(url)?.parse(data)
+  const schema = feeds.get(url)
+  if (!schema) return false
+  schema.parse(data)
+  return true
 }

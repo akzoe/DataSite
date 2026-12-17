@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { setup } from './fixture.mjs'
+import { feedUrls } from '../shared/feeds.ts'
+import { validateDelivery } from '../worker/delivery.ts'
 
 const year = (n) => ({
   indicator: { id: 'SP.POP.TOTL' },
@@ -115,4 +117,14 @@ test('Only data matching the published feeds can settle, including empty events 
   assert.deepEqual(balance, { available: 100 - charged, held: 0, captured: good, released: bad })
   assert.ok(outcomes.every(([status, price]) => status === 502 && price === 0))
   assert.equal((await ops.get('/api/ops/reconcile')).ok, true)
+})
+
+test('The receipt audit can distinguish a checked public feed from a generic source', () => {
+  assert.equal(validateDelivery('https://api.example.org/feed', {}), false)
+  assert.equal(Object.keys(feedUrls).length, datasets.length)
+  for (const { url, valid, invalid } of datasets) {
+    assert.ok(Object.values(feedUrls).includes(url))
+    assert.equal(validateDelivery(url, valid[0]), true)
+    assert.throws(() => validateDelivery(url, invalid[0]))
+  }
 })

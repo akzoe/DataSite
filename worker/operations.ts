@@ -155,11 +155,14 @@ ops.post('/products', async (c) => {
     sql(
       c.env.DB,
       `INSERT INTO products(slug,source_id,title,description,price,currency)
-      SELECT ?,id,?,?,?,currency FROM sources WHERE id=? ON CONFLICT(slug) DO NOTHING RETURNING slug`,
+      SELECT ?,s.id,?,?,?,s.currency FROM sources s LEFT JOIN trial_feeds f ON f.slug=?
+      WHERE s.id=? AND (f.slug IS NULL OR (s.currency='TST' AND s.url=f.url AND s.field=f.field AND s.parameter IS NULL))
+      ON CONFLICT(slug) DO NOTHING RETURNING slug`,
       form.slug,
       form.title,
       form.description,
       form.price,
+      form.slug,
       form.sourceId,
     ),
     audit(c, 'product_created', form.slug, String(form.price)),
@@ -214,8 +217,7 @@ ops.post('/payments/:id', async (c) => {
   if (approve) requireEnabled(c.env, form.currency)
   if (approve && (payment.amount !== form.amount || payment.currency !== form.currency))
     fail(409, 'payment_mismatch')
-  if (approve && payment.currency !== 'TST' && payment.user_id === c.var.member.id)
-    fail(403, 'self_review')
+  if (payment.currency !== 'TST' && payment.user_id === c.var.member.id) fail(403, 'self_review')
   const reference = approve ? form.reference : null
   const note = approve ? null : form.note
   if (payment.state === form.state && payment.reference === reference && payment.note === note)
@@ -263,13 +265,4 @@ ops.get('/reconcile', async (c) => {
     more: exceptions.results.length > 50,
   })
 })
-ops.post('/recover', async (c) => {
-  const result = await recover(c.env.DB)
-  await sql(
-    c.env.DB,
-    "INSERT INTO audit(user_id,action,subject,details) VALUES(?,'recovery','calls',?)",
-    c.var.member.id,
-    JSON.stringify(result),
-  ).run()
-  return c.json(result)
-})
+ops.post('/recover', async (c) => c.json(await recover(c.env.DB, c.var.member.id)))

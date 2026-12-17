@@ -26,7 +26,12 @@ app.get('/api/health', async (c) => {
   const ready = !!(
     c.env.AUTH_SECRET &&
     c.env.DATA_KEY &&
-    (await c.env.DB.prepare('SELECT id FROM settings WHERE id=1').first())
+    (await c.env.DB.prepare(
+      `SELECT id FROM settings WHERE id=1 AND
+        EXISTS(SELECT 1 FROM trial_window WHERE id=1)
+        AND (SELECT count(*) FROM sqlite_schema WHERE name IN
+          ('trial_feedback','trial_audience','trial_feeds','trial_products','trial_calls','trial_eligible'))=6`,
+    ).first())
   )
   return c.json({ ready }, ready ? 200 : 503)
 })

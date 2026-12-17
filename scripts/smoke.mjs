@@ -1,15 +1,15 @@
-import { client, login, operator, query } from './remote.mjs'
+import { client, login, query } from './remote.mjs'
 import { randomUUID } from 'node:crypto'
 import { strict as assert } from 'node:assert'
 import { writeFileSync, mkdirSync } from 'node:fs'
 
 const run = randomUUID()
-const [ops, buyer] = await Promise.all([operator(), login('.validation.local', 'Validation', true)])
+const buyer = await login('validation')
 const publicClient = client()
 const { member } = buyer.profile
-assert.equal(member.operator, false)
 const unit = 'TST'
-const balance = buyer.profile.wallets.find((w) => w.currency === unit)?.available ?? 0
+const wallet = buyer.profile.wallets.find((w) => w.currency === unit)
+const balance = wallet?.available ?? 0
 const result = { run, started: new Date().toISOString(), unit, opening: balance, checks: [] }
 function record(event, info) {
   const item = { event, ...info }
@@ -17,8 +17,13 @@ function record(event, info) {
   console.log(JSON.stringify(item))
 }
 const payment = { currency: unit, amount: 12, nonce: run }
-let issued
+let issued, ops
 try {
+  assert.equal(wallet?.held ?? 0, 0)
+  const budget = balance + 6
+  const capacity = Math.floor(budget / 3)
+  if (capacity > 6) throw Error('Bounded check stopped. Use a fresh QA-only wallet.')
+  ops = await login('operator')
   const { products } = await publicClient.get('/api/catalog')
   assert.deepEqual(
     products
@@ -56,10 +61,7 @@ try {
   })
   record('duplicate_receipt', { decision: 'rejected' })
   issued = await buyer.post('/api/me/keys', { currency: unit, label: 'QA ' + run.slice(0, 8) }, 201)
-  await ops.del('/api/me/keys/' + issued.id).then(
-    () => assert.fail('foreign key unexpectedly revocable'),
-    (error) => assert.ok(error.message.includes('404')),
-  )
+  await ops.del('/api/me/keys/' + issued.id, 404)
   const call = (slug, id) => publicClient.call(slug, issued.key, id)
   const duplicateKey = randomUUID()
   const same = await Promise.all(Array.from({ length: 8 }, () => call('earthquakes', duplicateKey)))
@@ -104,9 +106,6 @@ try {
   assert.equal(population.body.data?.[1]?.length, 5)
   assert.equal(typeof alerts.body.data?.total, 'number')
   assert.deepEqual([replay.body.charged, population.body.charged, alerts.body.charged], [3, 2, 1])
-  const budget = balance + 6
-  const capacity = Math.floor(budget / 3)
-  if (capacity > 6) throw Error('Bounded check stopped. Use a fresh QA-only wallet.')
   const burst = await Promise.all(Array.from({ length: 12 }, () => call('earthquakes', randomUUID())))
   record('competing_calls', { started: burst.length, capacity, status: stats(burst) })
   assert.equal(burst.filter((r) => r.status === 200).length, capacity)
@@ -143,8 +142,11 @@ try {
   record('access', { crossCustomer: 'isolated', revoked: 401, discrepancies: audit.issues.length })
   result.passed = true
 } finally {
-  if (issued) await buyer.del('/api/me/keys/' + issued.id)
-  await Promise.all([ops.logout(), buyer.logout()])
+  try {
+    if (issued) await buyer.del('/api/me/keys/' + issued.id)
+  } finally {
+    await Promise.all([ops?.logout(), buyer.logout()])
+  }
   result.finished = new Date().toISOString()
   mkdirSync('tmp', { recursive: true })
   writeFileSync('tmp/smoke-' + run + '.json', JSON.stringify(result, null, 2) + '\n')

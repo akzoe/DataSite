@@ -1,17 +1,11 @@
+import { feedUrls } from '../shared/feeds.ts'
 import assert from 'node:assert/strict'
 import { createDecipheriv } from 'node:crypto'
-import { readFileSync, statSync } from 'node:fs'
 import { validateDelivery } from '../worker/delivery.ts'
-import { origin, query } from './remote.mjs'
+import { identity, localFile, query } from './remote.mjs'
 
-function local(file) {
-  assert.equal(statSync(file).mode & 0o077, 0)
-  return JSON.parse(readFileSync(file, 'utf8'))
-}
-const buyer = local('.validation.local')
-assert.equal(buyer.origin, origin)
-assert.ok(/^validation-[a-f0-9-]+@example\.invalid$/.test(buyer.email))
-const key = Buffer.from(local('.deployment.local').DATA_KEY, 'base64url')
+const buyer = identity('validation')
+const key = Buffer.from(localFile('.deployment.local').DATA_KEY, 'base64url')
 const report = {
   checkedAt: new Date().toISOString(),
   scope: 'retained validation account receipts',
@@ -47,7 +41,8 @@ for (;;) {
         r.currency === 'TST',
     )
     assert.ok(r.charged === row.price && r.charged === row.captured)
-    validateDelivery(row.url, r.data)
+    assert.equal(row.url, feedUrls[row.slug], 'Unexpected source for ' + row.slug)
+    assert.ok(validateDelivery(row.url, r.data), 'Missing validator for ' + row.slug)
     report.checked++
     report.charged += r.charged
     report.orders[row.slug] = (report.orders[row.slug] ?? 0) + 1

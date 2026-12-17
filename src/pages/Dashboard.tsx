@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import { ArrowRight, Gift, Plus, RefreshCw, Wallet } from 'lucide-react'
 import { TrialFeedback } from '@/components/TrialFeedback'
-import { Button } from '@/components/ui/button'
 import {
   CopyValue,
   Empty,
@@ -24,16 +23,16 @@ import {
   units,
   when,
   type Credential,
+  type Deposit,
   type Profile,
 } from '@/lib/api'
-import { cn } from '@/lib/utils'
 
 export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () => Promise<void> }) {
   const [modal, set] = useState<'key' | 'deposit' | 'test-credit' | Credential | null>(null)
   const [secret, setSecret] = useState('')
   const [notice, tell] = useState('')
   const [tab, show] = useState('调用记录')
-  const id = useRef(crypto.randomUUID())
+  const id = useRef('')
   const { member, wallets, keys, payments, calls, ledger, settings } = profile
   const currencies = units(settings?.currency)
   for (const wallet of wallets)
@@ -42,6 +41,26 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
     set(null)
     tell(message)
     await refresh()
+  }
+  function startDeposit() {
+    id.current = crypto.randomUUID()
+    set(settings ? 'deposit' : 'test-credit')
+  }
+  async function apply(form: FormData) {
+    const result = await api<Pick<Deposit, 'id' | 'state'>>('/api/me/payments', {
+      currency: settings?.currency ?? 'TST',
+      amount: minor(str(form, 'amount')),
+      nonce: id.current,
+      instructions: settings?.instructions,
+    })
+    show('充值申请')
+    if (result.state === 'approved') return done('这笔申请已入账，请勿重复转账。')
+    if (result.state === 'rejected') return done('这笔申请已驳回，请勿转账。请在下方核对原因。')
+    await done(
+      settings
+        ? '申请已提交。请核对当前转账说明和申请编号，已转账请勿重复操作。编号 ' + result.id
+        : '测试点申请已提交，等待审核。无需转账。',
+    )
   }
   const canClaim = !profile.trialClaimed
   return (
@@ -54,10 +73,10 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
           </span>
         }
         action={
-          <Button variant="outline" onClick={() => void refresh()}>
+          <button className="btn btn-outline" onClick={() => void refresh()}>
             <RefreshCw />
             刷新
-          </Button>
+          </button>
         }
       />
       {notice && (
@@ -71,7 +90,7 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
           </button>
         </div>
       )}
-      <div className={cn('grid gap-4', currencies.length > 1 && 'md:grid-cols-2')}>
+      <div className={currencies.length > 1 ? 'grid gap-4 md:grid-cols-2' : 'grid gap-4'}>
         {currencies.map((cur) => {
           const w = wallets.find((w) => w.currency === cur)
           const testing = cur === 'TST'
@@ -99,24 +118,18 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
                   caption="领取 1.00 测试点"
                   className="[&_button]:bg-teal-200 [&_button]:text-teal-950"
                 />
+              ) : !testing && settings && !profile.canRequestTransfer ? (
+                <span>暂无其他运营人员可审核充值</span>
               ) : !testing && settings ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    id.current = crypto.randomUUID()
-                    set('deposit')
-                  }}
-                >
+                <button className="btn btn-secondary" onClick={startDeposit}>
                   <Plus />
                   申请充值
-                </Button>
+                </button>
               ) : testing ? (
-                <Button variant="secondary" asChild>
-                  <a href="#catalog">
-                    试用接口
-                    <ArrowRight />
-                  </a>
-                </Button>
+                <a href="#catalog" className="btn btn-secondary">
+                  试用接口
+                  <ArrowRight />
+                </a>
               ) : (
                 <span>收款暂停</span>
               )}
@@ -129,19 +142,13 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
           <Gift className="size-4 shrink-0" />
           当前开放测试。正式收款尚未启用，请勿转账。
           {payments.some((p) => p.state === 'pending' && p.currency === 'TST') ? (
-            <Button variant="link" onClick={() => show('充值申请')}>
+            <button className="btn btn-link" onClick={() => show('充值申请')}>
               查看待审测试申请
-            </Button>
+            </button>
           ) : (
-            <Button
-              variant="link"
-              onClick={() => {
-                id.current = crypto.randomUUID()
-                set('test-credit')
-              }}
-            >
+            <button className="btn btn-link" onClick={startDeposit}>
               申请测试点
-            </Button>
+            </button>
           )}
         </div>
       )}
@@ -151,18 +158,18 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
           <p className="mt-2 text-sm leading-6 break-words whitespace-pre-line text-slate-600">
             {settings.instructions}
           </p>
-          <Button variant="link" className="px-0" onClick={() => show('充值申请')}>
+          <button className="btn btn-link px-0" onClick={() => show('充值申请')}>
             查看充值申请和转账附言
-          </Button>
+          </button>
         </section>
       )}
       <Panel
         title="API 密钥"
         action={
-          <Button onClick={() => set('key')}>
+          <button className="btn btn-primary" onClick={() => set('key')}>
             <Plus />
             创建密钥
-          </Button>
+          </button>
         }
       >
         {keys.length ? (
@@ -178,9 +185,9 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
                 <td>{k.revoked_at ? '已撤销' : '有效'}</td>
                 <td>
                   {!k.revoked_at && (
-                    <Button variant="ghost" size="sm" className="text-red-700" onClick={() => set(k)}>
+                    <button className="btn btn-ghost btn-sm text-red-700" onClick={() => set(k)}>
                       撤销
-                    </Button>
+                    </button>
                   )}
                 </td>
               </tr>
@@ -195,15 +202,14 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
         <h2 className="sr-only">交易明细</h2>
         <div className="flex flex-wrap items-center gap-1 px-4 py-3">
           {['调用记录', '账本流水', '充值申请'].map((name) => (
-            <Button
+            <button
               key={name}
-              size="sm"
-              variant={tab === name ? 'secondary' : 'ghost'}
+              className={tab === name ? 'btn btn-sm btn-secondary' : 'btn btn-sm btn-ghost'}
               aria-pressed={tab === name}
               onClick={() => show(name)}
             >
               {name}
-            </Button>
+            </button>
           ))}
           <span className="ml-auto text-xs text-slate-500">最近 50 笔</span>
         </div>
@@ -344,58 +350,30 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
               await done('密钥已撤销。')
             }}
             secondary={
-              <Button variant="outline" type="button" onClick={() => set(null)}>
+              <button className="btn btn-outline" type="button" onClick={() => set(null)}>
                 取消
-              </Button>
+              </button>
             }
           />
         </Modal>
       )}
-      {modal === 'test-credit' && !settings && (
+      {((modal === 'test-credit' && !settings) || (modal === 'deposit' && settings)) && (
         <Modal
-          title="申请测试点"
-          description="由运营人员审核发放。测试点不可提现或兑换，请勿转账。"
+          title={settings ? '申请充值' : '申请测试点'}
+          description={
+            settings
+              ? '提交后会获得申请编号。请按下方说明转账并备注编号，运营人员核实到账后入账。'
+              : '由运营人员审核发放。测试点不可提现或兑换，请勿转账。'
+          }
           onClose={() => set(null)}
         >
-          <Form
-            caption="提交测试申请"
-            submit={async (form) => {
-              await api('/api/me/payments', {
-                currency: 'TST',
-                amount: minor(str(form, 'amount')),
-                nonce: id.current,
-              })
-              show('充值申请')
-              await done('测试点申请已提交，等待审核。无需转账。')
-            }}
-          >
-            <Money title="申请数量 · 测试点" />
-          </Form>
-        </Modal>
-      )}
-      {modal === 'deposit' && settings && (
-        <Modal
-          title="申请充值"
-          description="提交后会获得申请编号。请按下方说明转账并备注编号，运营人员核实到账后入账。"
-          onClose={() => set(null)}
-        >
-          <p className="mb-4 rounded-lg bg-slate-50 p-4 text-sm leading-6 break-words whitespace-pre-line">
-            {settings.instructions}
-          </p>
-          <Form
-            caption="提交充值申请"
-            submit={async (form) => {
-              const result = await api<{ id: string }>('/api/me/payments', {
-                currency: settings.currency,
-                amount: minor(str(form, 'amount')),
-                nonce: id.current,
-                instructions: settings.instructions,
-              })
-              show('充值申请')
-              await done('申请已提交。请在转账时备注 ' + result.id)
-            }}
-          >
-            <Money title={'金额 · ' + settings.currency} />
+          {settings && (
+            <p className="mb-4 rounded-lg bg-slate-50 p-4 text-sm leading-6 break-words whitespace-pre-line">
+              {settings.instructions}
+            </p>
+          )}
+          <Form caption={settings ? '提交充值申请' : '提交测试申请'} submit={apply}>
+            <Money title={settings ? '金额 · ' + settings.currency : '申请数量 · 测试点'} />
           </Form>
         </Modal>
       )}
