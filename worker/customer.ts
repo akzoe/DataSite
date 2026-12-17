@@ -1,3 +1,4 @@
+import { brightOffer } from '../shared/billing'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { feedback } from './feedback'
@@ -31,6 +32,7 @@ export async function catalog(c: Ctx) {
   ])
   const enabled = c.env.LIVE_CAPABLE === 'yes'
   return c.json({
+    brightdataOffer: brightOffer,
     brightdataCatalog: '/brightdata.json',
     products: items.results.filter((p) => enabled || p.currency === 'TST'),
     currency: enabled ? (settings.results[0]?.currency ?? null) : null,
@@ -139,6 +141,7 @@ customers.post('/payments', async (c) => {
     c,
     z.strictObject({ currency, amount: money, nonce, instructions: z.string().max(800).optional() }),
   )
+  if (form.currency === 'USD' && form.amount % 10 !== 0) fail(400, 'invalid_input')
   requireEnabled(c.env, form.currency)
   const { id: uid } = c.var.member,
     db = c.env.DB

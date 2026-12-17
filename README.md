@@ -4,7 +4,7 @@
 
 一个 Cloudflare Worker 托管 React 静态页面和 Hono API。一个 D1 保存账号、权限、配置、申请、流水、余额和调用。线上运行不依赖开发电脑或 Ubuntu。
 
-前台公开展示 Bright Data 搜索与网页工具、采集器和市场数据集。当前仅开放测试点（TST）调用。正式币种为 USD，信用卡收款尚未启用。请勿付款或提交银行卡信息。
+前台公开展示 Bright Data 搜索与网页工具、采集器和市场数据集。当前仅开放测试点（TST）调用。Bright Data 统一定价为每次成功调用 0.003 USD。信用卡收款尚未启用。请勿付款或提交银行卡信息。
 
 ## 试用
 
@@ -30,11 +30,11 @@ curl https://datasite.moneycome.workers.dev/v1/population \
 | `GET / POST /v1/population` | World Bank | 0.02 测试点 | `data[1]` |
 | `GET / POST /v1/weather-alerts` | NOAA / NWS | 0.01 测试点 | `data.total` |
 
-`GET /api/catalog` 的 `products` 返回当前可调用商品和价格。`brightdataCatalog` 指向[公开目录](https://datasite.moneycome.workers.dev/brightdata.json)，按产品标识区分同一数据源的不同操作。`products` 中的 `brightdataId` 与公开目录的 `id` 对应。仅展示的条目没有调用路径。已开放的商品均支持 GET 和 POST，两种方式共用同一订单和扣费规则。都必须提供 Authorization 和 Idempotency-Key 请求头。请求编号长 8 至 96 个字符，建议使用 UUID。无参数时 GET 直接请求路径，POST 发送 `{}`。有参数时 GET 追加经过 URL 编码的 `?value=HK`，POST 发送 `{"value":"HK"}`。密钥只放请求头，敏感参数用 POST。普通参数支持中文，最长 80 个字符。请求体上限是 8 KiB。
+`GET /api/catalog` 的 `brightdataOffer` 给出统一单价，`products` 返回当前可调用商品和价格。`brightdataCatalog` 指向[公开目录](https://datasite.moneycome.workers.dev/brightdata.json)，按产品标识区分同一数据源的不同操作。`products` 中的 `brightdataId` 与公开目录的 `id` 对应。仅展示的条目没有调用路径。已开放的商品均支持 GET 和 POST，两种方式共用同一订单和扣费规则。都必须提供 Authorization 和 Idempotency-Key 请求头。请求编号长 8 至 96 个字符，建议使用 UUID。无参数时 GET 直接请求路径，POST 发送 `{}`。有参数时 GET 追加经过 URL 编码的 `?value=HK`，POST 发送 `{"value":"HK"}`。密钥只放请求头，敏感参数用 POST。普通参数支持中文，最长 80 个字符。请求体上限是 8 KiB。
 
 Bright Data 商品在运营后台按需添加，结果位于 `data.result`。搜索类传关键词或商品指定参数。采集器的 `value` 为单条输入的 JSON 字符串，如 `{"value":"{\"keyword\":\"咖啡\"}"}`。市场数据集的 `value` 为单条筛选条件的 JSON 字符串，如 `{"value":"{\"name\":\"name\",\"operator\":\"includes\",\"value\":\"Acme\"}"}`。输入字段随商品变化，详见[接入说明](docs/OPERATIONS.md#bright-data)。
 
-成功响应包含 `requestId`（订单编号）、`product`、`currency`、`charged`、`source` 和 `data`。所有金额都是百分之一单位的整数。比如 `charged: 2` 代表 0.02 测试点。重复返回的原收据仍显示原价，响应头 `Idempotency-Replayed: true` 表示重放。
+成功响应包含 `requestId`（订单编号）、`product`、`currency`、`charged`、`source` 和 `data`。金额使用整数，USD 按千分之一美元记账，其他币种和测试点按百分之一记账。按 `charged / unitsPerCurrency` 换算。比如 `charged: 3` 在 USD 下代表 0.003 美元， `charged: 2` 代表 0.02 测试点。重复返回的原收据仍显示原价，响应头 `Idempotency-Replayed: true` 表示重放。
 
 | 状态 | 处理 |
 | --- | --- |

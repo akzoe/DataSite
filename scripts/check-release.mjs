@@ -48,6 +48,7 @@ const health = await anon.get('/api/health')
 assert.equal(health.ready, true)
 const catalog = await anon.get('/api/catalog')
 assert.equal(catalog.currency, null)
+assert.deepEqual(catalog.brightdataOffer, { currency: 'USD', price: 3, unitsPerCurrency: 1000 })
 assert.equal(catalog.brightdataCatalog, '/brightdata.json')
 const listings = JSON.parse(readFileSync(directory + catalog.brightdataCatalog.slice(1)))
 assert.equal(new Set(listings.map((i) => i.id)).size, listings.length)
@@ -79,6 +80,7 @@ try {
         canActivate,
         active: !!settings.active,
         cash,
+        brightDataOffer: catalog.brightdataOffer,
         brightDataListings: listings.length,
         configuredCurrency: settings.currency,
         productCount: catalog.products.length,

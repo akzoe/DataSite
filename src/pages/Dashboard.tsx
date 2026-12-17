@@ -49,7 +49,7 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
   async function apply(form: FormData) {
     const result = await api<Pick<Deposit, 'id' | 'state'>>('/api/me/payments', {
       currency: settings?.currency ?? 'TST',
-      amount: minor(str(form, 'amount')),
+      amount: minor(str(form, 'amount'), settings?.currency ?? 'TST', 'payment'),
       nonce: id.current,
       instructions: settings?.instructions,
     })

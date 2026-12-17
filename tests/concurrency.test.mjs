@@ -230,6 +230,7 @@ test('Replaying after 24 hours returns the original charge with 410, before and 
     assert.deepEqual(r.body, {
       error: 'result_expired',
       requestId: 'archived',
+      unitsPerCurrency: 100,
       charged: 10,
       currency: 'TST',
     })

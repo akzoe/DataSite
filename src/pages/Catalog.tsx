@@ -1,3 +1,4 @@
+import { brightOffer, scale } from '../../shared/billing'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
@@ -71,6 +72,7 @@ function preview({ id, name, parameter }: BrightItem) {
         : '提交字段筛选条件，从数据集中提取一条匹配记录。'
   }
   return {
+    ...brightOffer,
     brightdataId: id,
     title,
     description,
@@ -227,11 +229,7 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
               <div className="flex items-start justify-between gap-4">
                 <SymbolMark product={p} />
                 <span className="rounded-md bg-slate-100 px-2.5 py-1 font-mono text-xs text-slate-600">
-                  {'currency' in p
-                    ? p.currency === 'TST'
-                      ? '测试 · JSON'
-                      : '正式 · JSON'
-                    : category(p.brightdataId)}
+                  {'slug' in p ? (p.currency === 'TST' ? '测试 · JSON' : '正式 · JSON') : '仅展示'}
                 </span>
               </div>
               <h3 className="mt-5 text-lg font-semibold">
@@ -242,18 +240,11 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
                   {p.title}
                 </button>
               </h3>
-              <p className="mt-1 text-sm text-slate-500">{'slug' in p ? p.source : 'Bright Data'}</p>
+              <p className="mt-1 text-sm text-slate-500">{p.source}</p>
               <p className="mt-4 grow text-sm leading-6 text-slate-600">{p.description}</p>
               <div className="mt-6 flex items-center justify-between gap-3 border-t pt-4 text-sm">
                 <span className="font-medium">
-                  {'price' in p ? (
-                    <>
-                      {amount(p.price, p.currency)}{' '}
-                      <span className="font-normal text-slate-500">/ 次</span>
-                    </>
-                  ) : (
-                    '仅展示'
-                  )}
+                  {amount(p.price, p.currency)} <span className="font-normal text-slate-500">/ 次</span>
                 </span>
                 <span className="flex items-center gap-1 font-medium text-teal-700">
                   {'slug' in p ? '查看接口' : '查看详情'} <ArrowUpRight className="size-4" />
@@ -328,7 +319,9 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
               <br />
               <code>{selected.brightdataId}</code>
             </p>
-            <p className="rounded-lg bg-slate-50 p-3">仅展示 · 暂未开放调用，浏览详情不会扣费。</p>
+            <p className="rounded-lg bg-slate-50 p-3">
+              每次成功调用 {amount(selected.price, selected.currency)}。暂未开放调用，浏览详情不会扣费。
+            </p>
           </div>
         </Modal>
       )}
@@ -603,7 +596,8 @@ export function Docs({ products, start, profile }: Actions) {
                   : 'GET 无需参数，POST 发送 {}。'}{' '}
                 返回值含 <code>data</code>、来源 <code>source</code>、订单编号 <code>requestId</code>
                 、币种 <code>currency</code> 和扣费 <code>charged</code>
-                。扣费以百分之一单位的整数表示，例如 3 代表 {amount(3, item.currency)}。
+                。金额为整数，每个货币单位分为 {scale(item.currency)} 份，例如 3 代表{' '}
+                {amount(3, item.currency)}。
               </p>
             </>
           ) : (

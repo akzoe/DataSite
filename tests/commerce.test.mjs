@@ -1,3 +1,4 @@
+import { amount, minor, cardPending } from '../shared/billing.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setup, product } from './fixture.mjs'
@@ -172,10 +173,10 @@ test('Two operators compete over one bank receipt and opposing decisions on a se
     instructions: 'Only for isolated testing',
   })
   const apply = (customer) =>
-    customer.post('/api/me/payments', { currency: 'USD', amount: 125, nonce: randomUUID() }, 201)
+    customer.post('/api/me/payments', { currency: 'USD', amount: 1250, nonce: randomUUID() }, 201)
   const invoices = await Promise.all(customers.map(apply))
   const decide = (i, id, data) => reviewers[i].request('/api/ops/payments/' + id, 'POST', data)
-  const receipt = { state: 'approved', currency: 'USD', amount: 125, reference: 'UNIQUE-REF-01' }
+  const receipt = { state: 'approved', currency: 'USD', amount: 1250, reference: 'UNIQUE-REF-01' }
   const results = await Promise.all(invoices.map((invoice, i) => decide(i, invoice.id, receipt)))
   const winner = results.findIndex((r) => r.status === 200)
   assert.notEqual(winner, -1)
@@ -185,7 +186,7 @@ test('Two operators compete over one bank receipt and opposing decisions on a se
   assert.deepEqual(await first('SELECT user_id,currency,available,held FROM wallets'), {
     user_id: customers[winner].id,
     currency: 'USD',
-    available: 125,
+    available: 1250,
     held: 0,
   })
   assert.equal((await customers[loser].get('/api/me')).wallets.length, 0)
@@ -210,7 +211,7 @@ test('Two operators compete over one bank receipt and opposing decisions on a se
     decisions: 1,
     credits: Number(approved),
   })
-  assert.equal((await first('SELECT sum(available) total FROM wallets')).total, approved ? 250 : 125)
+  assert.equal((await first('SELECT sum(available) total FROM wallets')).total, approved ? 2500 : 1250)
   assert.ok((await reviewers[1].get('/api/ops/reconcile')).ok)
 })
 
@@ -265,4 +266,49 @@ test('Prepared registration creates nothing until the original server key is con
   assert.equal((await first('SELECT count(*) n FROM user')).n, 0)
   assert.deepEqual(await c.post(path, { ...data, step }, 201), { ok: true })
   assert.equal((await c.get('/api/me')).member.email, data.email)
+})
+
+test('One cent covers three USD 0.003 calls, with no rounding, replay charge or loss on failure', async (t) => {
+  const currency = 'USD'
+  assert.equal(minor('0.003', currency, 'price'), 3)
+  assert.equal(minor('10.05', currency, 'payment'), 10050)
+  assert.equal(minor('0.03', 'TST', 'price'), 3)
+  assert.throws(() => minor('0.003', 'HKD', 'price'))
+  assert.throws(() => minor('0.003', currency, 'payment'))
+  assert.throws(() => minor('0.0031', currency, 'price'))
+  const { register, client, first, observed } = await setup(t)
+  const admin = await register('ops', true)
+  const buyer = await register('buyer')
+  await admin.post('/api/ops/settings', { currency, instructions: cardPending, active: true }, 409)
+  await admin.post('/api/ops/settings', { currency, instructions: 'Local fixture', active: true })
+  const { brightdataOffer } = await buyer.get('/api/catalog')
+  assert.deepEqual(brightdataOffer, { currency, price: 3, unitsPerCurrency: 1000 })
+  await product(admin, { currency, price: brightdataOffer.price })
+  await buyer.post('/api/me/payments', { currency, amount: 3, nonce: randomUUID() }, 400)
+  const credit = minor('0.01', currency, 'payment')
+  const { id } = await buyer.post(
+    '/api/me/payments',
+    { currency, amount: credit, nonce: randomUUID() },
+    201,
+  )
+  await admin.post('/api/ops/payments/' + id, {
+    currency,
+    amount: credit,
+    state: 'approved',
+    reference: 'QA-USD-1',
+  })
+  const { key } = await buyer.post('/api/me/keys', { currency, label: 'USD test' }, 201)
+  const call = (nonce = randomUUID(), value = 'ok', status = 200) =>
+    client().call('places', key, nonce, { value }, status)
+  const nonce = randomUUID()
+  const firstCall = await call(nonce)
+  assert.equal(amount(firstCall.body.charged, currency), '0.003 USD')
+  assert.deepEqual((await call(nonce)).body, firstCall.body)
+  await call(randomUUID(), 'fail', 502)
+  await call()
+  await call()
+  await call(randomUUID(), 'ok', 402)
+  assert.equal(observed.length, 4)
+  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 1, held: 0 })
+  assert.equal((await admin.get('/api/ops/reconcile')).ok, true)
 })

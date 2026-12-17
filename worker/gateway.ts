@@ -1,3 +1,4 @@
+import { scale } from '../shared/billing'
 import { z } from 'zod'
 import { prepareBright } from './brightdata'
 import { validateDelivery } from './delivery'
@@ -118,7 +119,13 @@ async function reply(c: Ctx, order: Order, replay: boolean) {
     return c.json({ error: order.failure, requestId: order.id, charged: 0 }, 502)
   if (!order.result)
     return c.json(
-      { error: 'result_expired', requestId: order.id, charged: order.price, currency: order.currency },
+      {
+        error: 'result_expired',
+        requestId: order.id,
+        charged: order.price,
+        currency: order.currency,
+        unitsPerCurrency: scale(order.currency),
+      },
       410,
     )
   const saved = await open(c.env, 'call:' + order.id, order.result)
@@ -223,6 +230,7 @@ export async function consume(c: Ctx) {
       product,
       currency: unit,
       charged: source.price,
+      unitsPerCurrency: scale(unit),
       source: source.attribution,
     }
     const response = JSON.stringify(receipt).slice(0, -1) + ',"data":' + raw + '}'

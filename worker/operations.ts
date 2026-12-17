@@ -1,3 +1,4 @@
+import { brightOffer, cardPending } from '../shared/billing'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import {
@@ -69,6 +70,7 @@ ops.post('/settings', async (c) => {
     }),
   )
   if (form.active && c.env.LIVE_CAPABLE !== 'yes') fail(409, 'live_locked')
+  if (form.active && form.instructions === cardPending) fail(409, 'card_pending')
   const [saved] = await c.env.DB.batch<Record<string, unknown>>([
     sql(
       c.env.DB,
@@ -192,7 +194,7 @@ ops.post('/products', async (c) => {
       c.env.DB,
       `INSERT INTO products(slug,source_id,title,description,price,currency)
       SELECT ?,s.id,?,?,?,s.currency FROM sources s LEFT JOIN trial_feeds f ON f.slug=?
-      WHERE s.id=? AND (f.slug IS NULL OR (s.currency='TST' AND s.method='GET' AND s.url=f.url AND s.field=f.field AND s.parameter IS NULL))
+      WHERE s.id=? AND (s.brightdata IS NULL OR s.currency<>? OR ?=?) AND (f.slug IS NULL OR (s.currency='TST' AND s.method='GET' AND s.url=f.url AND s.field=f.field AND s.parameter IS NULL))
       ON CONFLICT(slug) DO NOTHING RETURNING slug`,
       form.slug,
       form.title,
@@ -200,6 +202,9 @@ ops.post('/products', async (c) => {
       form.price,
       form.slug,
       form.sourceId,
+      brightOffer.currency,
+      form.price,
+      brightOffer.price,
     ),
     audit(c, 'product_created', form.slug, String(form.price)),
   ])

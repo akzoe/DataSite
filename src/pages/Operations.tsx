@@ -1,3 +1,4 @@
+import { brightOffer } from '../../shared/billing'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react'
 import {
@@ -41,6 +42,7 @@ export function OperatorPanel({
     [modal, set] = useState<Overlay>(null)
   const [account, load] = useState<Operations>(),
     [audit, report] = useState<Reconciliation>()
+  const [sourceId, selectSource] = useState('')
   const [notice, tell] = useState(''),
     [error, warn] = useState('')
   const generation = useRef(0)
@@ -83,6 +85,8 @@ export function OperatorPanel({
       </div>
     )
   const { settings, canActivate, hosts, payments, sources, products, holds } = account
+  const chosen = sources.find((s) => s.id === sourceId) ?? sources[0]
+  const fixedPrice = chosen?.brightdata && chosen.currency === brightOffer.currency
   const choices = units(settings.currency)
   const testReview = modal && typeof modal === 'object' && 'd' in modal && modal.d.currency === 'TST'
   return (
@@ -500,13 +504,13 @@ export function OperatorPanel({
                 description: str(f, 'description'),
                 sourceId: str(f, 'sourceId'),
                 slug: str(f, 'slug'),
-                price: minor(str(f, 'price')),
+                price: fixedPrice ? brightOffer.price : minor(str(f, 'price'), chosen.currency, 'price'),
               })
               await done('商品草稿已保存。')
             }}
           >
             <Field title="上游数据源">
-              <select name="sourceId">
+              <select name="sourceId" value={chosen?.id} onChange={(e) => selectSource(e.target.value)}>
                 {sources.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} · {currencyName(s.currency)}
@@ -522,7 +526,13 @@ export function OperatorPanel({
               placeholder="world-data"
               pattern="[a-z][a-z0-9\-]{1,47}"
             />
-            <Money title="每次成功调用单价" name="price" placeholder="0.01" />
+            {fixedPrice ? (
+              <p className="guide">
+                每次成功调用单价 · {amount(brightOffer.price, brightOffer.currency)}
+              </p>
+            ) : (
+              <Money title="每次成功调用单价" name="price" placeholder="0.01" />
+            )}
           </Form>
         </Modal>
       )}
@@ -568,7 +578,7 @@ export function OperatorPanel({
                 modal.approve
                   ? {
                       state: 'approved',
-                      amount: minor(str(f, 'amount')),
+                      amount: minor(str(f, 'amount'), modal.d.currency, 'payment'),
                       currency: modal.d.currency,
                       reference: str(f, 'reference'),
                     }

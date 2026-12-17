@@ -141,6 +141,7 @@ const messages: Record<string, string> = {
   upstream_failed: '上游未返回有效数据，已退回冻结额。',
   expired_hold: '请求超时，已退回冻结额。',
   result_expired: '结果已过 24 小时保留期。没有再次扣款。',
+  card_pending: '请先完成信用卡收款配置。',
   live_locked: '正式收款暂未开放。',
   fixed_currency: '正式币种已固定。',
   invalid_upstream: '请使用已允许域名的 HTTPS 地址，密钥单独填写。',
@@ -192,16 +193,7 @@ export async function api<T = unknown>(
   if (!res.ok) throw new ServerError(value.error, res.status, value.field)
   return value as T
 }
-export function amount(n: number, unit: string) {
-  return (n / 100).toFixed(2) + (unit === 'TST' ? ' 测试点' : ' ' + unit)
-}
-export function minor(value: string) {
-  const match = /^(0|[1-9]\d{0,5})(?:\.(\d{1,2}))?$/.exec(value.trim())
-  if (!match) throw new Error('请输入正数，最多保留两位小数。')
-  const n = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'))
-  if (n < 1 || n > 10_000_000) throw new Error('金额范围为 0.01 至 100000.00。')
-  return n
-}
+export { amount, minor } from '../../shared/billing'
 export const when = (t: number) =>
   new Date(t * 1000).toLocaleString('zh-CN', {
     month: '2-digit',

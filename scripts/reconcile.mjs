@@ -1,3 +1,4 @@
+import { scale } from '../shared/billing.ts'
 import { query } from './remote.mjs'
 
 const rows = query(`WITH entries(user_id,currency,funded,spent,reserved,net,held) AS (
@@ -29,6 +30,15 @@ const ok =
   audit.duplicates === 0 &&
   audit.foreignKeyErrors === 0
 console.log(
-  JSON.stringify({ checkedAt: new Date().toISOString(), ok, units: 'hundredths', rows, audit }, null, 2),
+  JSON.stringify(
+    {
+      checkedAt: new Date().toISOString(),
+      ok,
+      rows: rows.map((r) => ({ ...r, unitsPerCurrency: scale(r.currency) })),
+      audit,
+    },
+    null,
+    2,
+  ),
 )
 if (!ok) process.exitCode = 1

@@ -93,7 +93,7 @@ test('Bright Data catalog, fixed destinations, bounded jobs, live-only settlemen
   const { client, register, first } = await setup(t, { provider })
   const admin = await register('ops', true),
     user = await register('buyer')
-  const currency = 'HKD'
+  const currency = 'USD'
   const source = '/api/ops/sources'
   await user.get('/api/ops/brightdata/tools', 403)
   await admin.post(source, { group: 'tools', brightdata: 'google', currency: 'TST' }, 400)
@@ -121,9 +121,15 @@ test('Bright Data catalog, fixed destinations, bounded jobs, live-only settlemen
   const { key: trial } = await user.post('/api/me/keys', { currency: 'TST', label: 'Trial' }, 201)
   const add = async (slug, group, brightdata, target) => {
     const { id } = await admin.post(source, { currency, group, brightdata, target }, 201)
+    if (slug === 'google')
+      await admin.post(
+        '/api/ops/products',
+        { slug, sourceId: id, title: slug, description: 'Wrong price', price: 1 },
+        409,
+      )
     await admin.post(
       '/api/ops/products',
-      { slug, sourceId: id, title: slug, description: 'Example', price: 1 },
+      { slug, sourceId: id, title: slug, description: 'Example', price: 3 },
       201,
     )
     await admin.post('/api/ops/products/' + slug, { published: true, rightsConfirmed: true })
@@ -145,6 +151,8 @@ test('Bright Data catalog, fixed destinations, bounded jobs, live-only settlemen
   const q = '香港 &gl=de',
     nonce = randomUUID()
   const receipt = await invoke('google', q, 200, nonce)
+  assert.equal(receipt.charged, 3)
+  assert.equal(receipt.unitsPerCurrency, 1000)
   assert.deepEqual(receipt.data.result.organic, records)
   assert.deepEqual(await invoke('google', q, 200, nonce), receipt)
   assert.equal(calls.length, 1)
@@ -169,6 +177,6 @@ test('Bright Data catalog, fixed destinations, bounded jobs, live-only settlemen
   assert.equal(calls.at(-3).body.records_limit, 1)
   for (const bad of ['invalid', 'oversize', 'echo', 'redirect', 'pending', 'empty'])
     assert.equal((await invoke('google', bad, 502)).charged, 0)
-  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 91, held: 0 })
+  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 73, held: 0 })
   assert.equal((await admin.get('/api/ops/reconcile')).ok, true)
 })

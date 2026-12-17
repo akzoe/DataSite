@@ -1,3 +1,4 @@
+import { scale } from '../shared/billing.ts'
 import assert from 'node:assert/strict'
 import { query } from './remote.mjs'
 
@@ -35,5 +36,5 @@ export function* settlements(read, from, until) {
 
 if (process.argv[1] === import.meta.filename) {
   for (const row of settlements(query, process.argv[2], process.argv[3]))
-    console.log(JSON.stringify(row))
+    console.log(JSON.stringify({ ...row, unitsPerCurrency: scale(row.currency) }))
 }

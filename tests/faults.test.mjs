@@ -15,11 +15,11 @@ test('An audit write failure rolls back the payment, wallet and ledger before a 
   })
   const { id } = await user.post(
     '/api/me/payments',
-    { currency: 'USD', amount: 1234, nonce: randomUUID() },
+    { currency: 'USD', amount: 12340, nonce: randomUUID() },
     201,
   )
   const review = '/api/ops/payments/' + id
-  const receipt = { state: 'approved', currency: 'USD', amount: 1234, reference: 'BANK-LOCAL-01' }
+  const receipt = { state: 'approved', currency: 'USD', amount: 12340, reference: 'BANK-LOCAL-01' }
   await exec(`CREATE TRIGGER fail_audit BEFORE INSERT ON audit WHEN NEW.action='payment_approved'
     BEGIN SELECT RAISE(ABORT,'simulated_write_failure'); END`)
   await admin.post(review, receipt, 503)
@@ -37,7 +37,7 @@ test('An audit write failure rolls back the payment, wallet and ledger before a 
   assert.deepEqual(
     await first(`SELECT available,held,(SELECT count(*) FROM ledger) entries,
     (SELECT count(*) FROM audit WHERE action='payment_approved') approvals FROM wallets`),
-    { available: 1234, held: 0, entries: 1, approvals: 1 },
+    { available: 12340, held: 0, entries: 1, approvals: 1 },
   )
   assert.ok((await admin.get('/api/ops/reconcile')).ok)
 })

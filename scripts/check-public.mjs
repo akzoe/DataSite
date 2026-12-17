@@ -45,6 +45,7 @@ try {
   await page.locator('article button').last().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByText(scrapers.at(-1).id, { exact: true }).waitFor()
+  await dialog.getByText(/0\.003 USD/).waitFor()
   assert.equal(await dialog.locator('form').count(), 0)
   assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth))
   await page.keyboard.press('Escape')
