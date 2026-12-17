@@ -34,10 +34,10 @@ function tools(): Item[] {
       url: request,
     })),
     { id: 'async', name: 'Google · 异步搜索', parameter: 'q', url: api + '/serp/req' },
-    { id: 'web', name: 'Web Unlocker · 固定网页 Markdown', parameter: null, url: request },
+    { id: 'web', name: '固定网页 · Markdown', parameter: null, url: request },
     ...['company', 'people'].map((id) => ({
       id,
-      name: 'Business Search · ' + (id === 'company' ? '公司' : '人员') + '（Beta）',
+      name: '商业搜索 · ' + (id === 'company' ? '公司' : '人员') + '（Beta）',
       parameter: 'query',
       url: api + '/search/' + id,
     })),
@@ -49,7 +49,7 @@ export async function brightCatalog(env: Env, group: string): Promise<Item[]> {
   if (group === 'tools') return tools()
   if (group !== 'scrapers' && group !== 'datasets') fail(400, 'invalid_parameter')
   const publicList = group === 'scrapers'
-  if (!publicList && !env.BRIGHTDATA_KEY) fail(503, 'brightdata_unavailable')
+  if (!publicList && !env.BRIGHTDATA_KEY) fail(503, 'directory_unavailable')
   try {
     const response = await fetch(
       publicList ? 'https://docs.brightdata.com/scrapers.json' : api + '/datasets/list',
@@ -98,7 +98,7 @@ export async function brightCatalog(env: Env, group: string): Promise<Item[]> {
     if (!items.length) throw Error()
     return items
   } catch {
-    fail(502, 'brightdata_unavailable')
+    fail(502, 'directory_unavailable')
   }
 }
 
@@ -310,7 +310,7 @@ async function run(key: string, plan: Plan, zone: string) {
 }
 
 export function prepareBright(env: Env, id: string, value: string | undefined, target: string) {
-  if (!env.BRIGHTDATA_KEY) fail(503, 'brightdata_unavailable')
+  if (!env.BRIGHTDATA_KEY) fail(503, 'directory_unavailable')
   const plan = prepare(env, id, value ?? '', target)
   return () => run(env.BRIGHTDATA_KEY, plan, env.BRIGHTDATA_ZONE)
 }

@@ -41,6 +41,9 @@ for (const path of readdirSync(directory, { recursive: true }).sort()) {
   assert.equal(response.status, 200, target)
   const data = Buffer.from(await response.arrayBuffer())
   assert.ok(data.equals(readFileSync(directory + path)), target + ' differs from the verified build')
+  assert.doesNotMatch(target, /bright[ _-]*data/i)
+  if (!target.endsWith('.woff2'))
+    assert.ok(!/bright[ _-]*data|web unlocker/i.test(data.toString()), target)
   assets[target] = createHash('sha256').update(data).digest('hex')
 }
 const anon = client()
@@ -48,9 +51,11 @@ const health = await anon.get('/api/health')
 assert.equal(health.ready, true)
 const catalog = await anon.get('/api/catalog')
 assert.equal(catalog.currency, null)
-assert.deepEqual(catalog.brightdataOffer, { currency: 'USD', price: 3, unitsPerCurrency: 1000 })
-assert.equal(catalog.brightdataCatalog, '/brightdata.json')
-const listings = JSON.parse(readFileSync(directory + catalog.brightdataCatalog.slice(1)))
+assert.doesNotMatch(JSON.stringify(catalog), /bright[ _-]*data/i)
+await anon.get('/api/ops/inbox', 401)
+assert.deepEqual(catalog.directoryOffer, { currency: 'USD', price: 3, unitsPerCurrency: 1000 })
+assert.equal(catalog.directoryUrl, '/directory.json')
+const listings = JSON.parse(readFileSync(directory + catalog.directoryUrl.slice(1)))
 assert.equal(new Set(listings.map((i) => i.id)).size, listings.length)
 assert.ok(catalog.products.length >= 3 && catalog.products.every((p) => p.currency === 'TST'))
 await anon.get('/api/ops', 401)
@@ -80,8 +85,8 @@ try {
         canActivate,
         active: !!settings.active,
         cash,
-        brightDataOffer: catalog.brightdataOffer,
-        brightDataListings: listings.length,
+        directoryOffer: catalog.directoryOffer,
+        directoryListings: listings.length,
         configuredCurrency: settings.currency,
         productCount: catalog.products.length,
         assets,

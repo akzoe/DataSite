@@ -29,7 +29,7 @@ test('Chromium: manage a source and product, register a customer, issue and use 
   await inputs(operator.email, operator.loginKey)
   await link('运营管理')
   await click('数据源与商品')
-  await click('Bright Data')
+  await click('数据产品')
   await field('筛选产品').fill('Google 图片')
   await desktop.getByLabel('选择产品（1）').waitFor()
   assert.ok(await button('添加正式数据源').isDisabled())
@@ -336,14 +336,14 @@ test('Chromium: retrying a lost top-up response after approval never asks for a 
   assert.equal((await first('SELECT count(*) n FROM payments')).n, 1)
 })
 
-test('Chromium: browse Bright Data without calling upstream and replace a preview when published', async (t) => {
+test('Chromium: browse the data directory without calling upstream and replace a preview when published', async (t) => {
   const { url, register, observed } = await setup(t, { browser: true })
   const admin = await register('publisher', true)
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 320, height: 720 } })
   page.setDefaultTimeout(6000)
-  await page.route('**/brightdata.json', (route) => route.abort(), { times: 1 })
+  await page.route('**/directory.json', (route) => route.abort(), { times: 1 })
   await page.goto(url)
   await page.getByRole('button', { name: '重试', exact: true }).click()
   const button = (name) => page.getByRole('button', { name, exact: true })
@@ -361,7 +361,7 @@ test('Chromium: browse Bright Data without calling upstream and replace a previe
   await admin.post('/api/ops/settings', { currency, instructions: 'Test only', active: true })
   const { id } = await admin.post(
     '/api/ops/sources',
-    { currency, group: 'tools', brightdata: 'google' },
+    { currency, group: 'tools', directoryId: 'google' },
     201,
   )
   await admin.post(
@@ -388,4 +388,52 @@ test('Chromium: browse Bright Data without calling upstream and replace a previe
   await button('可调用 1').click()
   assert.equal(await page.locator('article').count(), 1)
   assert.equal(observed.length, 0)
+})
+
+test('Chromium: public policies, guest contact and private operator inbox', async (t) => {
+  const { url, client, register, first, exec, mf } = await setup(t, { browser: true, live: false })
+  const admin = await register('support', true)
+  const buyer = await register('reader')
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 320, height: 720 } })
+  page.setDefaultTimeout(6500)
+  await page.goto(url + '/#privacy')
+  await page.getByRole('heading', { name: '隐私政策', exact: true }).waitFor()
+  const links = page.locator('footer nav a')
+  assert.equal(await links.count(), 6)
+  for (const link of await links.all()) {
+    const title = await link.locator('span').first().innerText()
+    await link.click()
+    await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor()
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const email = 'contact@example.org'
+  const message = '用于测试的隐私请求 <em>example</em>'
+  await page.getByLabel('主题').selectOption('隐私与数据请求')
+  await page.getByLabel('回复邮箱').fill(email)
+  await page.getByLabel('留言内容').fill(message)
+  await button('提交留言').click()
+  const id = await page.locator('[role=status] code').innerText()
+  const record = await first('SELECT * FROM contact_messages WHERE id=?', id)
+  assert.ok(!record.payload.includes(email) && !record.payload.includes('隐私请求'))
+  await client().get('/api/ops/inbox', 401)
+  await buyer.get('/api/ops/inbox', 403)
+  await buyer.post('/api/ops/inbox/' + id, {}, 403)
+  await client().post('/api/contact', { email, topic: '其他', message: '   ' }, 400)
+  await button('登录').click()
+  await page.getByLabel('邮箱', { exact: true }).fill(admin.email)
+  await page.getByLabel('登录密钥', { exact: true }).fill(admin.loginKey)
+  await page.getByRole('dialog').getByRole('button', { name: '登录', exact: true }).click()
+  await page.getByRole('link', { name: '运营管理' }).click()
+  await button('联系留言').click()
+  await page.getByText(message, { exact: true }).waitFor()
+  await button('标记已处理').click()
+  await page.getByText('暂无待处理留言。').waitFor()
+  assert.deepEqual(await admin.get('/api/ops/inbox'), [])
+  await exec('UPDATE contact_messages SET created_at=unixepoch()-90*86400 WHERE id=?', id)
+  const fresh = await client().post('/api/contact', { email, topic: '其他', message }, 201)
+  await (await mf.getWorker()).scheduled({ cron: '*/2 * * * *' })
+  assert.deepEqual(await first('SELECT id FROM contact_messages'), fresh)
 })

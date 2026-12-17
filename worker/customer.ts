@@ -1,4 +1,4 @@
-import { brightOffer } from '../shared/billing'
+import { directoryOffer } from '../shared/billing'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { feedback } from './feedback'
@@ -23,7 +23,7 @@ export const customers = new Hono<Site>()
 export async function catalog(c: Ctx) {
   const [items, settings] = await c.env.DB.batch<Record<string, unknown>>([
     c.env.DB
-      .prepare(`SELECT p.slug,p.title,p.description,p.price,p.currency,s.name AS source,s.attribution,s.parameter,s.field,s.brightdata IS NOT NULL AS brightdata,s.brightdata AS brightdataId,
+      .prepare(`SELECT p.slug,p.title,p.description,p.price,p.currency,s.name AS source,s.attribution,s.parameter,s.field,s.brightdata AS directoryId,
       (SELECT url FROM trial_products WHERE slug=p.slug) AS official
       FROM products p JOIN sources s ON s.id=p.source_id WHERE p.published=1
         AND (p.currency='TST' OR EXISTS (SELECT 1 FROM settings WHERE currency=p.currency AND active=1))
@@ -32,8 +32,8 @@ export async function catalog(c: Ctx) {
   ])
   const enabled = c.env.LIVE_CAPABLE === 'yes'
   return c.json({
-    brightdataOffer: brightOffer,
-    brightdataCatalog: '/brightdata.json',
+    directoryOffer,
+    directoryUrl: '/directory.json',
     products: items.results.filter((p) => enabled || p.currency === 'TST'),
     currency: enabled ? (settings.results[0]?.currency ?? null) : null,
     sessionPresent: !!c.req.header('cookie'),

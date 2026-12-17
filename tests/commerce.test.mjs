@@ -281,9 +281,9 @@ test('One cent covers three USD 0.003 calls, with no rounding, replay charge or 
   const buyer = await register('buyer')
   await admin.post('/api/ops/settings', { currency, instructions: cardPending, active: true }, 409)
   await admin.post('/api/ops/settings', { currency, instructions: 'Local fixture', active: true })
-  const { brightdataOffer } = await buyer.get('/api/catalog')
-  assert.deepEqual(brightdataOffer, { currency, price: 3, unitsPerCurrency: 1000 })
-  await product(admin, { currency, price: brightdataOffer.price })
+  const { directoryOffer } = await buyer.get('/api/catalog')
+  assert.deepEqual(directoryOffer, { currency, price: 3, unitsPerCurrency: 1000 })
+  await product(admin, { currency, price: directoryOffer.price })
   await buyer.post('/api/me/payments', { currency, amount: 3, nonce: randomUUID() }, 400)
   const credit = minor('0.01', currency, 'payment')
   const { id } = await buyer.post(

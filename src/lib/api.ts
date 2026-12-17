@@ -9,8 +9,7 @@ export type Product = {
   attribution: string
   parameter: string | null
   field: string
-  brightdata?: number
-  brightdataId?: string | null
+  directoryId?: string | null
   official?: string | null
   published?: number
 }
@@ -66,10 +65,10 @@ export type Profile = {
   ledger: Entry[]
   settings: { instructions: string; currency: string } | null
 }
-export type BrightItem = { id: string; name: string; parameter: string | null }
+export type DirectoryItem = { id: string; name: string; parameter: string | null }
 export type Source = {
   method: 'GET' | 'POST'
-  brightdata: string | null
+  directoryId: string | null
   id: string
   name: string
   url: string
@@ -131,7 +130,7 @@ const messages: Record<string, string> = {
   key_limit_or_inactive: '该币种未启用，或已有 12 把有效密钥。',
   payment_limit_or_inactive: '该币种未启用，或待处理申请已达 5 笔。',
   product_unavailable: '接口不可用，请确认商品状态和密钥币种。',
-  brightdata_unavailable: 'Bright Data 目录或密钥暂不可用，请稍后重试。',
+  directory_unavailable: '产品目录或密钥暂不可用，请稍后重试。',
   invalid_parameter: '请按接口要求填写参数。',
   insufficient_funds: '余额不足，请先到控制台领取测试点或充值。',
   in_progress: '请求正在处理，稍后请重试同一请求。',

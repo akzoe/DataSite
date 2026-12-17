@@ -1,4 +1,4 @@
-import { brightOffer, scale } from '../../shared/billing'
+import { directoryOffer, scale } from '../../shared/billing'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
@@ -8,6 +8,9 @@ import {
   CloudSun,
   Database,
   Globe2,
+  Clock3,
+  Repeat2,
+  ReceiptText,
   Search,
   Terminal,
   Users,
@@ -15,7 +18,7 @@ import {
   KeyRound,
 } from 'lucide-react'
 import { CopyValue, Empty, Field, Form, Modal, Title } from '@/components/shared'
-import { amount, api, ServerError, str, type BrightItem, type Product, type Profile } from '@/lib/api'
+import { amount, api, ServerError, str, type DirectoryItem, type Product, type Profile } from '@/lib/api'
 
 export type Actions = {
   profile: Profile | null
@@ -54,7 +57,7 @@ const inputs: Record<string, string> = {
   query: '用自然语言描述查询条件，匹配一条记录。此功能需额外开通 Beta 权限。',
   q: '输入关键词，获取搜索结果。',
 }
-function preview({ id, name, parameter }: BrightItem) {
+function preview({ id, name, parameter }: DirectoryItem) {
   const [kind, , mode, domain] = id.split(':')
   let title = name
   let description = parameter ? inputs[parameter] : '读取预先指定的网页，提取 Markdown 正文。'
@@ -72,12 +75,12 @@ function preview({ id, name, parameter }: BrightItem) {
         : '提交字段筛选条件，从数据集中提取一条匹配记录。'
   }
   return {
-    ...brightOffer,
-    brightdataId: id,
+    ...directoryOffer,
+    directoryId: id,
     title,
     description,
     parameter,
-    source: 'Bright Data · ' + category(id),
+    source: 'DataSite · ' + category(id),
     name,
   }
 }
@@ -86,7 +89,7 @@ type Entry = Product | Preview
 
 let snapshot: Promise<Preview[]> | undefined
 function loadDirectory() {
-  return (snapshot ??= api<BrightItem[]>('/brightdata.json')
+  return (snapshot ??= api<DirectoryItem[]>('/directory.json')
     .then((items) => items.map(preview))
     .catch((error) => {
       snapshot = undefined
@@ -106,8 +109,8 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
     if (!failed) loadDirectory().then(setDirectory, () => setFailed(true))
   }, [failed])
   const entries = useMemo(() => {
-    const active = new Set(products.map((p) => p.brightdataId))
-    return [...products, ...(directory ?? []).filter((p) => !active.has(p.brightdataId))]
+    const active = new Set(products.map((p) => p.directoryId))
+    return [...products, ...(directory ?? []).filter((p) => !active.has(p.directoryId))]
   }, [products, directory])
   const search = query.trim().toLowerCase()
   const matches = search
@@ -116,14 +119,14 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
           p.title,
           p.source,
           p.description,
-          p.brightdataId,
+          p.directoryId,
           ...('slug' in p ? [p.slug, p.attribution] : [p.name]),
         ].some((v) => v?.toLowerCase().includes(search)),
       )
     : entries
   function filter(g: Group) {
     if (g === '全部') return matches
-    return matches.filter((p) => (g === '可调用' ? 'slug' in p : category(p.brightdataId) === g))
+    return matches.filter((p) => (g === '可调用' ? 'slug' in p : category(p.directoryId) === g))
   }
   const list = filter(group)
   const pages = Math.ceil(list.length / pageSize)
@@ -139,19 +142,41 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
         <img
           src="/network.svg"
           alt=""
-          className="pointer-events-none absolute top-0 -right-48 -z-10 h-full max-w-none opacity-30 sm:-right-52 sm:opacity-60 md:-right-32 md:opacity-75 lg:-right-10 lg:opacity-100 xl:right-0"
+          className="pointer-events-none absolute top-0 -right-48 -z-10 h-full max-w-none opacity-20 sm:-right-52 sm:opacity-40 md:-right-32 lg:-right-10 lg:opacity-90 xl:right-0"
         />
-        <div className="px-6 py-10 sm:px-10 sm:py-12 lg:px-14 lg:py-14">
-          <div className="mb-5 flex items-center gap-2 font-mono text-xs font-medium text-teal-200">
-            <Globe2 className="size-4" /> DataSite / Data APIs
+        <div className="px-5 py-8 sm:px-10 sm:py-11 lg:px-14 lg:py-12">
+          <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-teal-100 sm:text-sm">
+            <span className="inline-flex items-center gap-1.5">
+              <Globe2 className="size-4" /> {products.length} 个可调用 API
+            </span>
+            {directory && (
+              <span className="border-l border-teal-600 pl-3">
+                {(entries.length - products.length).toLocaleString('en-US')} 项仅展示
+              </span>
+            )}
           </div>
-          <h1 className="text-3xl leading-tight font-semibold sm:text-4xl lg:text-5xl">
-            全球数据，一次接入
+          <h1 className="text-[1.65rem] leading-tight font-semibold sm:text-4xl lg:text-5xl">
+            <span className="inline-block">一把密钥，</span>
+            <span className="inline-block">接入多个数据源</span>
           </h1>
-          <p className="mt-4 max-w-md text-sm leading-6 text-teal-50 sm:text-base">
-            一个密钥访问多个数据源。逐次检查结果格式，24 小时内可重取原结果，同一请求只计费一次。
+          <p className="mt-4 max-w-lg text-sm leading-6 text-teal-50 sm:text-base">
+            使用 GET 或 POST 查询数据，在控制台逐笔核对请求状态和扣费。
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2.5 text-sm font-medium text-white sm:text-base">
+            <li className="flex items-center gap-2">
+              <ReceiptText className="size-4 text-teal-200" />
+              成功后计费
+            </li>
+            <li className="flex items-center gap-2">
+              <Repeat2 className="size-4 text-teal-200" />
+              同号重试不重复扣费
+            </li>
+            <li className="flex items-center gap-2">
+              <Clock3 className="size-4 text-teal-200" />
+              成功结果 24 小时内可重取
+            </li>
+          </ul>
+          <div className="mt-7 flex flex-wrap items-center gap-2">
             <button
               onClick={start}
               className="btn btn-lg bg-teal-200 font-semibold text-teal-950 hover:bg-teal-100"
@@ -208,22 +233,22 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
         </div>
         {failed ? (
           <p role="alert" className="mb-4 text-sm">
-            Bright Data 目录加载失败。
+            产品目录加载失败。
             <button className="btn btn-link" onClick={() => setFailed(false)}>
               重试
             </button>
           </p>
         ) : !directory ? (
-          <p role="status">正在加载 Bright Data 目录…</p>
+          <p role="status">正在加载产品目录…</p>
         ) : (
           <p className="mb-4 text-sm text-slate-600">
-            Bright Data 按采集方式和数据集操作分别列出。标有「仅展示」的产品暂未开放调用。
+            同一数据源可包含多种采集方式和查询操作。标有「仅展示」的产品暂未开放调用。
           </p>
         )}
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {list.slice((current - 1) * pageSize, current * pageSize).map((p) => (
             <article
-              key={'slug' in p ? 'product:' + p.slug : p.brightdataId}
+              key={'slug' in p ? 'product:' + p.slug : p.directoryId}
               className="group relative flex min-w-0 flex-col wrap-anywhere rounded-xl border bg-white p-5 hover:border-teal-600 hover:shadow-sm sm:p-6"
             >
               <div className="flex items-start justify-between gap-4">
@@ -317,7 +342,7 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
             <p>
               产品标识
               <br />
-              <code>{selected.brightdataId}</code>
+              <code>{selected.directoryId}</code>
             </p>
             <p className="rounded-lg bg-slate-50 p-3">
               每次成功调用 {amount(selected.price, selected.currency)}。暂未开放调用，浏览详情不会扣费。
@@ -346,7 +371,7 @@ function Snippet({ p, method, change }: { p: Product; method: string; change: (m
     geo: 'US',
     fid: '0x808fba02425dad8f:0x6c296c66619367e0',
   }
-  const value = p.brightdata ? (examples[p.parameter ?? ''] ?? '香港咖啡') : 'example'
+  const value = p.directoryId ? (examples[p.parameter ?? ''] ?? '香港咖啡') : 'example'
   const code = [
     'REQUEST_ID=$(uuidgen)',
     'curl -X ' + method + ' ' + location.origin + '/v1/' + p.slug,
@@ -503,9 +528,9 @@ function TryApi({
               <Field
                 name="value"
                 title={'参数 · ' + p.parameter}
-                maxLength={p.brightdata ? 4096 : 80}
+                maxLength={p.directoryId ? 4096 : 80}
                 hint={
-                  p.brightdata && ['input', 'filter'].includes(p.parameter)
+                  p.directoryId && ['input', 'filter'].includes(p.parameter)
                     ? '按商品描述输入单个 JSON 对象，示例字段需替换。'
                     : undefined
                 }
@@ -592,7 +617,7 @@ export function Docs({ products, start, profile }: Actions) {
                 {item.parameter
                   ? '用 value 传入 ' +
                     item.parameter +
-                    (item.brightdata ? '，按商品描述填写。' : '，最长 80 个字符。')
+                    (item.directoryId ? '，按商品描述填写。' : '，最长 80 个字符。')
                   : 'GET 无需参数，POST 发送 {}。'}{' '}
                 返回值含 <code>data</code>、来源 <code>source</code>、订单编号 <code>requestId</code>
                 、币种 <code>currency</code> 和扣费 <code>charged</code>
@@ -623,7 +648,7 @@ export function Docs({ products, start, profile }: Actions) {
             ))}
           </ul>
           <p className="guide">
-            普通上游限制为 64 KiB、8 秒。Bright Data 限制为 512 KiB、95 秒。中断的冻结记录超过 120
+            自定义数据源限制为 64 KiB、8 秒。目录数据源限制为 512 KiB、95 秒。中断的冻结记录超过 120
             秒后可由后台释放，自动任务每两分钟检查一次。可在控制台用原请求编号或订单编号核对明细。
           </p>
         </section>

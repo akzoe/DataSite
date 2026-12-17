@@ -1,4 +1,4 @@
-import { brightOffer, cardPending } from '../shared/billing'
+import { directoryOffer, cardPending } from '../shared/billing'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import {
@@ -37,14 +37,15 @@ ops.get('/', async (c) => {
     Record<string, unknown>
   >([
     db.prepare('SELECT * FROM settings'),
-    db.prepare(`SELECT id,name,url,hostname,method,brightdata,parameter,field,header,attribution,currency,created_at
+    db.prepare(`SELECT id,name,CASE WHEN brightdata IS NULL OR brightdata='web' THEN url ELSE '' END AS url,
+      method,brightdata AS directoryId,parameter,field,header,attribution,currency,created_at
       FROM sources ORDER BY created_at DESC,rowid DESC`),
     db.prepare(`SELECT p.*,s.name AS source,s.attribution,s.parameter,s.field FROM products p JOIN sources s ON s.id=p.source_id
       ORDER BY p.created_at DESC,p.rowid DESC`),
     db.prepare(`SELECT p.*,u.email FROM payments p JOIN user u ON p.user_id=u.id WHERE nonce<>'TRIAL'
       ORDER BY (state='pending') DESC,CASE WHEN state='pending' THEN currency='TST' END,
         CASE WHEN state='pending' THEN p.created_at END ASC,reviewed_at DESC LIMIT 100`),
-    db.prepare('SELECT * FROM audit ORDER BY seq DESC LIMIT 50'),
+    db.prepare('SELECT seq,action,subject,created_at FROM audit ORDER BY seq DESC LIMIT 50'),
     db.prepare(
       `SELECT id,slug,currency,price,created_at,user_id FROM calls WHERE state='reserved' ORDER BY created_at LIMIT 50`,
     ),
@@ -95,7 +96,10 @@ ops.post('/settings', async (c) => {
   return c.json({ ok: true })
 })
 
-ops.get('/brightdata/:group', async (c) => c.json(await brightCatalog(c.env, c.req.param('group'))))
+ops.get('/directory/:group', async (c) => {
+  const items = await brightCatalog(c.env, c.req.param('group'))
+  return c.json(items.map(({ id, name, parameter }) => ({ id, name, parameter })))
+})
 
 const sourceSchema = z.strictObject({
   method: z.enum(['GET', 'POST']).default('GET'),
@@ -114,15 +118,15 @@ const sourceSchema = z.strictObject({
 })
 const brightSchema = z.strictObject({
   group: z.enum(['tools', 'scrapers', 'datasets']),
-  brightdata: z.string().min(1).max(400),
+  directoryId: z.string().min(1).max(400),
   currency: fiat,
   target: z.url().max(700).optional(),
 })
 
 async function sourceForm(c: Ctx) {
   const form = await body(c, z.union([sourceSchema, brightSchema]))
-  if ('brightdata' in form) {
-    const item = (await brightCatalog(c.env, form.group)).find((i) => i.id === form.brightdata)
+  if ('directoryId' in form) {
+    const item = (await brightCatalog(c.env, form.group)).find((i) => i.id === form.directoryId)
     if (!item || (item.id === 'web') !== !!form.target) fail(400, 'invalid_parameter')
     const url = form.target ? destination(c.env, form.target) : new URL(item.url)
     return {
@@ -132,7 +136,7 @@ async function sourceForm(c: Ctx) {
       parameter: item.parameter,
       field: 'result',
       auth: undefined,
-      attribution: 'Bright Data · ' + item.name,
+      attribution: 'DataSite · ' + item.name,
       currency: form.currency,
       brightdata: item.id,
     }
@@ -202,9 +206,9 @@ ops.post('/products', async (c) => {
       form.price,
       form.slug,
       form.sourceId,
-      brightOffer.currency,
+      directoryOffer.currency,
       form.price,
-      brightOffer.price,
+      directoryOffer.price,
     ),
     audit(c, 'product_created', form.slug, String(form.price)),
   ])

@@ -38,7 +38,7 @@ test('GET and POST share receipts across both upstream methods, with no HEAD or 
   assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 94, held: 0 })
 })
 
-test('Bright Data catalog, fixed destinations, bounded jobs, live-only settlement and refund', async (t) => {
+test('Provider catalog, fixed destinations, bounded jobs, live-only settlement and refund', async (t) => {
   const calls = []
   let polls = 0
   const code = 'gd_l1vikfnt1wgvvqz95w'
@@ -95,21 +95,21 @@ test('Bright Data catalog, fixed destinations, bounded jobs, live-only settlemen
     user = await register('buyer')
   const currency = 'USD'
   const source = '/api/ops/sources'
-  await user.get('/api/ops/brightdata/tools', 403)
-  await admin.post(source, { group: 'tools', brightdata: 'google', currency: 'TST' }, 400)
-  await admin.post(source, { group: 'tools', brightdata: 'google', currency }, 409)
+  await user.get('/api/ops/directory/tools', 403)
+  await admin.post(source, { group: 'tools', directoryId: 'google', currency: 'TST' }, 400)
+  await admin.post(source, { group: 'tools', directoryId: 'google', currency }, 409)
   await admin.post('/api/ops/settings', { currency, instructions: 'Fixture only', active: true })
   await admin.post(
     source,
-    { group: 'tools', brightdata: 'web', currency, target: 'https://unknown.example.org/' },
+    { group: 'tools', directoryId: 'web', currency, target: 'https://unknown.example.org/' },
     400,
   )
   await admin.post(
     source,
-    { group: 'tools', brightdata: 'google', currency, target: 'https://api.example.org/' },
+    { group: 'tools', directoryId: 'google', currency, target: 'https://api.example.org/' },
     400,
   )
-  await admin.post(source, { group: 'datasets', brightdata: 'filter:gd_forged', currency }, 400)
+  await admin.post(source, { group: 'datasets', directoryId: 'filter:gd_forged', currency }, 400)
   const { id } = await user.post('/api/me/payments', { currency, amount: 100, nonce: randomUUID() }, 201)
   await admin.post('/api/ops/payments/' + id, {
     state: 'approved',
@@ -119,8 +119,8 @@ test('Bright Data catalog, fixed destinations, bounded jobs, live-only settlemen
   })
   const { key } = await user.post('/api/me/keys', { currency, label: 'Paid' }, 201)
   const { key: trial } = await user.post('/api/me/keys', { currency: 'TST', label: 'Trial' }, 201)
-  const add = async (slug, group, brightdata, target) => {
-    const { id } = await admin.post(source, { currency, group, brightdata, target }, 201)
+  const add = async (slug, group, directoryId, target) => {
+    const { id } = await admin.post(source, { currency, group, directoryId, target }, 201)
     if (slug === 'google')
       await admin.post(
         '/api/ops/products',
@@ -138,8 +138,9 @@ test('Bright Data catalog, fixed destinations, bounded jobs, live-only settlemen
     (await client().call(slug, key, nonce, { value }, status)).body
   for (const name of ['google', 'baidu', 'async', 'company']) await add(name, 'tools', name)
   await add('web', 'tools', 'web', 'https://api.example.org/article')
-  const scrapers = await admin.get('/api/ops/brightdata/scrapers')
+  const scrapers = await admin.get('/api/ops/directory/scrapers')
   assert.equal(scrapers.length, 2)
+  assert.deepEqual(Object.keys(scrapers[0]).sort(), ['id', 'name', 'parameter'])
   await add('collect', 'scrapers', scrapers[0].id)
   await add('discover', 'scrapers', scrapers[1].id)
   for (const name of ['search', 'filter']) await add(name, 'datasets', name + ':' + code)
@@ -151,6 +152,8 @@ test('Bright Data catalog, fixed destinations, bounded jobs, live-only settlemen
   const q = '香港 &gl=de',
     nonce = randomUUID()
   const receipt = await invoke('google', q, 200, nonce)
+  for (const result of [receipt, await admin.get('/api/ops'), await user.get('/api/catalog')])
+    assert.doesNotMatch(JSON.stringify(result), /bright[ _-]*data|web unlocker/i)
   assert.equal(receipt.charged, 3)
   assert.equal(receipt.unitsPerCurrency, 1000)
   assert.deepEqual(receipt.data.result.organic, records)

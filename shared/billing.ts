@@ -1,6 +1,6 @@
 // USD API calls can cost fractions of a cent. Store only integer ledger units.
 export const scale = (currency: string) => (currency === 'USD' ? 1000 : 100)
-export const brightOffer = { currency: 'USD', price: 3, unitsPerCurrency: scale('USD') } as const
+export const directoryOffer = { currency: 'USD', price: 3, unitsPerCurrency: scale('USD') } as const
 export const cardPending = '信用卡收款尚未开通。请勿付款或提交卡号、有效期或安全码。'
 
 export function amount(n: number, currency: string) {

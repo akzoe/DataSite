@@ -1,4 +1,4 @@
-import { brightOffer } from '../../shared/billing'
+import { directoryOffer } from '../../shared/billing'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react'
 import {
@@ -22,15 +22,17 @@ import {
   str,
   units,
   when,
-  type BrightItem,
+  type DirectoryItem,
   type Deposit,
   type Operations,
   type Product,
   type Reconciliation,
 } from '@/lib/api'
 
-const sections = ['充值审核', '数据源与商品', '运营对账', '收款设置']
-type Overlay = 'bright' | 'source' | 'product' | { p: Product } | { d: Deposit; approve: boolean } | null
+const sections = ['充值审核', '数据源与商品', '运营对账', '收款设置', '联系留言']
+type Message = { id: string; email: string; topic: string; message: string; created_at: number }
+type Overlay =
+  'directory' | 'source' | 'product' | { p: Product } | { d: Deposit; approve: boolean } | null
 export function OperatorPanel({
   memberId,
   refresh,
@@ -42,22 +44,26 @@ export function OperatorPanel({
     [modal, set] = useState<Overlay>(null)
   const [account, load] = useState<Operations>(),
     [audit, report] = useState<Reconciliation>()
+  const [messages, setMessages] = useState<Message[]>()
   const [sourceId, selectSource] = useState('')
   const [notice, tell] = useState(''),
     [error, warn] = useState('')
   const generation = useRef(0)
-  const reload = useCallback(async (reconcile = false) => {
+  const reload = useCallback(async (section = 0) => {
     const id = ++generation.current
     warn('')
     report(undefined)
+    setMessages(undefined)
     try {
-      const [ops, totals] = await Promise.all([
+      const [ops, totals, inbox] = await Promise.all([
         api<Operations>('/api/ops'),
-        reconcile ? api<Reconciliation>('/api/ops/reconcile') : undefined,
+        section === 2 ? api<Reconciliation>('/api/ops/reconcile') : undefined,
+        section === 4 ? api<Message[]>('/api/ops/inbox') : undefined,
       ])
       if (id !== generation.current) return
       load(ops)
       report(totals)
+      setMessages(inbox)
     } catch (e) {
       if (id === generation.current) warn(describe(e))
     }
@@ -68,7 +74,7 @@ export function OperatorPanel({
   async function done(message: string) {
     set(null)
     tell(message)
-    await Promise.all([reload(tab === 2), refresh()])
+    await Promise.all([reload(tab), refresh()])
   }
   const close = () => set(null)
   if (!account)
@@ -86,7 +92,7 @@ export function OperatorPanel({
     )
   const { settings, canActivate, hosts, payments, sources, products, holds } = account
   const chosen = sources.find((s) => s.id === sourceId) ?? sources[0]
-  const fixedPrice = chosen?.brightdata && chosen.currency === brightOffer.currency
+  const fixedPrice = chosen?.directoryId && chosen.currency === directoryOffer.currency
   const choices = units(settings.currency)
   const testReview = modal && typeof modal === 'object' && 'd' in modal && modal.d.currency === 'TST'
   return (
@@ -95,7 +101,7 @@ export function OperatorPanel({
         title="运营管理"
         text="测试点与正式余额独立结算。"
         action={
-          <button className="btn btn-outline" onClick={() => void reload(tab === 2)}>
+          <button className="btn btn-outline" onClick={() => void reload(tab)}>
             <RefreshCw />
             刷新
           </button>
@@ -108,7 +114,7 @@ export function OperatorPanel({
             aria-pressed={i === tab}
             className={tab === i ? 'btn btn-primary' : 'btn btn-ghost'}
             onClick={() => {
-              if (i === 2 && tab !== 2) void reload(true)
+              if (i !== tab && (i === 2 || i === 4)) void reload(i)
               change(i)
               tell('')
             }}
@@ -179,8 +185,8 @@ export function OperatorPanel({
             title="上游数据源"
             action={
               <div className="flex flex-wrap gap-2">
-                <button className="btn btn-outline" onClick={() => set('bright')}>
-                  Bright Data
+                <button className="btn btn-outline" onClick={() => set('directory')}>
+                  数据产品
                 </button>
                 <button className="btn btn-primary" onClick={() => set('source')}>
                   <Plus />
@@ -195,9 +201,9 @@ export function OperatorPanel({
                   <tr key={s.id}>
                     <td>{s.name}</td>
                     <td className="max-w-xs truncate" title={s.url}>
-                      {s.method} {s.url}
+                      {s.url ? s.method + ' ' + s.url : s.directoryId}
                     </td>
-                    <td>{s.brightdata ? 'Bright Data' : (s.header ?? '公开')}</td>
+                    <td>{s.directoryId ? '数据产品' : (s.header ?? '公开')}</td>
                     <td>{s.field}</td>
                     <td>{currencyName(s.currency)}</td>
                     <td>{s.attribution}</td>
@@ -337,6 +343,50 @@ export function OperatorPanel({
           </Panel>
         </>
       )}
+      {tab === 4 && (
+        <Panel title="待处理留言">
+          {!messages ? (
+            !error && (
+              <p className="p-5" role="status">
+                读取中…
+              </p>
+            )
+          ) : !messages.length ? (
+            <Empty>暂无待处理留言。</Empty>
+          ) : (
+            <div className="divide-y">
+              <p className="guide p-5">
+                按提交时间依次显示，每次至多 30
+                条。回复邮箱由访客填写，涉及账号或数据的请求请先核实身份。标记已处理不会发送邮件。
+              </p>
+              {messages.map((m) => (
+                <section className="space-y-2 p-5 wrap-anywhere" key={m.id}>
+                  <h3 className="font-semibold">
+                    {m.topic} · {m.email}
+                  </h3>
+                  <p className="text-xs text-slate-600">
+                    {when(m.created_at)} · {m.id}
+                  </p>
+                  <p className="guide whitespace-pre-wrap">{m.message}</p>
+                  <button
+                    className="btn btn-outline btn-sm"
+                    onClick={async () => {
+                      try {
+                        await api('/api/ops/inbox/' + m.id, {})
+                        await reload(4)
+                      } catch (e) {
+                        warn(describe(e))
+                      }
+                    }}
+                  >
+                    标记已处理
+                  </button>
+                </section>
+              ))}
+            </div>
+          )}
+        </Panel>
+      )}
       {tab === 3 && (
         <Panel title="正式收款">
           <Form
@@ -398,8 +448,8 @@ export function OperatorPanel({
           </Form>
         </Panel>
       )}
-      {modal === 'bright' && (
-        <BrightSources currency={settings.currency} close={close} done={done} hosts={hosts} />
+      {modal === 'directory' && (
+        <DirectorySources currency={settings.currency} close={close} done={done} hosts={hosts} />
       )}
       {modal === 'source' && (
         <Modal
@@ -504,7 +554,9 @@ export function OperatorPanel({
                 description: str(f, 'description'),
                 sourceId: str(f, 'sourceId'),
                 slug: str(f, 'slug'),
-                price: fixedPrice ? brightOffer.price : minor(str(f, 'price'), chosen.currency, 'price'),
+                price: fixedPrice
+                  ? directoryOffer.price
+                  : minor(str(f, 'price'), chosen.currency, 'price'),
               })
               await done('商品草稿已保存。')
             }}
@@ -528,7 +580,7 @@ export function OperatorPanel({
             />
             {fixedPrice ? (
               <p className="guide">
-                每次成功调用单价 · {amount(brightOffer.price, brightOffer.currency)}
+                每次成功调用单价 · {amount(directoryOffer.price, directoryOffer.currency)}
               </p>
             ) : (
               <Money title="每次成功调用单价" name="price" placeholder="0.01" />
@@ -628,7 +680,7 @@ export function OperatorPanel({
   )
 }
 
-function BrightSources({
+function DirectorySources({
   currency,
   hosts,
   close,
@@ -640,13 +692,13 @@ function BrightSources({
   done: (s: string) => Promise<void>
 }) {
   const [group, setGroup] = useState('tools')
-  const [items, load] = useState<BrightItem[]>()
+  const [items, load] = useState<DirectoryItem[]>()
   const [query, search] = useState('')
   const [selected, choose] = useState('')
   const [error, warn] = useState('')
   useEffect(() => {
     let current = true
-    api<BrightItem[]>('/api/ops/brightdata/' + group)
+    api<DirectoryItem[]>('/api/ops/directory/' + group)
       .then((data) => {
         if (current) load(data)
       })
@@ -664,7 +716,7 @@ function BrightSources({
   return (
     <Modal
       wide
-      title="Bright Data 产品目录"
+      title="数据产品目录"
       description="仅正式商品可用。浏览目录不会发起采集。添加后仍需定价并确认数据授权。"
       onClose={close}
     >
@@ -675,7 +727,7 @@ function BrightSources({
           if (!item || !currency) return
           await api('/api/ops/sources', {
             group,
-            brightdata: item.id,
+            directoryId: item.id,
             currency,
             target: str(f, 'target') || undefined,
           })
@@ -722,18 +774,6 @@ function BrightSources({
                 ))}
               </select>
             </Field>
-            {group === 'scrapers' && (
-              <a
-                className="text-sm text-teal-800 underline"
-                target="_blank"
-                rel="noreferrer"
-                href={
-                  'https://brightdata.com/cp/scrapers/' + item.id.split(':')[1] + '/pdp/configuration'
-                }
-              >
-                查看此采集器的输入字段
-              </a>
-            )}
             {item.id === 'web' ? (
               <Field
                 name="target"

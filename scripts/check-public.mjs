@@ -14,7 +14,7 @@ try {
   assert.match(response.headers()['content-security-policy'], /frame-ancestors 'none'/)
   await page.getByText('全球地震快报', { exact: true }).waitFor()
   await page.evaluate(() => document.fonts.ready)
-  const directory = JSON.parse(readFileSync('public/brightdata.json'))
+  const directory = JSON.parse(readFileSync('public/directory.json'))
   const scrapers = directory.filter((i) => i.id.startsWith('scrape:'))
   const datasets = directory.filter((i) => /^(filter|search):/.test(i.id))
   const tools = directory.length - scrapers.length - datasets.length
@@ -24,6 +24,8 @@ try {
   await group('数据集', datasets.length).waitFor()
   await group('全部', directory.length + 3).waitFor()
   assert.equal(await page.locator('article').count(), 12)
+  await page.getByText('3 个可调用 API', { exact: true }).waitFor()
+  await page.getByText(directory.length.toLocaleString('en-US') + ' 项仅展示', { exact: true }).waitFor()
   const checks = []
   for (const [width, height] of [
     [1440, 930],
@@ -65,6 +67,18 @@ try {
   await page.locator('pre').waitFor()
   assert.equal(await page.getByRole('heading', { level: 1 }).innerText(), '开发文档')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  const trust = []
+  const footer = page.getByRole('navigation', { name: '网站信息' })
+  for (const id of ['about', 'privacy', 'terms', 'cookies', 'copyright', 'contact']) {
+    const link = footer.locator('a[href="#' + id + '"]')
+    const title = await link.locator('span').first().innerText()
+    await link.click()
+    await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor()
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    assert.doesNotMatch(await page.content(), /bright[ _-]*data/i)
+    trust.push(id)
+  }
+  await page.getByRole('button', { name: '提交留言' }).waitFor()
   assert.deepEqual(errors, [])
   console.log(
     JSON.stringify(
@@ -73,7 +87,8 @@ try {
         time: new Date().toISOString(),
         browser: browser.version(),
         checks,
-        brightData: {
+        trust,
+        directory: {
           tools,
           scrapers: scrapers.length,
           datasets: datasets.length,

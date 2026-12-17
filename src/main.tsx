@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { ArrowRight, LogOut, ShieldCheck } from 'lucide-react'
 import { Feedback, Field, Form, Modal, Secret } from '@/components/shared'
 import { Catalog, Docs } from '@/pages/Catalog'
+import { pages, Trust } from '@/pages/Trust'
 import { Dashboard } from '@/pages/Dashboard'
 import { OperatorPanel } from '@/pages/Operations'
 import { api, describe, ServerError, str, type Catalog as Data, type Profile } from '@/lib/api'
@@ -20,6 +21,10 @@ function App() {
   const [signIn, open] = useState<'login' | 'register' | null>(null),
     [error, warn] = useState('')
   const [saved, save] = useState<{ name: string; email: string; step: Prepared } | null>(null)
+  const info = pages.find((p) => p.id === page)
+  useEffect(() => {
+    document.title = info ? info.title + ' · ' + info.name + ' | DataSite' : 'DataSite · 数据 API'
+  }, [info])
   const generation = useRef(0)
   const refresh = useCallback(async () => {
     const id = ++generation.current
@@ -42,6 +47,7 @@ function App() {
   }, [])
   useEffect(() => {
     const go = () => {
+      open(null)
       navigate(route())
       window.scrollTo(0, 0)
       void refresh()
@@ -152,7 +158,7 @@ function App() {
         </div>
       </header>
       <main className="shell grow py-6 sm:py-9">
-        {error && (
+        {error && !info && (
           <div className="mb-5 flex flex-wrap items-center gap-2">
             <Feedback error={error} />
             <button className="btn btn-outline" onClick={() => void refresh()}>
@@ -160,7 +166,9 @@ function App() {
             </button>
           </div>
         )}
-        {!catalog ? (
+        {info ? (
+          <Trust page={info} />
+        ) : !catalog ? (
           !error && (
             <div role="status" aria-label="正在加载" className="space-y-6">
               <div className="h-72 rounded-xl bg-slate-100" />
@@ -184,13 +192,30 @@ function App() {
       <footer className="mt-6 border-t bg-white">
         <div className="shell flex flex-wrap items-center justify-between gap-4 py-6 text-xs text-slate-600 sm:text-sm">
           <span className="flex items-center gap-2">
-            <img alt="" src="/icon.svg" className="size-5" />
-            DataSite
+            <img alt="" src="/icon.svg" className="size-5" />© 2026 DataSite
           </span>
           <span className="flex items-center gap-2">
             <ShieldCheck className="size-4 text-teal-700" />
             {catalog?.currency ? '正式余额与测试点独立结算' : '测试点仅用于试用，不涉及真实扣款'}
           </span>
+          <nav
+            className="grid w-full grid-cols-2 gap-x-4 gap-y-4 border-t pt-5 sm:grid-cols-3 lg:grid-cols-6"
+            aria-label="网站信息"
+          >
+            {pages.map((p) => (
+              <a
+                key={p.id}
+                href={'#' + p.id}
+                aria-current={page === p.id ? 'page' : undefined}
+                className="group text-sm text-slate-700 hover:text-teal-800 aria-[current=page]:font-semibold"
+              >
+                <span className="group-hover:underline">{p.title}</span>
+                <span lang="en" className="mt-1 block text-xs font-normal text-slate-500">
+                  {p.name}
+                </span>
+              </a>
+            ))}
+          </nav>
         </div>
       </footer>
       {signIn && (
@@ -218,7 +243,20 @@ function App() {
             }
           >
             {signIn === 'register' && (
-              <Field title="显示名称" name="name" autoComplete="name" maxLength={60} />
+              <>
+                <p className="guide">
+                  请在注册前阅读{' '}
+                  <a href="#terms" className="text-teal-800 underline">
+                    服务条款
+                  </a>{' '}
+                  和{' '}
+                  <a href="#privacy" className="text-teal-800 underline">
+                    隐私政策
+                  </a>
+                  。
+                </p>
+                <Field title="显示名称" name="name" autoComplete="name" maxLength={60} />
+              </>
             )}
             <Field
               title="邮箱"

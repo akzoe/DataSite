@@ -6,7 +6,7 @@ const operator = await login('operator')
 const entries = new Map()
 try {
   for (const group of ['tools', 'scrapers', 'datasets']) {
-    const items = await operator.get('/api/ops/brightdata/' + group)
+    const items = await operator.get('/api/ops/directory/' + group)
     assert.ok(items.length)
     for (const { id, name, parameter } of items) {
       assert.ok(!entries.has(id) && name.trim())
@@ -17,4 +17,4 @@ try {
 } finally {
   await operator.logout()
 }
-writeFileSync('public/brightdata.json', '[\n' + [...entries.values()].join(',\n') + '\n]\n')
+writeFileSync('public/directory.json', '[\n' + [...entries.values()].join(',\n') + '\n]\n')

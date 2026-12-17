@@ -4,6 +4,7 @@ import { type Site, Problem, fail } from './common'
 import { access, operatorOnly, signedIn } from './auth'
 import { catalog, customers } from './customer'
 import { ops } from './operations'
+import { contact, inbox, handleContact } from './contact'
 import { consume, recover } from './gateway'
 
 const app = new Hono<Site>()
@@ -32,16 +33,19 @@ app.get('/api/health', async (c) => {
         EXISTS(SELECT 1 FROM trial_window WHERE id=1)
         AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='trial_get_only')
         AND (SELECT count(*) FROM sqlite_schema WHERE name IN
-          ('trial_feedback','trial_audience','trial_feeds','trial_products','trial_calls','trial_eligible'))=6`,
+          ('contact_messages','trial_feedback','trial_audience','trial_feeds','trial_products','trial_calls','trial_eligible'))=7`,
     ).first())
   )
   return c.json({ ready }, ready ? 200 : 503)
 })
 app.get('/api/catalog', catalog)
+app.post('/api/contact', contact)
 app.route('/api/auth', access)
 app.use('/api/me/*', signedIn)
 app.route('/api/me', customers)
 app.use('/api/ops/*', signedIn, operatorOnly)
+app.get('/api/ops/inbox', inbox)
+app.post('/api/ops/inbox/:id', handleContact)
 app.route('/api/ops', ops)
 app.on(['GET', 'POST'], '/v1/:slug', consume)
 app.notFound((c) => c.json({ error: 'not_found' }, 404))
@@ -57,6 +61,9 @@ export default {
   fetch: app.fetch,
   async scheduled(_event, env) {
     const result = await recover(env.DB)
+    await env.DB.prepare(
+      'DELETE FROM contact_messages WHERE id IN (SELECT id FROM contact_messages WHERE created_at<=unixepoch()-90*86400 LIMIT 100)',
+    ).run()
     if (result.released) console.warn(JSON.stringify({ event: 'expired_holds', ...result }))
   },
 } satisfies ExportedHandler<Env>
