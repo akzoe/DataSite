@@ -17,7 +17,7 @@ export const pages = [
       ],
       [
         '用同一套规则接入',
-        '打开可调用的接口，在详情里切换 GET 和 POST，复制 cURL 示例。使用同一币种的 API 密钥，可以调用该币种下已开放的不同接口。',
+        '打开可调用的接口，在详情里切换 GET 和 POST，复制 cURL、Python 或 JavaScript 示例。使用同一币种的 API 密钥，可以调用该币种下已开放的不同接口。',
       ],
       [
         '核对每次调用',
@@ -37,7 +37,7 @@ export const pages = [
     sections: [
       [
         '账号与登录',
-        '创建账号需要显示名称和邮箱。DataSite 使用登录密钥的校验值验证身份，并记录会话标识和过期时间。服务可能处理 IP 地址及浏览器信息，用于会话管理、限制请求频率和排查故障。注册邮箱未经所有权验证。',
+        '创建账号需要显示名称和邮箱。DataSite 使用登录密钥的校验值验证身份，并记录会话标识和过期时间。服务可能处理 IP 地址及浏览器信息，用于会话管理、限制请求频率和排查故障。注册后可申请邮箱验证，管理员向注册邮箱发送验证码。账号恢复使用单独的恢复密钥，系统仅保存恢复密钥的摘要。',
       ],
       [
         '调用与账务',
@@ -49,7 +49,7 @@ export const pages = [
       ],
       [
         '留言与自愿反馈',
-        '联系表单保存回复邮箱、主题、留言、编号和时间，以便核查与回复。参与试用调查时会记录账号、问卷打开情况以及提交的选择。调查开放期间可在控制台修改或撤回选择。',
+        '联系表单保存回复邮箱、主题、留言、编号和时间，从订单提交时还会关联订单号，以便核查与回复。参与试用调查时会记录账号、问卷打开情况以及提交的选择。调查开放期间可在控制台修改或撤回选择。',
       ],
       [
         '保存期限',
@@ -74,7 +74,7 @@ export const pages = [
       ],
       [
         '账号与密钥',
-        '请妥善保存登录密钥和 API 密钥，不要将其公开或嵌入客户端代码。登录密钥无法通过邮箱找回。发现 API 密钥泄露时，请立即在控制台撤销并检查调用记录。',
+        '请妥善保存登录密钥和 API 密钥，不要将其公开或嵌入客户端代码。请在控制台提前生成并单独保存一次性恢复密钥。邮箱验证码仅用于验证邮箱归属。发现 API 密钥泄露时，请立即在控制台撤销并检查调用记录。',
       ],
       [
         '使用边界',
@@ -149,6 +149,19 @@ export const pages = [
 ]
 
 function Contact() {
+  const params = new URLSearchParams(location.hash.split('?')[1])
+  const given = params.get('order')
+  const order = given && /^[0-9a-f-]{36}$/.test(given) ? given : undefined
+  const plan = params.get('plan')
+  const volume = Number(params.get('volume'))
+  const intro = order
+    ? '订单编号 ' + order + '\n'
+    : (plan === '月付' || plan === '企业') &&
+        Number.isSafeInteger(volume) &&
+        volume >= 0 &&
+        volume <= 1000000
+      ? '咨询' + plan + '方案，预计每月调用 ' + volume + ' 次。\n'
+      : ''
   const [receipt, setReceipt] = useState('')
   if (receipt)
     return (
@@ -168,7 +181,8 @@ function Contact() {
     <Form
       caption="提交留言"
       submit={async (form) => {
-        const { id } = await api<{ id: string }>('/api/contact', {
+        const { id } = await api<{ id: string }>(order ? '/api/me/contact' : '/api/contact', {
+          orderId: order,
           email: str(form, 'email'),
           topic: str(form, 'topic'),
           message: str(form, 'message'),
@@ -177,7 +191,7 @@ function Contact() {
       }}
     >
       <Field title="主题">
-        <select name="topic">
+        <select name="topic" defaultValue={intro ? topics[1] : topics[0]}>
           {topics.map((t) => (
             <option key={t}>{t}</option>
           ))}
@@ -187,6 +201,7 @@ function Contact() {
       <Field title="留言内容" hint="请勿填写登录密钥、API 密钥、银行卡信息或证件号码。">
         <textarea
           name="message"
+          defaultValue={intro}
           rows={5}
           required
           maxLength={1500}

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { client, dbId, login, origin, query } from './remote.mjs'
+import { offers, verifyTrials } from './sponsor.mjs'
 import { base, checkedBuild } from './check-config.mjs'
 
 const cf = (...args) =>
@@ -20,6 +21,19 @@ if (live) assert.ok(paid, 'Workers Paid is required for a live-capable build')
 const [state] = query(`SELECT active,(SELECT count(*) FROM trial_products t JOIN products p USING(slug)
  WHERE p.published=1) AS feeds,(SELECT count(*) FROM discrepancies) AS differences FROM settings`)
 assert.deepEqual(state, { active: 0, feeds: 3, differences: 0 })
+const trialRows = query(
+  `SELECT slug,trial_id AS directoryId,price,currency,published,target,enabled FROM market_products WHERE trial_id IS NOT NULL`,
+)
+const pauses = query('SELECT scope,target FROM trial_pauses')
+const enabled = verifyTrials(trialRows, pauses)
+const feeds = query(
+  `SELECT slug,price,currency FROM market_products WHERE enabled=1 AND trial_id IS NULL ORDER BY slug`,
+)
+assert.deepEqual(feeds, [
+  { slug: 'earthquakes', price: 3, currency: 'TST' },
+  { slug: 'population', price: 2, currency: 'TST' },
+  { slug: 'weather-alerts', price: 1, currency: 'TST' },
+])
 if (process.argv[2] === '--preflight') {
   console.log('Verified migrations, official feeds, reconciliation and paused funding')
   process.exit(0)
@@ -58,15 +72,40 @@ assert.equal(catalog.directoryUrl, '/directory.json')
 const listings = JSON.parse(readFileSync(directory + catalog.directoryUrl.slice(1)))
 assert.equal(new Set(listings.map((i) => i.id)).size, listings.length)
 assert.equal(listings.length, 1931)
-assert.equal(catalog.products.length, 1934)
+assert.deepEqual(
+  listings.map((i) => i.id),
+  offers.map((i) => i.id),
+)
+assert.equal(catalog.products.length, feeds.length + enabled.length)
+const bySlug = (a, b) => a.slug.localeCompare(b.slug)
 assert.deepEqual(
   catalog.products
     .filter((p) => p.directoryId)
-    .map((p) => p.directoryId)
-    .sort(),
-  listings.map((i) => i.id).sort(),
+    .map(({ slug, directoryId, price, currency }) => ({ slug, directoryId, price, currency }))
+    .sort(bySlug),
+  enabled
+    .map(({ slug, directoryId, price, currency }) => ({ slug, directoryId, price, currency }))
+    .sort(bySlug),
 )
-assert.ok(catalog.products.every((p) => p.currency === 'TST' && (!p.directoryId || p.price === 1)))
+assert.deepEqual(
+  catalog.products
+    .filter((p) => !p.directoryId)
+    .map(({ slug, price, currency }) => ({ slug, price, currency }))
+    .sort(bySlug),
+  feeds,
+)
+const storefront = await anon.get('/api/storefront')
+assert.deepEqual(
+  storefront.trials.sort(bySlug),
+  trialRows
+    .map(({ slug, directoryId, price, enabled }) => ({ slug, directoryId, price, enabled }))
+    .sort(bySlug),
+)
+assert.deepEqual(
+  storefront.products,
+  catalog.products.filter((p) => !p.directoryId),
+)
+assert.equal((await anon.get('/api/status')).revision, storefront.revision)
 assert.equal(catalog.sponsorship.total, 1000)
 assert.equal(catalog.sponsorship.perAccount, 10)
 assert.ok(catalog.sponsorship.used <= 1000)
@@ -101,6 +140,7 @@ try {
         directoryListings: listings.length,
         configuredCurrency: settings.currency,
         sponsorship: catalog.sponsorship,
+        pausedTrials: trialRows.length - enabled.length,
         productCount: catalog.products.length,
         assets,
         health,

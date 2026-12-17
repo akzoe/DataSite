@@ -22,8 +22,8 @@ export const offers = directory.map(({ id, name, parameter }) => {
     : 'try-' + id
   return { slug, id, parameter, ...describeItem(id, name, parameter) }
 })
-assert.equal(new Set(offers.map((o) => o.slug)).size, 1931)
-assert.equal(new Set(offers.map((o) => o.id)).size, 1931)
+assert.equal(new Set(offers.map((o) => o.slug)).size, directory.length)
+assert.equal(new Set(offers.map((o) => o.id)).size, directory.length)
 
 // Drafts are invisible until all routes have been checked. A retry never overwrites a product.
 export async function stage(run) {
@@ -63,7 +63,17 @@ if (process.argv[1] === import.meta.filename) {
   assert.ok(['publish', 'pause'].includes(mode))
   const operator = await login('operator')
   try {
-    if (mode !== 'pause') {
+    if (mode === 'pause') {
+      const { pauses } = await operator.get('/api/ops/trials')
+      if (!pauses.some((p) => p.scope === 'all'))
+        await operator.post('/api/ops/trials', {
+          scope: 'all',
+          target: '*',
+          paused: true,
+          reason: '运营脚本暂停全站试用',
+        })
+      console.log('Trials paused. Existing receipts are retained.')
+    } else {
       const items = (
         await Promise.all(['tools', 'scrapers'].map((g) => operator.get('/api/ops/directory/' + g)))
       )
@@ -72,20 +82,43 @@ if (process.argv[1] === import.meta.filename) {
       const byId = (a, b) => a.id.localeCompare(b.id)
       assert.deepEqual(items.sort(byId), directory.toSorted(byId))
       await stage(query)
+      query(`INSERT INTO audit(user_id,action,subject,details) VALUES (?,?,?,?)`, [
+        operator.profile.member.id,
+        'sponsorship_' + mode + '_requested',
+        'directory',
+        JSON.stringify(sponsorship),
+      ])
+      query(publishSql, [1, sponsorship.points])
+      const [{ n, enabled }] = query(
+        `SELECT count(*) n,coalesce(sum(enabled),0) enabled FROM market_products WHERE trial_id IS NOT NULL AND published=1`,
+      )
+      assert.equal(n, offers.length)
+      query(`INSERT INTO audit(user_id,action,subject,details) VALUES (?,?,?,?)`, [
+        operator.profile.member.id,
+        'sponsorship_' + mode,
+        'directory',
+        JSON.stringify({ published: n, enabled }),
+      ])
+      console.log('Published', n, 'available', enabled, 'paused', n - enabled)
     }
-    query(`INSERT INTO audit(user_id,action,subject,details) VALUES (?,?,?,?)`, [
-      operator.profile.member.id,
-      'sponsorship_' + mode + '_requested',
-      'directory',
-      JSON.stringify(sponsorship),
-    ])
-    query(publishSql, [Number(mode === 'publish'), sponsorship.points])
-    const [{ n }] = query(
-      `SELECT count(*) n FROM products p JOIN sources s ON p.source_id=s.id WHERE s.sponsored_id IS NOT NULL AND p.published=1`,
-    )
-    assert.equal(n, mode === 'publish' ? offers.length : 0)
-    console.log('Sponsored products published', n)
   } finally {
     await operator.logout()
   }
+}
+
+export function verifyTrials(rows, pauses) {
+  const byId = new Map(offers.map((o) => [o.slug, o.id]))
+  assert.equal(rows.length, byId.size)
+  assert.equal(new Set(rows.map((r) => r.slug)).size, byId.size)
+  const paused = new Set(pauses.map((p) => p.scope + ':' + p.target))
+  for (const r of rows) {
+    assert.ok(byId.has(r.slug))
+    assert.equal(r.directoryId, byId.get(r.slug))
+    assert.equal(r.published, 1)
+    assert.equal(r.price, sponsorship.points)
+    assert.equal(r.currency, 'TST')
+    const off = paused.has('all:*') || paused.has('site:' + r.target) || paused.has('product:' + r.slug)
+    assert.equal(r.enabled, Number(!off), r.slug)
+  }
+  return rows.filter((r) => r.enabled)
 }

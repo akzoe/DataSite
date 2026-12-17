@@ -1,3 +1,4 @@
+import { history, historyPage, orders, orderDetail, savedResult, transactions } from './history'
 import { sponsorship } from '../shared/sponsorship'
 import { directoryOffer } from '../shared/billing'
 import { Hono } from 'hono'
@@ -21,26 +22,51 @@ import {
 
 export const customers = new Hono<Site>()
 
+const snapshot = `SELECT (SELECT currency FROM settings WHERE active=1) AS currency,
+  (SELECT count(*) FROM calls WHERE sponsored=1) AS used,
+  (SELECT coalesce(max(seq),0) FROM audit WHERE action IN ('published_rights_confirmed','unpublished',
+    'funding_enabled','funding_disabled','trial_paused','trial_resumed','sponsorship_publish','sponsorship_pause')) AS revision`
+
+function statusInfo(c: Ctx, row: Record<string, unknown>) {
+  return {
+    sponsorship: { ...sponsorship, used: row.used },
+    currency: c.env.LIVE_CAPABLE === 'yes' ? row.currency : null,
+    sessionPresent: !!c.req.header('cookie'),
+    revision: row.revision,
+  }
+}
+
+export async function status(c: Ctx) {
+  return c.json(statusInfo(c, (await c.env.DB.prepare(snapshot).first())!))
+}
+
 export async function catalog(c: Ctx) {
-  const [items, settings] = await c.env.DB.batch<Record<string, unknown>>([
-    c.env.DB
-      .prepare(`SELECT p.slug,p.title,p.description,p.price,p.currency,s.name AS source,s.attribution,s.parameter,s.field,coalesce(s.sponsored_id,s.brightdata) AS directoryId,
-      (SELECT url FROM trial_products WHERE slug=p.slug) AS official
-      FROM products p JOIN sources s ON s.id=p.source_id WHERE p.published=1
+  const compact = c.req.path === '/api/storefront'
+  const db = c.env.DB
+  const [items, settings, routes] = await db.batch<Record<string, unknown>>([
+    sql(
+      db,
+      `SELECT p.slug,p.title,p.description,p.price,p.currency,s.name AS source,s.attribution,s.parameter,s.field,
+      coalesce(s.sponsored_id,s.brightdata) AS directoryId,(SELECT url FROM trial_products WHERE slug=p.slug) AS official
+      FROM available_products p JOIN sources s ON s.id=p.source_id WHERE (?=0 OR p.trial_id IS NULL)
         AND (p.currency='TST' OR EXISTS (SELECT 1 FROM settings WHERE currency=p.currency AND active=1))
-      ORDER BY p.currency,s.sponsored_id IS NOT NULL,p.created_at,p.rowid`),
-    c.env.DB.prepare(
-      'SELECT (SELECT currency FROM settings WHERE active=1) AS currency, (SELECT count(*) FROM calls WHERE sponsored=1) AS used',
+      ORDER BY p.currency,p.trial_id IS NOT NULL,p.created_at,p.placement`,
+      Number(compact),
     ),
+    db.prepare(snapshot),
+    ...(compact
+      ? [
+          db.prepare(`SELECT slug,trial_id AS directoryId,price,enabled FROM market_products
+      WHERE trial_id IS NOT NULL AND published=1 ORDER BY placement`),
+        ]
+      : []),
   ])
-  const enabled = c.env.LIVE_CAPABLE === 'yes'
   return c.json({
     directoryOffer,
-    sponsorship: { ...sponsorship, used: settings.results[0].used },
+    ...statusInfo(c, settings.results[0]),
     directoryUrl: '/directory.json',
-    products: items.results.filter((p) => enabled || p.currency === 'TST'),
-    currency: enabled ? (settings.results[0]?.currency ?? null) : null,
-    sessionPresent: !!c.req.header('cookie'),
+    products: items.results.filter((p) => c.env.LIVE_CAPABLE === 'yes' || p.currency === 'TST'),
+    trials: routes?.results,
   })
 }
 
@@ -53,27 +79,31 @@ customers.get('/', async (c) => {
   >([
     mine('SELECT currency,available,held FROM wallets WHERE user_id=?'),
     mine(
-      'SELECT id,label,prefix,currency,created_at,revoked_at FROM api_keys WHERE user_id=? ORDER BY revoked_at IS NULL DESC,created_at DESC,rowid DESC LIMIT 50',
+      `SELECT k.id,k.label,k.prefix,k.currency,k.created_at,k.revoked_at,
+      (SELECT max(c.created_at) FROM calls c WHERE c.key_id=k.id) last_used,
+      (SELECT count(*) FROM calls c WHERE c.key_id=k.id) calls
+      FROM api_keys k WHERE k.user_id=? ORDER BY k.revoked_at IS NULL DESC,k.created_at DESC,k.rowid DESC LIMIT 50`,
     ),
-    mine(`SELECT id,currency,amount,state,created_at,reviewed_at,note,nonce='TRIAL' AS trial
-      FROM payments WHERE user_id=? ORDER BY (state='pending') DESC,created_at DESC,rowid DESC LIMIT 50`),
-    mine(`SELECT id,slug,key_id,nonce,currency,price,state,failure,created_at,finished_at,
-      CASE WHEN state='succeeded' THEN price ELSE 0 END AS charged FROM calls
-      WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 50`),
-    mine('SELECT * FROM ledger WHERE user_id=? ORDER BY seq DESC LIMIT 50'),
+    transactions(db, member.id, 'payments'),
+    orders(db, member.id),
+    transactions(db, member.id, 'ledger'),
     db.prepare('SELECT currency,instructions FROM settings WHERE active=1'),
     mine(`SELECT EXISTS(SELECT 1 FROM payments p WHERE p.user_id=?1 AND p.nonce='TRIAL') AS claimed,
       (SELECT count(*) FROM calls WHERE sponsored=1 AND user_id=?1) AS used,
       EXISTS(SELECT 1 FROM trial_eligible WHERE user_id=?1) AS eligible,
-      EXISTS(SELECT 1 FROM operators WHERE user_id<>?1) AS reviewer`),
+      EXISTS(SELECT 1 FROM operators WHERE role IN ('admin','finance') AND user_id<>?1) AS reviewer`),
   ])
+  const callsPage = historyPage(calls.results, 'calls'),
+    ledgerPage = historyPage(ledger.results, 'ledger'),
+    paymentsPage = historyPage(payments.results, 'payments')
   return c.json({
     member,
     wallets: wallets.results,
     keys: keys.results,
-    payments: payments.results,
-    calls: calls.results,
-    ledger: ledger.results,
+    payments: paymentsPage.items,
+    calls: callsPage.items,
+    ledger: ledgerPage.items,
+    next: { calls: callsPage.next, ledger: ledgerPage.next, payments: paymentsPage.next },
     canRequestTransfer: trial.results[0]?.reviewer === 1,
     sponsoredUsed: trial.results[0]?.used,
     trialClaimed: trial.results[0]?.claimed === 1,
@@ -82,6 +112,9 @@ customers.get('/', async (c) => {
   })
 })
 
+customers.post('/history', history(false))
+customers.get('/orders/:id', orderDetail(false))
+customers.get('/orders/:id/result', savedResult)
 customers.post('/trial-feedback', feedback)
 customers.post('/keys', async (c) => {
   const form = await body(c, z.strictObject({ label: label(40), currency }))
@@ -158,7 +191,7 @@ customers.post('/payments', async (c) => {
       `INSERT INTO payments(id,user_id,currency,amount,nonce) SELECT ?,?,?,?,?
       WHERE (?='TST' OR EXISTS(SELECT 1 FROM settings WHERE currency=? AND active=1
         AND instructions=coalesce(?,instructions))
-        AND EXISTS(SELECT 1 FROM operators WHERE user_id<>?))
+        AND EXISTS(SELECT 1 FROM operators WHERE role IN ('admin','finance') AND user_id<>?))
       AND (SELECT count(*) FROM payments WHERE user_id=? AND currency=? AND state='pending')<5
       ON CONFLICT(user_id,nonce) DO NOTHING`,
       id,
@@ -195,7 +228,11 @@ customers.post('/payments', async (c) => {
   if (
     !payment &&
     form.currency !== 'TST' &&
-    !(await sql(db, 'SELECT 1 FROM operators WHERE user_id<>? LIMIT 1', uid).first())
+    !(await sql(
+      db,
+      "SELECT 1 FROM operators WHERE role IN ('admin','finance') AND user_id<>? LIMIT 1",
+      uid,
+    ).first())
   )
     fail(409, 'reviewer_required')
   if (!payment) fail(409, 'payment_limit_or_inactive')

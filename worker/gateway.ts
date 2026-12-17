@@ -1,3 +1,4 @@
+import { parameterIssue } from '../shared/parameters'
 import { sponsorship } from '../shared/sponsorship'
 import { scale } from '../shared/billing'
 import { z } from 'zod'
@@ -5,6 +6,7 @@ import { prepareBright } from './brightdata'
 import { validateDelivery } from './delivery'
 import {
   body,
+  Problem,
   requireEnabled,
   type Ctx,
   digest,
@@ -38,15 +40,10 @@ type Order = {
   state: 'reserved' | 'succeeded' | 'released'
   result: string | null
   failure: string | null
+  sponsored: number
 }
 const inputSchema = z.strictObject({
-  value: z
-    .string()
-    .trim()
-    .min(1)
-    .max(4096)
-    .regex(/^[^\u0000-\u001f\u007f]+$/)
-    .optional(),
+  value: z.string().trim().optional(),
 })
 export function destination(env: Env, raw: string) {
   let url: URL
@@ -91,7 +88,9 @@ async function upstream(env: Env, source: Source, value: string | undefined) {
     !/^(application\/(?:[\w.-]+\+)?json)(?:\s*;|$)/i.test(response.headers.get('Content-Type') ?? '')
   ) {
     await response.body?.cancel()
-    throw Error('status')
+    if (response.status === 401 || response.status === 403) throw Error('source_denied')
+    if (response.status === 429) throw Error('source_busy')
+    throw Error(response.status === 200 ? 'invalid_payload' : 'source_unavailable')
   }
   const text = await readBounded(response.body, 65536)
   const json = JSON.parse(text)
@@ -118,7 +117,22 @@ async function reply(c: Ctx, order: Order, replay: boolean) {
     return c.json({ error: 'in_progress', requestId: order.id }, 409)
   }
   if (order.state === 'released')
-    return c.json({ error: order.failure, requestId: order.id, charged: 0 }, 502)
+    return c.json(
+      {
+        error:
+          order.failure === 'expired_hold' || order.failure === 'upstream_timeout'
+            ? order.failure
+            : 'upstream_failed',
+        reason: order.failure,
+        requestId: order.id,
+        charged: 0,
+        released: order.price,
+        currency: order.currency,
+        unitsPerCurrency: scale(order.currency),
+        attempts: order.sponsored,
+      },
+      502,
+    )
   if (!order.result)
     return c.json(
       {
@@ -154,13 +168,15 @@ export async function consume(c: Ctx) {
   if (!credential) fail(401, 'invalid_api_key')
   const { user_id: uid, currency: unit, id: kid } = credential
   const product = slug.parse(c.req.param('slug'))
-  const idempotency = nonce.parse(c.req.header('idempotency-key'))
+  const header = nonce.safeParse(c.req.header('idempotency-key'))
+  if (!header.success) fail(400, 'invalid_input', { field: 'Idempotency-Key', reason: 'invalid_nonce' })
+  const idempotency = header.data
   const input = c.req.method === 'GET' ? queryInput(c) : await body(c, inputSchema)
   const fingerprint = digest(JSON.stringify([kid, product, input.value ?? null]))
   const existing = async () =>
     sql(
       db,
-      `SELECT id,currency,price,state,fingerprint,failure,
+      `SELECT id,currency,price,state,fingerprint,failure,sponsored,
     CASE WHEN finished_at>unixepoch()-86400 THEN result END AS result FROM calls
     WHERE user_id=? AND currency=? AND nonce=?`,
       uid,
@@ -176,17 +192,27 @@ export async function consume(c: Ctx) {
   requireEnabled(c.env, unit)
   const source = await sql(
     db,
-    `SELECT s.*,p.price FROM products p JOIN sources s ON s.id=p.source_id
+    `SELECT s.*,p.price FROM available_products p JOIN sources s ON s.id=p.source_id
     WHERE p.slug=? AND p.published=1 AND p.currency=? AND
     (p.currency='TST' OR EXISTS(SELECT 1 FROM settings WHERE currency=p.currency AND active=1))`,
     product,
     unit,
   ).first<Source & { price: number }>()
   if (!source) fail(404, 'product_unavailable')
-  if (!!source.parameter !== !!input.value) fail(400, 'invalid_parameter')
   const sponsored = source.sponsored_id !== null
   const directoryId = source.sponsored_id ?? source.brightdata
-  if (!directoryId && input.value && input.value.length > 80) fail(400, 'invalid_parameter')
+  const issue = parameterIssue(directoryId, source.parameter, input.value)
+  if (issue) {
+    await sql(
+      db,
+      `INSERT INTO input_rejections(day,slug,rejected) VALUES(unixepoch()/86400,?,1)
+      ON CONFLICT(day,slug) DO UPDATE SET rejected=rejected+1`,
+      product,
+    )
+      .run()
+      .catch(() => console.warn('input_counter_failed'))
+    fail(400, 'invalid_parameter', issue)
+  }
   if (source.brightdata && unit === 'TST') fail(403, 'test_source_public_only')
   if (source.brightdata === 'web') destination(c.env, source.url)
   if (sponsored && (unit !== 'TST' || source.price !== sponsorship.points || source.id !== product))
@@ -199,7 +225,7 @@ export async function consume(c: Ctx) {
   const reserved = await sql(
     db,
     `INSERT INTO calls(id,user_id,key_id,currency,slug,price,nonce,fingerprint,sponsored)
-    SELECT ?,k.user_id,k.id,p.currency,p.slug,p.price,?,?,? FROM products p
+    SELECT ?,k.user_id,k.id,p.currency,p.slug,p.price,?,?,? FROM available_products p
       JOIN api_keys k ON k.id=? AND k.currency=p.currency
       JOIN wallets w ON w.currency=p.currency AND w.user_id=k.user_id
     WHERE p.slug=? AND p.source_id=? AND p.price=? AND p.published=1 AND k.revoked_at IS NULL
@@ -246,8 +272,10 @@ export async function consume(c: Ctx) {
   }
   let sealed: string | null = null
   let failure: string | null = null
+  let delivered = false
   try {
     const raw = await deliver()
+    delivered = true
     const receipt = {
       requestId: id,
       product,
@@ -259,17 +287,27 @@ export async function consume(c: Ctx) {
     const response = JSON.stringify(receipt).slice(0, -1) + ',"data":' + raw + '}'
     sealed = await seal(c.env, 'call:' + id, response)
   } catch (e) {
-    failure =
-      e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')
-        ? 'upstream_timeout'
-        : 'upstream_failed'
+    // Only stable categories reach the receipt. Do not store provider bodies, queries or exception messages.
+    if (delivered) failure = 'storage_failed'
+    else if (e instanceof Error && ['TimeoutError', 'AbortError'].includes(e.name))
+      failure = 'upstream_timeout'
+    else if (e instanceof Problem && e.code === 'too_large') failure = 'response_too_large'
+    else if (
+      e instanceof Error &&
+      ['source_denied', 'source_busy', 'source_rejected', 'source_unavailable', 'no_results'].includes(
+        e.message,
+      )
+    )
+      failure = e.message
+    else if (e instanceof TypeError) failure = 'source_unavailable'
+    else failure = 'invalid_payload'
   }
   // A failed acknowledgement is ambiguous. Only the stored transition may decide the outcome.
   const updated = await sql(
     db,
     `UPDATE calls SET state=?,finished_at=unixepoch(),result=?,failure=?
     WHERE id=? AND state='reserved' AND created_at>unixepoch()-120
-    RETURNING id,currency,price,state,fingerprint,failure,result`,
+    RETURNING id,currency,price,state,fingerprint,failure,sponsored,result`,
     sealed ? 'succeeded' : 'released',
     sealed,
     failure,

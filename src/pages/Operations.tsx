@@ -1,4 +1,7 @@
-import { sponsorship } from '../../shared/sponsorship'
+import { Inbox, Metrics, TeamPanel } from '@/components/Support'
+import { permitted, type Role } from '../../shared/roles'
+import { TrialControls } from '@/components/TrialControls'
+import { OrderSearch, Paged } from './Orders'
 import { operatorTabs } from '@/lib/navigation'
 import { directoryOffer } from '../../shared/billing'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -31,26 +34,31 @@ import {
   type Reconciliation,
 } from '@/lib/api'
 
-type Message = { id: string; email: string; topic: string; message: string; created_at: number }
 type Overlay =
   'directory' | 'source' | 'product' | { p: Product } | { d: Deposit; approve: boolean } | null
 export function OperatorPanel({
   path,
+  role,
   memberId,
   refresh,
 }: {
   path: string
+  role: Role
   memberId: string
   refresh: () => Promise<void>
 }) {
-  const tab = Math.max(
-    0,
-    operatorTabs.findIndex((t) => t.path === path),
-  )
+  const tab = !permitted(role, path)
+    ? operatorTabs.findIndex((t) => permitted(role, t.path))
+    : Math.max(
+        0,
+        operatorTabs.findIndex((t) => t.path === path),
+      )
   const [modal, set] = useState<Overlay>(null)
+  const [reviewed, viewHistory] = useState(false)
+  const [revision, update] = useState(0)
+  const initial = new URLSearchParams(location.hash.split('?')[1]).get('slug') ?? ''
   const [account, load] = useState<Operations>(),
     [audit, report] = useState<Reconciliation>()
-  const [messages, setMessages] = useState<Message[]>()
   const [sourceId, selectSource] = useState('')
   const [notice, tell] = useState(''),
     [error, warn] = useState('')
@@ -59,17 +67,15 @@ export function OperatorPanel({
     const id = ++generation.current
     warn('')
     report(undefined)
-    setMessages(undefined)
     try {
-      const [ops, totals, inbox] = await Promise.all([
+      const [ops, totals] = await Promise.all([
         api<Operations>('/api/ops'),
         section === 2 ? api<Reconciliation>('/api/ops/reconcile') : undefined,
-        section === 4 ? api<Message[]>('/api/ops/inbox') : undefined,
       ])
       if (id !== generation.current) return
       load(ops)
+      update(id)
       report(totals)
-      setMessages(inbox)
     } catch (e) {
       if (id === generation.current) warn(describe(e))
     }
@@ -98,7 +104,7 @@ export function OperatorPanel({
         )}
       </div>
     )
-  const { settings, canActivate, hosts, payments, sources, products, holds } = account
+  const { settings, canActivate, hosts, sources, products, holds } = account
   const chosen = sources.find((s) => s.id === sourceId) ?? sources[0]
   const fixedPrice = chosen?.directoryId && chosen.currency === directoryOffer.currency
   const choices = units(settings.currency)
@@ -107,7 +113,7 @@ export function OperatorPanel({
     <div className="space-y-5">
       <Title
         title="运营管理"
-        text="测试点与正式余额独立结算。"
+
         action={
           <button className="btn btn-outline" onClick={() => void reload(tab)}>
             <RefreshCw />
@@ -116,18 +122,21 @@ export function OperatorPanel({
         }
       />
       <div className="flex flex-wrap gap-1">
-        {operatorTabs.map(({ path, label: s }, i) => (
-          <button
-            key={s}
-            aria-pressed={i === tab}
-            className={tab === i ? 'btn btn-primary' : 'btn btn-ghost'}
-            onClick={() => {
-              location.hash = path
-            }}
-          >
-            {s}
-          </button>
-        ))}
+        {operatorTabs.map(
+          ({ path, label: s }, i) =>
+            permitted(role, path) && (
+              <button
+                key={s}
+                aria-pressed={i === tab}
+                className={tab === i ? 'btn btn-primary' : 'btn btn-ghost'}
+                onClick={() => {
+                  location.hash = path
+                }}
+              >
+                {s}
+              </button>
+            ),
+        )}
       </div>
       <Feedback error={error} />
       {!!notice && (
@@ -135,69 +144,104 @@ export function OperatorPanel({
           {notice}
         </p>
       )}
+      {tab === 5 && (
+        <Panel title="订单查询">
+          <OrderSearch key={revision} operator />
+        </Panel>
+      )}
       {tab === 0 && (
         <Panel
           title="充值申请"
-          action={<span className="text-sm text-slate-600">正式待审优先 · 最多 100 笔</span>}
+          action={
+            <div className="flex flex-wrap gap-2 text-sm">
+              <button
+                className="btn btn-outline btn-sm"
+                aria-pressed={!reviewed}
+                onClick={() => viewHistory(false)}
+              >
+                待审 {account.pending}
+              </button>
+              <button
+                className="btn btn-outline btn-sm"
+                aria-pressed={reviewed}
+                onClick={() => viewHistory(true)}
+              >
+                已审核
+              </button>
+            </div>
+          }
         >
-          {payments.length ? (
-            <Table head={['申请时间', '客户与转账附言', '申请金额', '状态', '审核 / 流水号']}>
-              {payments.map((d) => (
-                <tr key={d.id}>
-                  <td>{when(d.created_at)}</td>
-                  <td>
-                    {d.email}
-                    <br />
-                    <code>{d.id}</code>
-                  </td>
-                  <td>{amount(d.amount, d.currency)}</td>
-                  <td>
-                    <State state={d.state} />
-                  </td>
-                  <td>
-                    {d.state === 'pending' && d.currency !== 'TST' && d.user_id === memberId ? (
-                      '需由其他运营人员审核'
-                    ) : d.state === 'pending' ? (
-                      <div className="flex gap-2">
-                        <button
-                          className="btn btn-primary btn-sm"
-                          disabled={d.currency !== 'TST' && !canActivate}
-                          onClick={() => set({ d, approve: true })}
-                        >
-                          {d.currency === 'TST' ? '发放测试点' : '核实到账'}
-                        </button>
-                        <button
-                          className="btn btn-outline btn-sm"
-                          onClick={() => set({ d, approve: false })}
-                        >
-                          驳回
-                        </button>
-                      </div>
-                    ) : (
-                      d.reference || d.note
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </Table>
-          ) : (
-            <Empty>暂无人工充值申请。客户提交申请后在此核对到账。</Empty>
+          {!reviewed && account.overdue > 0 && (
+            <p role="status" className="mx-5 mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+              {account.overdue} 笔申请已等待超过 24 小时
+            </p>
           )}
+          <Paged
+            key={String(reviewed) + revision}
+            first={reviewed ? account.reviews.reviewed : account.reviews.pending}
+            load={(after) => api('/api/ops/reviews', { pending: !reviewed, after })}
+          >
+            {(payments) =>
+              payments.length ? (
+                <Table head={['申请时间', '客户与转账附言', '申请金额', '状态', '审核 / 流水号']}>
+                  {payments.map((d) => (
+                    <tr key={d.id}>
+                      <td>{when(d.created_at)}</td>
+                      <td>
+                        {d.email}
+                        <br />
+                        <code>{d.id}</code>
+                      </td>
+                      <td>{amount(d.amount, d.currency)}</td>
+                      <td>
+                        <State state={d.state} />
+                      </td>
+                      <td>
+                        {d.state === 'pending' && d.currency !== 'TST' && d.user_id === memberId ? (
+                          '需由其他运营人员审核'
+                        ) : d.state === 'pending' ? (
+                          <div className="flex gap-2">
+                            <button
+                              className="btn btn-primary btn-sm"
+                              disabled={d.currency !== 'TST' && !canActivate}
+                              onClick={() => set({ d, approve: true })}
+                            >
+                              {d.currency === 'TST' ? '发放测试点' : '核实到账'}
+                            </button>
+                            <button
+                              className="btn btn-outline btn-sm"
+                              onClick={() => set({ d, approve: false })}
+                            >
+                              驳回
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <p>{d.reference || d.note}</p>
+                            <p className="text-xs text-slate-600">
+                              {d.reviewer_email} · {d.reviewed_at && when(d.reviewed_at)}
+                            </p>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+              ) : (
+                <Empty>{reviewed ? '暂无审核记录' : '暂无待审申请'}</Empty>
+              )
+            }
+          </Paged>
         </Panel>
       )}
       {tab === 1 && (
         <>
-          {account.sponsored.published > 0 && (
-            <Panel title="平台限额试用">
-              <p className="guide">
-                已开放 {account.sponsored.published} 个接口，全站累计已用 {account.sponsored.used} /{' '}
-                {sponsorship.total} 次，每账号限 {sponsorship.perAccount} 次。
-                <a href="#catalog/available" className="underline text-teal-800">
-                  查看接口
-                </a>
-              </p>
-            </Panel>
-          )}
+          <TrialControls
+            initial={initial}
+            refresh={revision}
+            onDone={done}
+            used={account.sponsored.used}
+          />
           <Panel
             title="上游数据源"
             action={
@@ -347,63 +391,39 @@ export function OperatorPanel({
               <Empty>暂无冻结金额。只会释放超过 120 秒的请求。</Empty>
             )}
           </Panel>
-          <Panel title="最近操作">
-            <Table head={['时间', '操作', '对象']}>
-              {account.audit.map((v) => (
-                <tr key={v.seq}>
-                  <td>{when(v.created_at)}</td>
-                  <td>{v.action}</td>
-                  <td>{v.subject}</td>
-                </tr>
-              ))}
-            </Table>
-          </Panel>
+          {role === 'admin' && (
+            <Panel title="最近操作">
+              <Table head={['时间', '操作人', '操作', '对象', '原因']}>
+                {account.audit.map((v) => (
+                  <tr key={v.seq}>
+                    <td>{when(v.created_at)}</td>
+                    <td>{v.operator}</td>
+                    <td>
+                      {v.action === 'trial_paused'
+                        ? '暂停试用'
+                        : v.action === 'trial_resumed'
+                          ? '恢复试用'
+                          : v.action}
+                    </td>
+                    <td>{v.subject}</td>
+                    <td>
+                      {v.reason ?? '—'}
+                      {v.action === 'trial_paused'
+                        ? ' · 未暂停 → 暂停'
+                        : v.action === 'trial_resumed'
+                          ? ' · 暂停 → 解除暂停'
+                          : ''}
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            </Panel>
+          )}
         </>
       )}
-      {tab === 4 && (
-        <Panel title="待处理留言">
-          {!messages ? (
-            !error && (
-              <p className="p-5" role="status">
-                读取中…
-              </p>
-            )
-          ) : !messages.length ? (
-            <Empty>暂无待处理留言。</Empty>
-          ) : (
-            <div className="divide-y">
-              <p className="guide p-5">
-                按提交时间依次显示，每次至多 30
-                条。回复邮箱由访客填写，涉及账号或数据的请求请先核实身份。标记已处理不会发送邮件。
-              </p>
-              {messages.map((m) => (
-                <section className="space-y-2 p-5 wrap-anywhere" key={m.id}>
-                  <h3 className="font-semibold">
-                    {m.topic} · {m.email}
-                  </h3>
-                  <p className="text-xs text-slate-600">
-                    {when(m.created_at)} · {m.id}
-                  </p>
-                  <p className="guide whitespace-pre-wrap">{m.message}</p>
-                  <button
-                    className="btn btn-outline btn-sm"
-                    onClick={async () => {
-                      try {
-                        await api('/api/ops/inbox/' + m.id, {})
-                        await reload(4)
-                      } catch (e) {
-                        warn(describe(e))
-                      }
-                    }}
-                  >
-                    标记已处理
-                  </button>
-                </section>
-              ))}
-            </div>
-          )}
-        </Panel>
-      )}
+      {tab === 4 && <Inbox key={revision} memberId={memberId} />}
+      {tab === 6 && <Metrics key={revision} />}
+      {tab === 7 && <TeamPanel key={revision} memberId={memberId} />}
       {tab === 3 && (
         <Panel title="正式收款">
           <Form

@@ -1,3 +1,4 @@
+import { history, orderDetail, reviews, reviewPage, reviewQueue } from './history'
 import { directoryOffer, cardPending } from '../shared/billing'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -31,35 +32,69 @@ function audit(c: Ctx, action: string, id: string, details: string | null = null
   )
 }
 
+ops.post('/history', history(true))
+ops.get('/orders/:id', orderDetail(true))
+ops.post('/reviews', reviews)
 ops.get('/', async (c) => {
   const db = c.env.DB
-  const [settings, sources, products, payments, history, holds, sponsored] = await db.batch<
-    Record<string, unknown>
-  >([
-    db.prepare('SELECT * FROM settings'),
-    db.prepare(`SELECT id,name,CASE WHEN brightdata IS NULL OR brightdata='web' THEN url ELSE '' END AS url,
+  const { role } = c.var.member
+  const admin = role === 'admin',
+    finance = admin || role === 'finance',
+    catalog = admin || role === 'catalog'
+  const none = db.prepare('SELECT 1 WHERE 0')
+  const [settings, sources, products, pending, reviewed, queue, history, holds, sponsored] =
+    await db.batch<Record<string, unknown>>([
+      admin
+        ? db.prepare('SELECT * FROM settings')
+        : catalog
+          ? db.prepare('SELECT currency FROM settings')
+          : none,
+      catalog
+        ? db.prepare(`SELECT id,name,CASE WHEN brightdata IS NULL OR brightdata='web' THEN url ELSE '' END AS url,
       method,brightdata AS directoryId,parameter,field,header,attribution,currency,created_at
-      FROM sources WHERE sponsored_id IS NULL ORDER BY created_at DESC,rowid DESC`),
-    db.prepare(`SELECT p.*,s.name AS source,s.attribution,s.parameter,s.field FROM products p JOIN sources s ON s.id=p.source_id WHERE s.sponsored_id IS NULL
-      ORDER BY p.created_at DESC,p.rowid DESC`),
-    db.prepare(`SELECT p.*,u.email FROM payments p JOIN user u ON p.user_id=u.id WHERE nonce<>'TRIAL'
-      ORDER BY (state='pending') DESC,CASE WHEN state='pending' THEN currency='TST' END,
-        CASE WHEN state='pending' THEN p.created_at END ASC,reviewed_at DESC LIMIT 100`),
-    db.prepare('SELECT seq,action,subject,created_at FROM audit ORDER BY seq DESC LIMIT 50'),
-    db.prepare(
-      `SELECT id,slug,currency,price,created_at,user_id FROM calls WHERE state='reserved' ORDER BY created_at LIMIT 50`,
-    ),
-    db.prepare(`SELECT count(*) AS published,(SELECT count(*) FROM calls WHERE sponsored=1) AS used
-      FROM products p JOIN sources s ON s.id=p.source_id WHERE s.sponsored_id IS NOT NULL AND p.published=1`),
-  ])
+      FROM sources WHERE sponsored_id IS NULL ORDER BY created_at DESC,rowid DESC`)
+        : none,
+      catalog
+        ? db.prepare(`SELECT p.*,s.name AS source,s.attribution,s.parameter,s.field FROM products p JOIN sources s ON s.id=p.source_id WHERE s.sponsored_id IS NULL
+      ORDER BY p.created_at DESC,p.rowid DESC`)
+        : none,
+      finance ? reviewQueue(db, true) : none,
+      finance ? reviewQueue(db, false) : none,
+      finance
+        ? db.prepare(
+            `SELECT count(*) n,coalesce(sum(created_at<=unixepoch()-86400),0) overdue FROM payments WHERE state='pending' AND nonce<>'TRIAL'`,
+          )
+        : none,
+      admin
+        ? db.prepare(`SELECT a.seq,a.action,a.subject,a.created_at,u.email AS operator,
+        CASE WHEN a.action IN ('trial_paused','trial_resumed','role_changed') THEN json_extract(a.details,'$.reason') END AS reason,
+        CASE WHEN a.action IN ('trial_paused','trial_resumed','role_changed') THEN a.details END AS change
+      FROM audit a JOIN user u ON a.user_id=u.id ORDER BY seq DESC LIMIT 50`)
+        : none,
+      finance
+        ? db.prepare(
+            `SELECT id,slug,currency,price,created_at,user_id FROM calls WHERE state='reserved' ORDER BY created_at LIMIT 50`,
+          )
+        : none,
+      catalog
+        ? db.prepare(`SELECT count(*) AS published,(SELECT count(*) FROM calls WHERE sponsored=1) AS used
+      FROM available_products WHERE trial_id IS NOT NULL`)
+        : none,
+    ])
   return c.json({
-    sponsored: sponsored.results[0],
-    settings: settings.results[0],
+    sponsored: sponsored.results[0] ?? { published: 0, used: 0 },
+    settings: { currency: null, instructions: null, active: 0, ...settings.results[0] },
     canActivate: c.env.LIVE_CAPABLE === 'yes',
-    hosts: c.env.UPSTREAM_HOSTS.split(','),
+    hosts: catalog ? c.env.UPSTREAM_HOSTS.split(',') : [],
     sources: sources.results,
     products: products.results,
-    payments: payments.results,
+    payments: [...pending.results, ...reviewed.results].slice(0, 100),
+    pending: queue.results[0]?.n ?? 0,
+    overdue: queue.results[0]?.overdue ?? 0,
+    reviews: {
+      pending: reviewPage(pending.results, true),
+      reviewed: reviewPage(reviewed.results, false),
+    },
     audit: history.results,
     holds: holds.results,
   })
@@ -219,17 +254,93 @@ ops.post('/products', async (c) => {
   if (!saved.results.length) fail(409, 'slug_taken_or_source_unknown')
   return c.json({ slug: form.slug }, 201)
 })
+ops.get('/trials', async (c) => {
+  const [items, pauses] = await c.env.DB.batch([
+    c.env.DB
+      .prepare(`SELECT slug,trial_id AS directoryId,title,target,published,enabled,item_paused,site_paused,all_paused
+      FROM market_products WHERE trial_id IS NOT NULL ORDER BY placement`),
+    c.env.DB.prepare(`SELECT scope,target,reason,created_at FROM trial_pauses ORDER BY created_at DESC`),
+  ])
+  return c.json({ items: items.results, pauses: pauses.results })
+})
+
+async function availability(
+  c: Ctx,
+  scope: 'product' | 'site' | 'all',
+  target: string,
+  paused: boolean,
+  reason: string,
+) {
+  const db = c.env.DB
+  const change = paused
+    ? sql(
+        db,
+        `INSERT INTO trial_pauses(scope,target,user_id,reason)
+      SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM product_targets
+        WHERE trial_id IS NOT NULL AND (CASE ? WHEN 'product' THEN slug WHEN 'site' THEN target ELSE '*' END)=?)
+      ON CONFLICT DO NOTHING RETURNING target`,
+        scope,
+        target,
+        c.var.member.id,
+        reason,
+        scope,
+        target,
+      )
+    : sql(db, 'DELETE FROM trial_pauses WHERE scope=? AND target=? RETURNING target', scope, target)
+  const [changed] = await db.batch([
+    change,
+    audit(
+      c,
+      paused ? 'trial_paused' : 'trial_resumed',
+      target,
+      JSON.stringify({ scope, reason, from: !paused, to: paused }),
+    ),
+  ])
+  if (!changed.results.length) fail(409, 'configuration_changed')
+  return c.json({ ok: true })
+}
+
+ops.post('/trials', async (c) => {
+  const form = await body(
+    c,
+    z.strictObject({
+      scope: z.enum(['site', 'all']),
+      target: label(255),
+      paused: z.boolean(),
+      reason: label(160),
+      rightsConfirmed: z.boolean().optional(),
+    }),
+  )
+  if ((form.scope === 'all') !== (form.target === '*')) fail(400, 'invalid_parameter')
+  if (!form.paused && !form.rightsConfirmed) fail(400, 'rights_required')
+  return availability(c, form.scope, form.target, form.paused, form.reason)
+})
+
 ops.post('/products/:slug', async (c) => {
   const name = slug.parse(c.req.param('slug'))
   const form = await body(
     c,
-    z.strictObject({ published: z.boolean(), rightsConfirmed: z.boolean().optional() }),
+    z.strictObject({
+      published: z.boolean(),
+      rightsConfirmed: z.boolean().optional(),
+      reason: label(160).optional(),
+    }),
   )
   if (form.published && !form.rightsConfirmed) fail(400, 'rights_required')
+  if (
+    await sql(
+      c.env.DB,
+      'SELECT 1 FROM product_targets WHERE slug=? AND trial_id IS NOT NULL',
+      name,
+    ).first()
+  ) {
+    if (form.published && !form.reason) fail(400, 'invalid_input')
+    return availability(c, 'product', name, !form.published, form.reason ?? '运营下架')
+  }
   const [changed] = await c.env.DB.batch<Record<string, unknown>>([
     sql(
       c.env.DB,
-      'UPDATE products SET published=? WHERE slug=? RETURNING slug',
+      `UPDATE products SET published=? WHERE slug=? AND source_id IN (SELECT id FROM sources WHERE sponsored_id IS NULL) RETURNING slug`,
       Number(form.published),
       name,
     ),

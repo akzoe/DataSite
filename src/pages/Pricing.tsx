@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArrowRight, Check, Calculator } from 'lucide-react'
 import { directoryOffer, amount } from '../../shared/billing'
 import { sponsorship } from '../../shared/sponsorship'
-import type { Actions } from './Catalog'
+import { quotaInfo, type Actions } from '@/lib/market'
 
 const usd = (requests: number) =>
   ((requests * directoryOffer.price) / directoryOffer.unitsPerCurrency).toLocaleString('en-US', {
@@ -12,18 +12,15 @@ const usd = (requests: number) =>
 
 export function Pricing({ quota, profile, start }: Actions) {
   const [requests, setRequests] = useState(10000)
+  const trial = quotaInfo({ profile, quota })
   const plans = [
     {
       name: '免费试用',
       price: '$0',
       unit: '无需信用卡',
-      details: [
-        `每账号累计 ${sponsorship.perAccount} 次`,
-        `成功扣 ${amount(sponsorship.points, 'TST')}`,
-        '失败退点，已用次数不退',
-      ],
-      action: profile ? '浏览试用接口' : '注册试用',
-      href: profile ? '#catalog/available' : null,
+      details: [trial.summary, `成功扣 ${amount(sponsorship.points, 'TST')}`, '失败退点，已用次数不退'],
+      action: trial.exhausted ? '浏览公开数据' : profile ? '浏览试用接口' : '注册试用',
+      href: trial.exhausted ? '#catalog/public' : profile ? '#catalog' : null,
     },
     {
       name: '按量计费',
@@ -39,11 +36,11 @@ export function Pricing({ quota, profile, start }: Actions) {
     },
     {
       name: '包月套餐',
-      price: '待定',
+      price: '咨询包月',
       unit: '按月用量选档',
-      details: ['月费与包含次数待公布', '超量单价待公布', '暂未开放订阅'],
+      details: ['提供预计月调用次数', '列出主要接口与使用频率'],
       action: '咨询包月',
-      href: '#contact',
+      href: '#contact?plan=月付&volume=' + requests,
     },
     {
       name: '企业方案',
@@ -51,7 +48,7 @@ export function Pricing({ quota, profile, start }: Actions) {
       unit: '按需求沟通',
       details: ['说明所需接口和数据范围', '提供预计月调用量', '留下可接收回复的邮箱'],
       action: '联系我们',
-      href: '#contact',
+      href: '#contact?plan=企业&volume=' + requests,
     },
   ]
   return (
@@ -59,7 +56,7 @@ export function Pricing({ quota, profile, start }: Actions) {
       <div>
         <h1 className="text-3xl font-semibold">价格与套餐</h1>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          搜索与采集器共用试用次数。当前仅开放测试点试用，正式收款已关闭。
+          搜索与采集器共享试用次数。按量价格供估算，当前仅开放试用。
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -79,7 +76,7 @@ export function Pricing({ quota, profile, start }: Actions) {
                   (i === 0 ? 'bg-teal-200 text-teal-950' : 'bg-slate-100 text-slate-600')
                 }
               >
-                {i === 0 ? '试用中' : i === 3 ? '可咨询' : '未开通'}
+                {i === 0 ? (trial.exhausted ? '次数已用完' : '试用中') : i === 1 ? '费用估算' : '可咨询'}
               </span>
             </div>
             <p className="mt-6 text-3xl font-semibold">{plan.price}</p>

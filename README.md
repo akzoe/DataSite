@@ -12,10 +12,12 @@
 
 ## 试用
 
-1. 注册时先把邮箱和一次性显示的登录密钥存入密码管理器，再确认创建账号。确认后若断网，先用已保存的密钥登录。邮箱是登录标识，本站不验证邮箱归属，不提供邮件找回。
-2. 打开控制台，领取 1.00 测试点。也可选择「申请测试点」，由运营人员审核。测试点没有现金价值。
-3. 创建测试 API 密钥。密钥只显示一次。打开「可调用 API」，选择接口并输入密钥。也可在自己的服务端设置环境变量 `DATASITE_KEY`，用下面的命令调用。
-4. 在控制台用请求编号或订单编号查扣款。密钥遗失时，撤销旧密钥并重新创建。
+1. 在商城搜域名或数据对象，例如 [Amazon](https://datasite.moneycome.workers.dev/sites/amazon.com)。直接输入 `/v1/try-google` 或完整的产品 ID 会打开对应操作。可从 [Google 网页搜索](https://datasite.moneycome.workers.dev/apis/try-google)、[Amazon 商品详情](https://datasite.moneycome.workers.dev/apis/try-amazon-com-cce8e72b4996)、[GitHub 文件](https://datasite.moneycome.workers.dev/apis/try-github-com-8c3afaf3d274) 开始。
+2. 在接口页填写参数，检查代码和返回字段。点击「注册并试用」，保存登录密钥并确认注册。原页可以领取 1.00 测试点并创建 API 密钥。先保存 API 密钥，确认后自动填入当前调试表单。也可在终端设置 `DATASITE_KEY`，运行页面生成的 cURL、Python 或 JavaScript 示例。
+3. 查看返回值和扣费。点击订单号可查账本及失败原因。控制台支持按请求编号、订单号或接口路径查单。成功结果自结算起可在订单页重取 24 小时。重取不增加费用和次数。
+4. 在「控制台 → 账号与安全」生成并单独保存一次性恢复密钥。登录密钥遗失时，在登录页选择「使用恢复密钥」。邮箱验证由管理员人工发送验证码，验证不授予账号恢复权限。API 密钥可单独轮换和撤销。
+
+以下命令调用公开的人口接口。搜索和采集器的请求示例随页面参数更新。
 
 ```sh
 REQUEST_ID=$(uuidgen)
@@ -36,17 +38,18 @@ curl https://datasite.moneycome.workers.dev/v1/population \
 
 `GET /api/catalog` 的 `directoryOffer` 给出正式单价，`products` 返回当前可调用商品和价格。`directoryUrl` 指向[公开目录](https://datasite.moneycome.workers.dev/directory.json)，按产品标识区分同一数据源的不同操作。`products` 中的 `directoryId` 与公开目录的 `id` 对应。仅展示的条目没有调用路径。已开放的商品均支持 GET 和 POST，两种方式共用同一订单和扣费规则。都必须提供 Authorization 和 Idempotency-Key 请求头。请求编号长 8 至 96 个字符，建议使用 UUID。无参数时 GET 直接请求路径，POST 发送 `{}`。有参数时 GET 追加经过 URL 编码的 `?value=HK`，POST 发送 `{"value":"HK"}`。密钥只放请求头，敏感参数用 POST。普通参数支持中文，最长 80 个字符。请求体上限是 8 KiB。
 
-目录商品在运营后台按需添加，结果位于 `data.result`。搜索类传关键词或商品指定参数。采集器的 `value` 为单条输入的 JSON 字符串，如 `{"value":"{\"keyword\":\"咖啡\"}"}`。
+搜索和采集器的结果位于 `data.result`。搜索类传关键词或指定参数，最长 512 个字符。采集参数最长 4,096 个字符。采集器的 `value` 为单条输入的 JSON 字符串，如 `{"value":"{\"keyword\":\"咖啡\"}"}`。
 
 成功响应包含 `requestId`（订单编号）、`product`、`currency`、`charged`、`source` 和 `data`。金额使用整数，USD 按千分之一美元记账，其他币种和测试点按百分之一记账。按 `charged / unitsPerCurrency` 换算。比如 `charged: 3` 在 USD 下代表 0.003 美元， `charged: 2` 代表 0.02 测试点。重复返回的原收据仍显示原价，响应头 `Idempotency-Replayed: true` 表示重放。
 
 | 状态 | 处理 |
 | --- | --- |
-| 400 / 413 / 415 | 检查参数、请求体大小和内容类型。 |
+| 400 / 413 / 415 | 查看 `field` 和 `reason`，核对参数、正文大小及 Content-Type。校验被拒时 `charged` 和 `attempts` 均为 0。 |
+| 403 | 查看 `trial_limit` 或 `sponsorship_exhausted`。追加测试点不会恢复次数。 |
 | 401 / 402 / 404 | 检查密钥、可用余额、商品状态和币种。 |
 | 409 | `in_progress` 按 Retry-After 重试。`idempotency_conflict` 表示编号和原请求不匹配。 |
 | 410 | 原结果已满 24 小时。仍可查原收费，不会重复扣款。 |
-| 502 | 上游失败、数据格式不符或冻结过期，已退回冻结额。确需重新调用时另建请求。 |
+| 502 | 核对 `reason`、`requestId`、退回金额 `released` 和原订单占用的 `attempts`。无可交付记录时为 `no_results`。已失败订单用原编号取回同一收据，重新调用请另用新编号。 |
 | 429 / 503 | 等待后重试原请求。无法确定结果时，先核对订单。 |
 
 ## 开发与复测

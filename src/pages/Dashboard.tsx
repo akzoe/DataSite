@@ -1,3 +1,6 @@
+import { Account, Rotate } from '@/components/Account'
+import { Ledger, OrderSearch, Paged } from './Orders'
+import { quotaInfo, type Actions } from '@/lib/market'
 import { accountTabs } from '@/lib/navigation'
 import { useRef, useState } from 'react'
 import { ArrowRight, Gift, Plus, RefreshCw, Wallet } from 'lucide-react'
@@ -32,12 +35,15 @@ export function Dashboard({
   profile,
   refresh,
   path,
+  quota,
 }: {
+  quota: Actions['quota']
   path: string
   profile: Profile
   refresh: () => Promise<void>
 }) {
   const [modal, set] = useState<'key' | 'deposit' | 'test-credit' | Credential | null>(null)
+  const [rotation, rotate] = useState<Credential>()
   const [secret, setSecret] = useState('')
   const [notice, tell] = useState('')
   const tab = accountTabs.find((t) => t.path === path)?.label ?? accountTabs[0].label
@@ -71,10 +77,11 @@ export function Dashboard({
     await done(
       settings
         ? '申请已提交。请核对当前转账说明和申请编号，已转账请勿重复操作。编号 ' + result.id
-        : '测试点申请已提交，等待审核。无需转账。',
+        : '测试点申请已提交，等待审核。',
     )
   }
   const canClaim = !profile.trialClaimed
+  const trial = quotaInfo({ profile, quota })
   return (
     <div className="space-y-6">
       <Title
@@ -116,10 +123,18 @@ export function Dashboard({
                   <Wallet className="size-4" /> {testing ? '测试余额' : '可用余额'}
                 </h2>
                 <div className="my-2 text-2xl font-semibold">{amount(w?.available ?? 0, cur)}</div>
-                <p className="text-sm text-teal-100">
-                  冻结 {amount(w?.held ?? 0, cur)}
-                  {testing ? ' · 测试点没有现金价值' : ''}
-                </p>
+                <p className="text-sm text-teal-100">冻结 {amount(w?.held ?? 0, cur)}</p>
+                {testing && (
+                  <div className="mt-3 space-y-1 text-sm">
+                    <p>
+                      搜索与采集器 · 个人剩余 {trial.personal} / {quota.perAccount} 次
+                    </p>
+                    <p className="text-teal-100">
+                      全站剩余 {trial.shared} / {quota.total} 次
+                    </p>
+                    {trial.exhausted && <p>{trial.exhausted}。仍可查看历史订单或使用公开数据。</p>}
+                  </div>
+                )}
               </div>
               {testing && canClaim ? (
                 <Form
@@ -138,8 +153,8 @@ export function Dashboard({
                   申请充值
                 </button>
               ) : testing ? (
-                <a href="#catalog/available" className="btn btn-secondary">
-                  试用接口
+                <a href={trial.exhausted ? '#catalog/public' : '#catalog'} className="btn btn-secondary">
+                  {trial.exhausted ? '查看公开数据' : '浏览接口'}
                   <ArrowRight />
                 </a>
               ) : (
@@ -152,7 +167,7 @@ export function Dashboard({
       {!settings && (
         <div className="flex flex-wrap items-center gap-x-2 text-sm leading-6 text-slate-600">
           <Gift className="size-4 shrink-0" />
-          当前开放测试。正式收款尚未启用，请勿转账。
+          {trial.exhausted ? '申请测试点只增加余额，不增加试用次数。' : '需要更多测试点？'}
           {payments.some((p) => p.state === 'pending' && p.currency === 'TST') ? (
             <button className="btn btn-link" onClick={paymentsTab}>
               查看待审测试申请
@@ -185,7 +200,7 @@ export function Dashboard({
         }
       >
         {keys.length ? (
-          <Table head={['名称', '密钥前缀', '币种', '创建时间', '状态', '操作']}>
+          <Table head={['名称', '密钥前缀', '币种', '调用次数', '最近使用', '创建时间', '状态', '操作']}>
             {keys.map((k) => (
               <tr key={k.id}>
                 <td>{k.label}</td>
@@ -193,13 +208,20 @@ export function Dashboard({
                   <code>{k.prefix}…</code>
                 </td>
                 <td>{currencyName(k.currency)}</td>
+                <td>{k.calls}</td>
+                <td>{k.last_used ? when(k.last_used) : '—'}</td>
                 <td>{when(k.created_at)}</td>
                 <td>{k.revoked_at ? '已撤销' : '有效'}</td>
                 <td>
                   {!k.revoked_at && (
-                    <button className="btn btn-ghost btn-sm text-red-700" onClick={() => set(k)}>
-                      撤销
-                    </button>
+                    <>
+                      <button className="btn btn-link btn-sm" onClick={() => rotate(k)}>
+                        轮换
+                      </button>
+                      <button className="btn btn-ghost btn-sm text-red-700" onClick={() => set(k)}>
+                        撤销
+                      </button>
+                    </>
                   )}
                 </td>
               </tr>
@@ -225,88 +247,62 @@ export function Dashboard({
               {name}
             </button>
           ))}
-          <span className="ml-auto text-xs text-slate-500">最近 50 笔</span>
         </div>
-        {tab === '调用记录' &&
-          (calls.length ? (
-            <Table
-              head={['时间', '接口', '状态', '实际扣款', '订单编号', '请求编号（Idempotency-Key）']}
-            >
-              {calls.map((item) => (
-                <tr key={item.id}>
-                  <td>{when(item.created_at)}</td>
-                  <td>
-                    <code>{item.slug}</code>
-                  </td>
-                  <td>
-                    <State state={item.state} />
-                    {item.failure && <span className="ml-2 text-xs">{item.failure}</span>}
-                  </td>
-                  <td>{amount(item.charged, item.currency)}</td>
-                  <td>
-                    <code>{item.id}</code>
-                  </td>
-                  <td>
-                    <code>{item.nonce}</code>
-                  </td>
-                </tr>
-              ))}
-            </Table>
-          ) : (
-            <Empty>
-              还没有调用记录
-              <a href="#catalog/available" className="text-teal-700 underline">
-                浏览可调用 API
-              </a>
-            </Empty>
-          ))}
+        {tab === '账号与安全' && <Account member={member} refresh={refresh} />}
+        {tab === '调用记录' && <OrderSearch first={{ items: calls, next: profile.next.calls }} />}
         {tab === '账本流水' &&
           (ledger.length ? (
-            <Table head={['时间', '类型', '可用余额变化', '冻结额变化', '关联编号']}>
-              {ledger.map((row) => (
-                <tr key={row.seq}>
-                  <td>{when(row.created_at)}</td>
-                  <td>
-                    <State state={row.kind} />
-                  </td>
-                  {[row.available_delta, row.held_delta].map((n, i) => (
-                    <td key={i}>
-                      {n > 0 ? '+' : ''}
-                      {amount(n, row.currency)}
-                    </td>
-                  ))}
-                  <td>
-                    <code>{row.event_id}</code>
-                  </td>
-                </tr>
-              ))}
-            </Table>
+            <Paged
+              first={{ items: ledger, next: profile.next.ledger }}
+              key={ledger[0].seq}
+              load={(after) => api('/api/me/history', { kind: 'ledger', after })}
+            >
+              {(entries) => <Ledger entries={entries} />}
+            </Paged>
           ) : (
             <Empty>领取测试点或完成充值后，可在这里核对余额变化。</Empty>
           ))}
         {tab === '充值申请' &&
           (payments.length ? (
-            <Table head={['申请时间', '金额', '状态', '说明', '转账附言 / 申请编号']}>
-              {payments.map((row) => (
-                <tr key={row.id}>
-                  <td>{when(row.created_at)}</td>
-                  <td>{amount(row.amount, row.currency)}</td>
-                  <td>
-                    <State state={row.state} />
-                  </td>
-                  <td>{row.trial ? '试用额度' : row.note || '—'}</td>
-                  <td>
-                    <code>{row.id}</code>
-                    {row.state === 'pending' && <CopyValue value={row.id} />}
-                  </td>
-                </tr>
-              ))}
-            </Table>
+            <Paged
+              first={{ items: payments, next: profile.next.payments }}
+              key={payments[0].id + payments[0].state}
+              load={(after) => api('/api/me/history', { kind: 'payments', after })}
+            >
+              {(rows) => (
+                <Table head={['申请时间', '金额', '状态', '说明', '转账附言 / 申请编号']}>
+                  {rows.map((row) => (
+                    <tr key={row.id}>
+                      <td>{when(row.created_at)}</td>
+                      <td>{amount(row.amount, row.currency)}</td>
+                      <td>
+                        <State state={row.state} />
+                      </td>
+                      <td>{row.trial ? '试用额度' : row.note || '—'}</td>
+                      <td>
+                        <code>{row.id}</code>
+                        {row.state === 'pending' && <CopyValue value={row.id} />}
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+              )}
+            </Paged>
           ) : (
             <Empty>暂无充值申请</Empty>
           ))}
       </section>
 
+      {rotation && (
+        <Rotate
+          credential={rotation}
+          close={() => rotate(undefined)}
+          done={async () => {
+            rotate(undefined)
+            await done('新 API 密钥已生效。')
+          }}
+        />
+      )}
       {modal === 'key' && (
         <Modal
           title="创建 API 密钥"
@@ -343,7 +339,7 @@ export function Dashboard({
           value={secret}
           onDone={() => {
             setSecret('')
-            tell('密钥已创建。打开「可调用 API」，选择接口即可试用。')
+            tell('密钥已创建。可在接口页调试，或在自己的服务端调用。')
           }}
         />
       )}
@@ -377,7 +373,7 @@ export function Dashboard({
           description={
             settings
               ? '提交后会获得申请编号。请按下方说明转账并备注编号，运营人员核实到账后入账。'
-              : '由运营人员审核发放。测试点不可提现或兑换，请勿转账。'
+              : '提交后由运营人员审核。'
           }
           onClose={() => set(null)}
         >

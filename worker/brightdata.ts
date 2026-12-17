@@ -1,3 +1,4 @@
+import { parseObject } from '../shared/parameters'
 import { fail, readBounded } from './common'
 
 const api = 'https://api.brightdata.com'
@@ -79,56 +80,12 @@ export async function brightCatalog(group: string): Promise<Item[]> {
   }
 }
 
-function objectInput(value: string) {
-  try {
-    const input = JSON.parse(value)
-    if (input && typeof input === 'object' && !Array.isArray(input) && Object.keys(input).length)
-      return input as Record<string, unknown>
-  } catch {
-    /* invalid JSON */
-  }
-  fail(400, 'invalid_parameter')
-}
-
-function checkInput(input: unknown, domain: string, depth = 0, urlField = false) {
-  if (depth > 6) fail(400, 'invalid_parameter')
-  if (input && typeof input === 'object') {
-    for (const [key, v] of Object.entries(input)) {
-      if (
-        /^(?:__proto__|constructor|prototype|deliver|notify|webhook|headers?|cookies?|auth|password|token|proxy|limit_per_input|dataset_id)$/i.test(
-          key,
-        )
-      )
-        fail(400, 'invalid_parameter')
-      checkInput(v, domain, depth + 1, urlField || /(^|_)url$/i.test(key))
-    }
-  } else if (urlField || (typeof input === 'string' && /:\/\/|^\/\//.test(input))) {
-    if (typeof input !== 'string') fail(400, 'invalid_parameter')
-    const u = URL.parse(input)
-    if (
-      !u ||
-      u.protocol !== 'https:' ||
-      u.username ||
-      u.password ||
-      u.port ||
-      !(u.hostname === domain || u.hostname.endsWith('.' + domain))
-    )
-      fail(400, 'invalid_parameter')
-  }
-}
-
 type Job = 'async' | 'scrape'
 type Output = 'json' | 'html' | 'markdown'
 type Plan = { path: string; body: unknown; job?: Job; output?: Output; rows?: 'documents' }
 function prepare(env: Env, id: string, value: string, target: string): Plan {
   const engine = engines.get(id)
   if (engine) {
-    if (
-      value.length > 512 ||
-      (id === 'trends' && !/^[A-Z]{2}$/.test(value)) ||
-      (id === 'maps' && /^\.{1,2}$/.test(value))
-    )
-      fail(400, 'invalid_parameter')
     const url = new URL(engine[1] + encodeURIComponent(value))
     if (!html.has(id)) url.searchParams.set('brd_json', '1')
     return {
@@ -157,10 +114,8 @@ function prepare(env: Env, id: string, value: string, target: string): Plan {
     }
   const [kind, code, mode, domain] = id.split(':')
   if (!dataset.test(code)) fail(400, 'invalid_parameter')
-  const input = objectInput(value)
-  if (kind === 'scrape') {
-    if (mode === 'collect_by_url' && typeof input.url !== 'string') fail(400, 'invalid_parameter')
-    checkInput(input, domain)
+  const input = parseObject(value)
+  if (kind === 'scrape' && input && domain) {
     const params = new URLSearchParams({ dataset_id: code, format: 'json', include_errors: 'true' })
     if (mode !== 'collect_by_url') {
       params.set('type', 'discover_new')
@@ -203,7 +158,10 @@ async function run(key: string, plan: Plan, zone: string) {
     })
     if (response.status !== 200 && response.status !== 202) {
       await response.body?.cancel()
-      throw Error('status')
+      if (response.status === 401 || response.status === 403) throw Error('source_denied')
+      if ([400, 404, 422].includes(response.status)) throw Error('source_rejected')
+      if (response.status === 429) throw Error('source_busy')
+      throw Error('source_unavailable')
     }
     const text = await readBounded(response.body, limit)
     if (response.status === 202 && !body) return { pending: true, data: null }
@@ -254,6 +212,7 @@ async function run(key: string, plan: Plan, zone: string) {
   }
   if (job === 'scrape' || plan.rows) {
     const rows = plan.rows && valid(data) ? data[plan.rows] : data
+    if (Array.isArray(rows) && !rows.length) throw Error('no_results')
     if (!Array.isArray(rows) || rows.length !== 1 || !valid(rows[0])) throw Error('records')
     data = rows
   } else if (
@@ -265,7 +224,7 @@ async function run(key: string, plan: Plan, zone: string) {
           (Array.isArray(v) ? v.length > 0 : valid(v)),
       ))
   )
-    throw Error('results')
+    throw Error('no_results')
   const result = JSON.stringify({ result: data })
   if (result.includes(key) || new TextEncoder().encode(result).length > limit) throw Error('invalid')
   return result

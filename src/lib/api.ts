@@ -1,8 +1,13 @@
-export type Catalog = {
-  sponsorship: { total: number; perAccount: number; used: number }
-  products: Product[]
+import type { Role } from '../../shared/roles'
+export type Status = {
+  revision: number
   currency: string | null
   sessionPresent: boolean
+  sponsorship: { total: number; perAccount: number; used: number }
+}
+export type Catalog = Status & {
+  products: Product[]
+  trials: { slug: string; directoryId: string; price: number; enabled: number }[]
 }
 export type Product = {
   slug: string
@@ -17,6 +22,7 @@ export type Product = {
   directoryId?: string | null
   official?: string | null
   published?: number
+  unavailable?: boolean
 }
 export type Wallet = { currency: string; available: number; held: number }
 export type Credential = {
@@ -26,6 +32,8 @@ export type Credential = {
   currency: string
   created_at: number
   revoked_at: number | null
+  calls: number
+  last_used: number | null
 }
 export type Deposit = {
   id: string
@@ -48,7 +56,19 @@ export type Call = {
   price: number
   failure?: string
   charged: number
+  title: string
+  sponsored: number
+  finished_at: number | null
+  key_label: string
+  key_prefix: string
+  email?: string
+  user_id?: string
+  retrievable?: number
+  expires_at?: number
 }
+export type Cursor = { time: number; id: string; rank?: number } | null
+export type Page<T> = { items: T[]; next: Cursor }
+export type Order = { order: Call; ledger: Entry[] }
 export type Entry = {
   seq: number
   kind: string
@@ -63,12 +83,20 @@ export type Profile = {
   sponsoredUsed: number
   trialClaimed: boolean
   trialFeedback: boolean
-  member: { id: string; name: string; email: string; operator: boolean }
+  member: {
+    id: string
+    name: string
+    email: string
+    operator: boolean
+    role: Role | null
+    emailVerified: boolean
+  }
   wallets: Wallet[]
   keys: Credential[]
   payments: Deposit[]
   calls: Call[]
   ledger: Entry[]
+  next: Record<'calls' | 'payments' | 'ledger', Cursor>
   settings: { instructions: string; currency: string } | null
 }
 export type DirectoryItem = { id: string; name: string; parameter: string | null }
@@ -84,7 +112,16 @@ export type Source = {
   attribution: string
   header?: string
 }
+export type Review = Deposit & {
+  user_id: string
+  email: string
+  reviewer_email?: string
+  reviewed_at?: number
+}
 export type Operations = {
+  overdue: number
+  pending: number
+  reviews: { pending: Page<Review>; reviewed: Page<Review> }
   sponsored: { published: number; used: number }
   settings: { currency: string | null; instructions: string | null; active: number }
   canActivate: boolean
@@ -93,7 +130,15 @@ export type Operations = {
   products: Product[]
   payments: (Deposit & { user_id: string; email: string })[]
   holds: Pick<Call, 'id' | 'slug' | 'currency' | 'price' | 'created_at'>[]
-  audit: { seq: number; action: string; subject: string; created_at: number }[]
+  audit: {
+    seq: number
+    action: string
+    subject: string
+    created_at: number
+    operator: string
+    reason?: string
+    change?: string
+  }[]
 }
 export type Reconciliation = {
   ok: boolean
@@ -113,7 +158,35 @@ export type Reconciliation = {
   issues: { reason: string; event_id: string | null; user_id: string; currency: string }[]
 }
 
-const messages: Record<string, string> = {
+export const messages: Record<string, string> = {
+  verification_invalid: '验证码无效或已过期。',
+  verification_pending: '申请正在处理，请在 30 分钟后再试。',
+  invalid_proof: '确认已失效，请重新生成密钥。',
+  recovery_invalid: '邮箱或恢复密钥有误，或恢复密钥已使用。',
+  staff_unchanged: '请核对账号 ID、已验证邮箱和当前角色。管理员不可在此变更。',
+  order_not_found: '未找到这笔订单，请核对编号和当前账号。',
+  no_saved_result: '这笔订单没有可取回的结果。',
+  source_denied: '数据源未授权这次查询。请联系支持并提供订单编号。',
+  source_rejected: '数据源拒绝了查询。请核对网址、筛选条件和目标是否存在。',
+  source_busy: '数据源限流，请稍后再发起新请求。',
+  source_unavailable: '数据源暂时无法访问，请稍后再试。',
+  invalid_payload: '返回的数据与接口要求不符，请提供订单编号以便排查。',
+  no_results: '没有可交付的记录，请调整查询条件或检查目标页面。',
+  response_too_large: '结果超过大小限制，请缩小查询范围。',
+  storage_failed: '结果未能保存，请稍后重试。',
+  unsupported_field: '包含接口不支持的控制字段，请移除后再试。',
+  required: '请填写必填项。',
+  invalid_object: '请填写一个 JSON 对象。',
+  invalid_array: '请填写 JSON 数组。',
+  invalid_date: '请填写有效日期，例如 2027-03-15。',
+  invalid_text: '请填写单行文本。',
+  invalid_number: '请填写数字。',
+  invalid_boolean: '请选择 true 或 false。',
+  invalid_url: '请使用目标域名或其子域名下的 HTTPS 网址。',
+  invalid_geo: '地区代码需要两个大写英文字母，例如 HK。',
+  too_long: '输入超出此接口的长度限制。',
+  unexpected: '这个接口无需输入参数。',
+  json_required: 'POST 需要 Content-Type 为 application/json。',
   configuration_changed: '商品或密钥状态已更新，请刷新后重试。',
   too_large: '请求体不能超过 8 KiB。',
   service_unavailable: '服务暂不可用，请稍后重试。',
@@ -121,6 +194,7 @@ const messages: Record<string, string> = {
   key_not_found: '未找到这把密钥，请刷新后核对。',
   payment_missing: '未找到这笔申请，请刷新后核对。',
   unknown_product: '未找到这个商品，请刷新后核对。',
+  invalid_nonce: '请求编号须为 8 至 96 位字母、数字或 ._:-。',
   invalid_input: '请检查输入格式和长度。',
   invalid_json: '请提供有效的 JSON。',
   invalid_login: '邮箱或登录密钥有误。',
@@ -145,9 +219,9 @@ const messages: Record<string, string> = {
   in_progress: '请求正在处理，稍后请重试同一请求。',
   idempotency_conflict: '同一个请求编号不能用于不同请求。',
   retry_same_key: '结果尚未确认。请使用原请求编号重试。',
-  upstream_timeout: '上游超时，已退回冻结额。',
-  upstream_failed: '上游未返回有效数据，已退回冻结额。',
-  expired_hold: '请求超时，已退回冻结额。',
+  upstream_timeout: '等待数据源超时，请稍后再试。',
+  upstream_failed: '数据源没有返回有效结果。',
+  expired_hold: '处理时间超过 120 秒，订单已关闭。',
   result_expired: '结果已过 24 小时保留期。没有再次扣款。',
   card_pending: '请先完成信用卡收款配置。',
   live_locked: '正式收款暂未开放。',
@@ -165,13 +239,26 @@ const messages: Record<string, string> = {
   reviewer_required: '暂无其他运营人员可审核，无法申请正式充值。',
   self_review: '不能审核自己的正式充值。',
 }
+export type Failure = {
+  reason?: string
+  requestId?: string
+  charged?: number
+  released?: number
+  currency?: string
+  attempts?: number
+}
 export class ServerError extends Error {
   constructor(
     public code: string,
     public status: number,
-    field?: string,
+    public field?: string,
+    public detail: Failure = {},
+    public replayed = false,
   ) {
-    super((messages[code] ?? '请求未完成，请稍后重试。') + (field ? ' (' + field + ')' : ''))
+    super(
+      (messages[detail.reason ?? code] ?? messages[code] ?? '请求未完成，请稍后重试。') +
+        (field ? ' (' + field + ')' : ''),
+    )
   }
 }
 export function describe(error: unknown) {
@@ -182,6 +269,7 @@ export async function api<T = unknown>(
   data?: unknown,
   method?: string,
   headers?: Record<string, string>,
+  onHeaders?: (headers: Headers) => void,
 ): Promise<T> {
   let res: Response
   try {
@@ -198,7 +286,15 @@ export async function api<T = unknown>(
   const value = await res.json().catch(() => {
     throw new Error('服务暂时无法响应，请保留请求编号。')
   })
-  if (!res.ok) throw new ServerError(value.error, res.status, value.field)
+  onHeaders?.(res.headers)
+  if (!res.ok)
+    throw new ServerError(
+      value.error,
+      res.status,
+      value.field,
+      value,
+      res.headers.get('Idempotency-Replayed') === 'true',
+    )
   return value as T
 }
 export { amount, minor } from '../../shared/billing'

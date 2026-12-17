@@ -148,7 +148,7 @@ test('Chromium: compare the free source, opt in, decline, change and withdraw wi
     'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson',
   )
   await check()
-  await p.keyboard.press('Escape')
+  await p.goBack()
   await by('登录').click()
   await p.getByLabel('邮箱', { exact: true }).fill(a.email)
   await p.getByLabel('登录密钥', { exact: true }).fill(a.loginKey)

@@ -1,8 +1,10 @@
+import { staff } from './staff'
+import { account, restore } from './account'
 import { Hono } from 'hono'
 import { ZodError } from 'zod'
 import { type Site, Problem, fail } from './common'
 import { access, operatorOnly, signedIn } from './auth'
-import { catalog, customers } from './customer'
+import { catalog, customers, status } from './customer'
 import { ops } from './operations'
 import { contact, inbox, handleContact } from './contact'
 import { consume, recover } from './gateway'
@@ -30,29 +32,40 @@ app.get('/api/health', async (c) => {
     c.env.DATA_KEY &&
     (await c.env.DB.prepare(
       `SELECT id FROM settings WHERE id=1 AND
-        EXISTS(SELECT 1 FROM trial_window WHERE id=1)
+        EXISTS(SELECT 1 FROM trial_window WHERE id=1) AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='view' AND name='available_products')
         AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='trial_get_only')
         AND (SELECT count(*) FROM sqlite_schema WHERE name IN
-          ('contact_messages','trial_feedback','trial_audience','trial_feeds','trial_products','trial_calls','trial_eligible'))=7`,
+          ('email_requests','input_rejections','recovery_keys','trial_pauses','contact_messages','trial_feedback','trial_audience','trial_feeds','trial_products','trial_calls','trial_eligible'))=11`,
     ).first())
   )
   return c.json({ ready }, ready ? 200 : 503)
 })
 app.get('/api/catalog', catalog)
+app.get('/api/storefront', catalog)
+app.get('/api/status', status)
 app.post('/api/contact', contact)
+access.post('/restore', restore)
 app.route('/api/auth', access)
 app.use('/api/me/*', signedIn)
+app.post('/api/me/contact', contact)
 app.route('/api/me', customers)
+app.route('/api/me', account)
 app.use('/api/ops/*', signedIn, operatorOnly)
 app.get('/api/ops/inbox', inbox)
+app.post('/api/ops/inbox', inbox)
 app.post('/api/ops/inbox/:id', handleContact)
 app.route('/api/ops', ops)
+app.route('/api/ops', staff)
 app.on(['GET', 'POST'], '/v1/:slug', consume)
 app.notFound((c) => c.json({ error: 'not_found' }, 404))
 app.onError((e, c) => {
-  if (e instanceof Problem) return c.json({ error: e.code }, e.status)
+  const unaccepted = c.req.path.startsWith('/v1/') ? { charged: 0, attempts: 0 } : {}
+  if (e instanceof Problem) {
+    const rejected = e.status < 500 && e.status !== 429 && e.code !== 'idempotency_conflict'
+    return c.json({ error: e.code, ...e.issue, ...(rejected ? unaccepted : {}) }, e.status)
+  }
   if (e instanceof ZodError)
-    return c.json({ error: 'invalid_input', field: e.issues[0]?.path.join('.') }, 400)
+    return c.json({ error: 'invalid_input', field: e.issues[0]?.path.join('.'), ...unaccepted }, 400)
   console.error(JSON.stringify({ event: 'request_error', type: e.name, ray: c.req.header('cf-ray') }))
   return c.json({ error: c.req.path.startsWith('/v1/') ? 'retry_same_key' : 'service_unavailable' }, 503)
 })
@@ -64,6 +77,10 @@ export default {
     await env.DB.prepare(
       'DELETE FROM contact_messages WHERE id IN (SELECT id FROM contact_messages WHERE created_at<=unixepoch()-90*86400 LIMIT 100)',
     ).run()
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM email_requests WHERE requested_at<=unixepoch()-7*86400'),
+      env.DB.prepare('DELETE FROM input_rejections WHERE day<unixepoch()/86400-29'),
+    ])
     if (result.released) console.warn(JSON.stringify({ event: 'expired_holds', ...result }))
   },
 } satisfies ExportedHandler<Env>

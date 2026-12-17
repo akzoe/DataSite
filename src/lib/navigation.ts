@@ -3,6 +3,7 @@ export const categories = [
   { path: 'catalog/available', label: '可调用 API' },
   { path: 'catalog/search', label: '搜索与网页' },
   { path: 'catalog/scrapers', label: '采集器' },
+  { path: 'catalog/public', label: '公开数据' },
 ] as const
 
 export const scraperTabs = [
@@ -27,6 +28,7 @@ export function scraperTab(id: string) {
 export const accountTabs = [
   { path: 'dashboard', label: '调用记录' },
   { path: 'dashboard/ledger', label: '账本流水' },
+  { path: 'dashboard/account', label: '账号与安全' },
   { path: 'dashboard/payments', label: '充值申请' },
 ]
 export const operatorTabs = [
@@ -35,18 +37,37 @@ export const operatorTabs = [
   { path: 'ops/reconcile', label: '运营对账' },
   { path: 'ops/settings', label: '收款设置' },
   { path: 'ops/inbox', label: '联系留言' },
+  { path: 'ops/orders', label: '订单查询' },
+  { path: 'ops/metrics', label: '接口监控' },
+  { path: 'ops/staff', label: '成员与验证' },
 ]
 
-export function route(hash = location.hash) {
-  const [raw, search] = hash.slice(1).split('?')
+export function route() {
+  const [raw, search] = (
+    location.hash ? location.hash.slice(1) : location.pathname.slice(1).replace(/\/$/, '')
+  ).split('?')
   const params = new URLSearchParams(search)
   const path = raw || 'home'
   const section = path.split('/')[0]
   const query = section === 'catalog' ? (params.get('q')?.trim() ?? '') : ''
   const number = Number(params.get('page'))
   const page = section === 'catalog' && Number.isSafeInteger(number) && number > 0 ? number : 1
-  const item = section === 'catalog' || path === 'home' ? params.get('item') : null
-  return { path, section, query, page, item }
+  let item = section === 'catalog' || path === 'home' ? params.get('item') : null
+  const [, key, id] = path.split('/')
+  if (section === 'apis') {
+    try {
+      item = key === 'd' ? decodeURIComponent(id ?? '') : 'api:' + key
+    } catch {
+      item = null
+    }
+  }
+  const order =
+    (section === 'dashboard' || section === 'ops') &&
+    key === 'orders' &&
+    /^[a-z0-9-]{1,96}$/i.test(id ?? '')
+      ? id
+      : null
+  return { path, section, query, page, item, order, site: section === 'sites' ? key : null }
 }
 
 export type Route = ReturnType<typeof route>
@@ -56,5 +77,9 @@ export function shopLink(path: string, query = '', page = 1, item?: string) {
   if (query) params.set('q', query)
   if (page > 1) params.set('page', String(page))
   if (item) params.set('item', item)
-  return '#' + path + (params.size ? '?' + params : '')
+  return '/#' + path + (params.size ? '?' + params : '')
+}
+
+export function orderUrl(id: string, operator = false) {
+  return '/#' + (operator ? 'ops' : 'dashboard') + '/orders/' + encodeURIComponent(id)
 }

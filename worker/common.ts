@@ -4,8 +4,16 @@ import type { Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { z } from 'zod'
 
-export type Member = { id: string; name: string; email: string; operator: boolean }
-export type Site = { Bindings: Env; Variables: { member: Member } }
+import type { Role } from '../shared/roles'
+export type Member = {
+  role: Role | null
+  emailVerified: boolean
+  id: string
+  name: string
+  email: string
+  operator: boolean
+}
+export type Site = { Bindings: Env; Variables: { member: Member; sessionId: string } }
 export type Ctx = Context<Site>
 export const uuid = () => crypto.randomUUID()
 export const token = (prefix: string) => prefix + randomBytes(32).toString('base64url')
@@ -28,12 +36,17 @@ export class Problem extends Error {
   constructor(
     public status: ContentfulStatusCode,
     public code: string,
+    public issue?: { field: string; reason: string },
   ) {
     super(code)
   }
 }
-export function fail(status: ContentfulStatusCode, code: string): never {
-  throw new Problem(status, code)
+export function fail(
+  status: ContentfulStatusCode,
+  code: string,
+  issue?: { field: string; reason: string },
+): never {
+  throw new Problem(status, code, issue)
 }
 
 export function requireEnabled(env: Env, unit: string) {

@@ -7,16 +7,20 @@ import { createMiddleware } from 'hono/factory'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { type Ctx, type Site, body, fail, label, sql, token } from './common'
+import { permitted, type Role } from '../shared/roles'
 import * as schema from './schema'
+
+export function loginDigest(c: Ctx, key: string) {
+  return createHmac('sha256', c.env.AUTH_SECRET)
+    .update('access/v1:' + key)
+    .digest()
+}
 
 function auth(c: Ctx) {
   const origin = new URL(c.req.url).origin
   const secret = c.env.AUTH_SECRET
   if (!secret || secret.length < 32) fail(503, 'auth_unavailable')
-  const verifier = (key: string) =>
-    createHmac('sha256', secret)
-      .update('access/v1:' + key)
-      .digest()
+  const verifier = (key: string) => loginDigest(c, key)
   return betterAuth({
     appName: 'DataSite',
     baseURL: origin,
@@ -123,11 +127,35 @@ export const signedIn = createMiddleware<Site>(async (c, next) => {
   const current = await auth(c).api.getSession({ headers: c.req.raw.headers })
   if (!current) fail(401, 'login_required')
   const { id, email, name } = current.user
-  const operator = !!(await sql(c.env.DB, 'SELECT 1 FROM operators WHERE user_id=?', id).first())
-  c.set('member', { id, email, name, operator })
+  const role = await sql(c.env.DB, 'SELECT role FROM operators WHERE user_id=?', id).first<Role>('role')
+  c.set('sessionId', current.session.id)
+  c.set('member', { id, email, name, operator: !!role, role, emailVerified: current.user.emailVerified })
   return next()
 })
 export const operatorOnly = createMiddleware<Site>(async (c, next) => {
-  if (!c.var.member.operator) fail(403, 'operator_required')
+  const { role } = c.var.member
+  if (!role) fail(403, 'operator_required')
+  if (role !== 'admin') {
+    const root = c.req.path.split('/')[3]
+    const routes: Record<string, string> = {
+      history: 'orders',
+      orders: 'orders',
+      reviews: '',
+      payments: '',
+      reconcile: 'reconcile',
+      recover: 'reconcile',
+      directory: 'products',
+      sources: 'products',
+      products: 'products',
+      trials: 'products',
+      metrics: 'metrics',
+      inbox: 'inbox',
+    }
+    if (
+      root &&
+      (!Object.hasOwn(routes, root) || !permitted(role, routes[root] ? 'ops/' + routes[root] : 'ops'))
+    )
+      fail(403, 'operator_required')
+  }
   return next()
 })

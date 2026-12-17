@@ -1,0 +1,423 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { ArrowLeft, RefreshCw, Search } from 'lucide-react'
+import { CopyValue, Empty, Feedback, Form, Panel, State, Table, Title } from '@/components/shared'
+import {
+  amount,
+  api,
+  describe,
+  messages,
+  type Call,
+  type Cursor,
+  type Entry,
+  type Order,
+  type Page,
+  when,
+} from '@/lib/api'
+import { orderUrl } from '@/lib/navigation'
+
+export function Paged<T>({
+  first,
+  load,
+  children,
+}: {
+  first: Page<T>
+  load: (after: Cursor) => Promise<Page<T>>
+  children: (rows: T[]) => ReactNode
+}) {
+  const [pages, set] = useState<Page<T>[]>([])
+  const [busy, wait] = useState(false)
+  const [error, warn] = useState('')
+  const page = pages.at(-1) ?? first
+  async function next() {
+    if (!page.next || busy) return
+    wait(true)
+    warn('')
+    try {
+      set([...pages, await load(page.next)])
+    } catch (e) {
+      warn(describe(e))
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <>
+      {children(page.items)}
+      <Feedback error={error} />
+      {(page.next || pages.length > 0) && (
+        <nav
+          aria-label="记录分页"
+          className="flex flex-wrap items-center justify-center gap-2 border-t p-3 text-sm"
+        >
+          <button
+            className="btn btn-outline btn-sm"
+            disabled={busy || pages.length === 0}
+            onClick={() => {
+              warn('')
+              set(pages.slice(0, -1))
+            }}
+          >
+            上一页
+          </button>
+          <span>第 {pages.length + 1} 页</span>
+          <button
+            className="btn btn-outline btn-sm"
+            disabled={busy || !page.next}
+            onClick={() => void next()}
+          >
+            {busy ? '加载中' : '下一页'}
+          </button>
+        </nav>
+      )}
+    </>
+  )
+}
+
+function OrderRows({ rows, operator }: { rows: Call[]; operator: boolean }) {
+  return (
+    <ul className="divide-y">
+      {rows.map((row) => (
+        <li
+          key={row.id}
+          className="relative flex flex-wrap justify-between gap-3 px-5 py-4 text-sm hover:bg-teal-50/40"
+        >
+          <div className="min-w-0 space-y-2 wrap-anywhere">
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                className="font-medium text-teal-800 after:absolute after:inset-0 hover:underline"
+                href={orderUrl(row.id, operator)}
+              >
+                {row.title}
+              </a>
+              <State state={row.state} />
+              <span className="text-xs text-slate-500">{when(row.created_at)}</span>
+            </div>
+            {operator && (
+              <p>
+                {row.email} · {row.key_prefix}
+              </p>
+            )}
+            <p className="text-xs leading-5 text-slate-600">
+              订单 <code>{row.id}</code>
+            </p>
+            <p className="text-xs leading-5 text-slate-600">
+              请求 <code>{row.nonce}</code>
+            </p>
+            {row.failure && (
+              <p className="text-xs text-amber-900">
+                {messages[row.failure] ?? messages.upstream_failed}
+              </p>
+            )}
+          </div>
+          <div className="space-y-2 sm:text-right">
+            <p>
+              {row.state === 'reserved'
+                ? '冻结 ' + amount(row.price, row.currency)
+                : '实扣 ' + amount(row.charged, row.currency)}
+            </p>
+            <p className="text-xs text-teal-800">订单详情 →</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function OrderSearch({ first, operator = false }: { first?: Page<Call>; operator?: boolean }) {
+  const [{ search, attempt }, set] = useState({ search: '', attempt: 0 })
+  const [text, edit] = useState('')
+  const [results, list] = useState<Page<Call>>()
+  const [error, warn] = useState('')
+  const endpoint = operator ? '/api/ops/history' : '/api/me/history'
+  useEffect(() => {
+    if (!search && first) return
+    let active = true
+    api<Page<Call>>(endpoint, { query: search }).then(
+      (r) => {
+        if (active) list(r)
+      },
+      (e) => {
+        if (active) warn(describe(e))
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [search, endpoint, first, attempt])
+  const data = !search && first ? first : results
+  function find(q: string) {
+    set({ search: q, attempt: attempt + 1 })
+    list(undefined)
+    warn('')
+  }
+  return (
+    <>
+      <form
+        className="flex flex-wrap gap-2 px-5 pb-4 pt-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          find(text.trim().replace(/^\/v1\//, ''))
+        }}
+      >
+        <input
+          className="input flex-1"
+          type="search"
+          aria-label="查找订单"
+          maxLength={200}
+          autoComplete="off"
+          value={text}
+          onChange={(e) => edit(e.target.value)}
+          placeholder="订单编号、请求编号或接口路径"
+        />
+        <button className="btn btn-outline">
+          <Search />
+          查询
+        </button>
+        {search && (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              edit('')
+              find('')
+            }}
+          >
+            清除
+          </button>
+        )}
+        {operator && (
+          <p className="w-full text-xs leading-5 text-slate-600">
+            也可输入完整客户邮箱、客户 ID 或密钥前缀。请勿输入完整密钥。
+          </p>
+        )}
+      </form>
+      {error ? (
+        <Feedback error={error} />
+      ) : !data ? (
+        <p role="status" className="p-5 text-sm">
+          加载订单…
+        </p>
+      ) : !data.items.length ? (
+        <Empty>
+          {search ? '没有匹配的订单' : '还没有调用记录'}
+          {!operator && !search && (
+            <a href="/#catalog" className="text-teal-800 underline">
+              浏览 API
+            </a>
+          )}
+        </Empty>
+      ) : (
+        <Paged
+          first={data}
+          key={search + data.items[0]?.id + data.items[0]?.state}
+          load={(after) => api(endpoint, { query: search, after })}
+        >
+          {(rows) => <OrderRows rows={rows} operator={operator} />}
+        </Paged>
+      )}
+    </>
+  )
+}
+
+export function Ledger({ entries, links = true }: { entries: Entry[]; links?: boolean }) {
+  return (
+    <Table head={['时间', '类型', '可用余额变化', '冻结额变化', ...(links ? ['关联编号'] : [])]}>
+      {entries.map((row) => (
+        <tr key={row.seq}>
+          <td>{when(row.created_at)}</td>
+          <td>
+            <State state={row.kind} />
+          </td>
+          {[row.available_delta, row.held_delta].map((n, i) => (
+            <td key={i}>
+              {n > 0 ? '+' : ''}
+              {amount(n, row.currency)}
+            </td>
+          ))}
+          {links && (
+            <td>
+              {row.kind === 'credit' ? (
+                <code>{row.event_id}</code>
+              ) : (
+                <a className="text-teal-800 underline" href={orderUrl(row.event_id)}>
+                  <code>{row.event_id}</code>
+                </a>
+              )}
+            </td>
+          )}
+        </tr>
+      ))}
+    </Table>
+  )
+}
+
+export function OrderDetails({ id, operator }: { id: string; operator: boolean }) {
+  const [data, set] = useState<Order>()
+  const [error, warn] = useState('')
+  const [result, show] = useState<string>()
+  const [version, reload] = useState(0)
+  const url = (operator ? '/api/ops' : '/api/me') + '/orders/' + encodeURIComponent(id)
+  useEffect(() => {
+    let active = true
+    api<Order>(url).then(
+      (r) => {
+        if (active) set(r)
+      },
+      (e) => {
+        if (active) warn(describe(e))
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [url, version])
+  const o = data?.order
+  return (
+    <section className="mx-auto max-w-4xl space-y-5">
+      <a className="btn btn-link px-0" href={operator ? '/#ops/orders' : '/#dashboard'}>
+        <ArrowLeft />
+        返回{operator ? '订单查询' : '调用记录'}
+      </a>
+      <Title
+        title="订单详情"
+        action={
+          <button
+            className="btn btn-outline"
+            onClick={() => {
+              warn('')
+              set(undefined)
+              show(undefined)
+              reload(version + 1)
+            }}
+          >
+            <RefreshCw />
+            刷新
+          </button>
+        }
+      />
+      {error ? (
+        <Feedback error={error} />
+      ) : !o ? (
+        <p role="status">加载订单…</p>
+      ) : (
+        <>
+          <section className="space-y-4 rounded-xl border bg-white p-5 wrap-anywhere">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="font-semibold">{o.title}</h2>
+              <State state={o.state} />
+            </div>
+            <dl className="grid gap-4 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-slate-500">订单编号</dt>
+                <dd>
+                  <code className="text-xs">{o.id}</code> <CopyValue value={o.id} label="复制订单号" />
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">请求编号 · Idempotency-Key</dt>
+                <dd>
+                  <code className="text-xs">{o.nonce}</code>{' '}
+                  <CopyValue value={o.nonce} label="复制请求编号" />
+                </dd>
+              </div>
+              {operator && (
+                <div>
+                  <dt className="text-slate-500">客户</dt>
+                  <dd>
+                    {o.email} · {o.user_id}
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt className="text-slate-500">API 密钥</dt>
+                <dd>
+                  {o.key_label} · <code>{o.key_prefix}</code>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">接口</dt>
+                <dd>
+                  <code>/v1/{o.slug}</code>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">受理时间</dt>
+                <dd>{when(o.created_at)}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">结算时间</dt>
+                <dd>{o.finished_at ? when(o.finished_at) : '仍在处理'}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">费用</dt>
+                <dd>
+                  {o.state === 'reserved'
+                    ? '冻结 ' + amount(o.price, o.currency)
+                    : '实扣 ' + amount(o.charged, o.currency)}
+                  {o.state === 'released' && ' · 已退回 ' + amount(o.price, o.currency)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">限额试用</dt>
+                <dd>{o.sponsored ? '占用 1 次' : '不占次数'}</dd>
+              </div>
+            </dl>
+            {o.failure && (
+              <div className="rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-950">
+                <p>{messages[o.failure] ?? messages.upstream_failed}</p>
+                <code className="text-xs">{o.failure}</code>
+              </div>
+            )}
+            {o.state === 'reserved' && (
+              <p className="guide">请稍后刷新状态。重试时使用原请求编号、密钥和参数。</p>
+            )}
+            {o.state === 'succeeded' && (
+              <div className="space-y-3 border-t pt-4">
+                <p className="guide">
+                  {o.retrievable
+                    ? '结果保留至 ' + when(o.expires_at!)
+                    : '结果已过保留期，订单和账本仍可查。'}
+                </p>
+                {!operator &&
+                  !!o.retrievable &&
+                  (!result ? (
+                    <Form
+                      caption="取回结果 · 不重复扣费"
+                      submit={async () => show(JSON.stringify(await api(url + '/result'), null, 2))}
+                    />
+                  ) : (
+                    <>
+                      <CopyValue value={result} label="复制结果" />
+                      <pre className="max-h-96 rounded-lg bg-slate-100 p-4" data-testid="saved-result">
+                        {result}
+                      </pre>
+                    </>
+                  ))}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-3">
+              <a className="btn btn-outline" href={'/apis/' + o.slug}>
+                打开接口
+              </a>
+              {operator ? (
+                <a
+                  className="btn btn-outline"
+                  href={'/#ops/products?slug=' + encodeURIComponent(o.slug)}
+                >
+                  管理商品
+                </a>
+              ) : (
+                <a href={'/#contact?order=' + encodeURIComponent(o.id)} className="btn btn-outline">
+                  就此订单联系支持
+                </a>
+              )}
+            </div>
+          </section>
+          <Panel title="账本流水">
+            <Ledger entries={data!.ledger} links={false} />
+          </Panel>
+        </>
+      )}
+    </section>
+  )
+}
