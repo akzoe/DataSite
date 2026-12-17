@@ -13,7 +13,7 @@ export function checkedBuild(expected) {
     Object.keys(config.env).filter((k) => config.env[k].type === 'd1'),
     ['DB'],
   )
-  for (const key of ['AUTH_SECRET', 'DATA_KEY', 'BRIGHTDATA_API_KEY']) {
+  for (const key of ['AUTH_SECRET', 'DATA_KEY', 'BRIGHTDATA_KEY']) {
     assert.equal(config.env[key].type, 'secret', key)
   }
   assert.equal(config.env.BRIGHTDATA_ZONE.value, 'serp')

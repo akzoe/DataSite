@@ -14,7 +14,7 @@ export default defineConfig({
       LIVE_CAPABLE: bindings.text(process.env.DATASITE_WORKERS_PAID === '1' ? 'yes' : 'no'),
       AUTH_SECRET: bindings.secret(),
       DATA_KEY: bindings.secret(),
-      BRIGHTDATA_API_KEY: bindings.secret(),
+      BRIGHTDATA_KEY: bindings.secret(),
       BRIGHTDATA_ZONE: bindings.text('serp'),
       UPSTREAM_HOSTS: bindings.text('earthquake.usgs.gov,api.worldbank.org,api.weather.gov'),
       AUTH_LIMIT: bindings.rateLimit({ namespace: '93625', simple: { limit: 12, period: 60 } }),
