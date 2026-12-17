@@ -10,6 +10,7 @@ export type Product = {
   parameter: string | null
   field: string
   brightdata?: number
+  brightdataId?: string | null
   official?: string | null
   published?: number
 }

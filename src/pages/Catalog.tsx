@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   ArrowRight,
@@ -14,7 +14,7 @@ import {
   KeyRound,
 } from 'lucide-react'
 import { CopyValue, Empty, Field, Form, Modal, Title } from '@/components/shared'
-import { amount, api, ServerError, str, type Product, type Profile } from '@/lib/api'
+import { amount, api, ServerError, str, type BrightItem, type Product, type Profile } from '@/lib/api'
 
 export type Actions = {
   profile: Profile | null
@@ -22,12 +22,13 @@ export type Actions = {
   start: () => void
   refresh: () => Promise<void>
 }
-function SymbolMark({ product: p }: { product: Product }) {
-  const [Icon, style] = p.slug.includes('quake')
+function SymbolMark({ product: p }: { product: Entry }) {
+  const slug = 'slug' in p ? p.slug : ''
+  const [Icon, style] = slug.includes('quake')
     ? ([Activity, 'bg-teal-50 text-teal-700'] as const)
-    : p.slug.includes('population')
+    : slug.includes('population')
       ? ([Users, 'bg-sky-50 text-sky-700'] as const)
-      : p.slug.includes('weather')
+      : slug.includes('weather')
         ? ([CloudSun, 'bg-amber-50 text-amber-700'] as const)
         : ([Database, 'bg-slate-100 text-teal-700'] as const)
   return (
@@ -36,15 +37,100 @@ function SymbolMark({ product: p }: { product: Product }) {
     </div>
   )
 }
+const groups = ['全部', '可调用', '搜索与网页', '采集器', '数据集'] as const
+type Group = (typeof groups)[number]
+const pageSize = 12
+
+function category(id?: string | null): Group {
+  if (!id) return '可调用'
+  if (id.startsWith('scrape:')) return '采集器'
+  return id.includes(':') ? '数据集' : '搜索与网页'
+}
+
+const inputs: Record<string, string> = {
+  geo: '输入两位大写地区代码，查看当地热门搜索趋势。',
+  fid: '输入 Google 地点标识符 fid，查询该地点的评论。',
+  query: '用自然语言描述查询条件，匹配一条记录。此功能需额外开通 Beta 权限。',
+  q: '输入关键词，获取搜索结果。',
+}
+function preview({ id, name, parameter }: BrightItem) {
+  const [kind, , mode, domain] = id.split(':')
+  let title = name
+  let description = parameter ? inputs[parameter] : '读取预先指定的网页，提取 Markdown 正文。'
+  if (kind === 'scrape') {
+    const method =
+      mode === 'collect_by_url'
+        ? '按网址采集'
+        : '按条件发现 · ' + mode.replace('discover_by_', '').replaceAll('_', ' ')
+    title = name.split(' · ')[0] + ' · ' + method
+    description = '从 ' + domain + ' 采集结构化数据。'
+  } else if (kind === 'search' || kind === 'filter') {
+    description =
+      kind === 'search'
+        ? '按字段条件同步搜索，返回一条匹配记录。'
+        : '提交字段筛选条件，从数据集中提取一条匹配记录。'
+  }
+  return {
+    brightdataId: id,
+    title,
+    description,
+    parameter,
+    source: 'Bright Data · ' + category(id),
+    name,
+  }
+}
+type Preview = ReturnType<typeof preview>
+type Entry = Product | Preview
+
+let snapshot: Promise<Preview[]> | undefined
+function loadDirectory() {
+  return (snapshot ??= api<BrightItem[]>('/brightdata.json')
+    .then((items) => items.map(preview))
+    .catch((error) => {
+      snapshot = undefined
+      throw error
+    }))
+}
+
 export function Catalog({ products, profile, start, refresh }: Actions) {
   const [query, setQuery] = useState(''),
-    [selected, setSelected] = useState<Product | null>(null)
+    [selected, setSelected] = useState<Entry | null>(null),
+    [group, setGroup] = useState<Group>('全部'),
+    [page, setPage] = useState(1),
+    [directory, setDirectory] = useState<Preview[] | null>(null),
+    [failed, setFailed] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (!failed) loadDirectory().then(setDirectory, () => setFailed(true))
+  }, [failed])
+  const entries = useMemo(() => {
+    const active = new Set(products.map((p) => p.brightdataId))
+    return [...products, ...(directory ?? []).filter((p) => !active.has(p.brightdataId))]
+  }, [products, directory])
   const search = query.trim().toLowerCase()
-  const list = products.filter((p) =>
-    [p.title, p.source, p.description, p.slug, p.attribution].some((v) =>
-      v.toLowerCase().includes(search),
-    ),
-  )
+  const matches = search
+    ? entries.filter((p) =>
+        [
+          p.title,
+          p.source,
+          p.description,
+          p.brightdataId,
+          ...('slug' in p ? [p.slug, p.attribution] : [p.name]),
+        ].some((v) => v?.toLowerCase().includes(search)),
+      )
+    : entries
+  function filter(g: Group) {
+    if (g === '全部') return matches
+    return matches.filter((p) => (g === '可调用' ? 'slug' in p : category(p.brightdataId) === g))
+  }
+  const list = filter(group)
+  const pages = Math.ceil(list.length / pageSize)
+  const current = Math.min(page, pages || 1)
+  function jump(n: number) {
+    setPage(n)
+    heading.current?.focus({ preventScroll: true })
+    heading.current?.scrollIntoView({ block: 'start' })
+  }
   return (
     <>
       <section className="relative isolate overflow-hidden rounded-2xl bg-teal-950 text-white">
@@ -81,7 +167,9 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
       <section className="mt-9 sm:mt-11">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <h2 className="text-xl font-semibold sm:text-2xl">API 目录</h2>
+            <h2 ref={heading} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold sm:text-2xl">
+              API 目录
+            </h2>
             <span className="rounded-md bg-slate-100 px-2 py-0.5 text-sm text-slate-600">
               {list.length}
             </span>
@@ -92,22 +180,58 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
               aria-label="搜索接口或数据源"
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setPage(1)
+              }}
               placeholder="搜索接口或数据源"
               className="input h-10 rounded-lg bg-white pl-9"
             />
           </label>
         </div>
+        <div role="group" aria-label="筛选产品" className="mb-5 flex flex-wrap gap-2">
+          {groups.map((g) => (
+            <button
+              key={g}
+              aria-pressed={group === g}
+              onClick={() => {
+                setGroup(g)
+                setPage(1)
+              }}
+              className="btn btn-sm border bg-white text-slate-600 hover:border-teal-600 aria-pressed:border-teal-900 aria-pressed:bg-teal-900 aria-pressed:text-white"
+            >
+              {g} <span className="text-xs opacity-80">{filter(g).length}</span>
+            </button>
+          ))}
+        </div>
+        {failed ? (
+          <p role="alert" className="mb-4 text-sm">
+            Bright Data 目录加载失败。
+            <button className="btn btn-link" onClick={() => setFailed(false)}>
+              重试
+            </button>
+          </p>
+        ) : !directory ? (
+          <p role="status">正在加载 Bright Data 目录…</p>
+        ) : (
+          <p className="mb-4 text-sm text-slate-600">
+            Bright Data 按采集方式和数据集操作分别列出。标有「仅展示」的产品暂未开放调用。
+          </p>
+        )}
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((p) => (
+          {list.slice((current - 1) * pageSize, current * pageSize).map((p) => (
             <article
-              key={p.slug}
-              className="group relative flex flex-col rounded-xl border bg-white p-5 hover:border-teal-600 hover:shadow-sm sm:p-6"
+              key={'slug' in p ? 'product:' + p.slug : p.brightdataId}
+              className="group relative flex min-w-0 flex-col wrap-anywhere rounded-xl border bg-white p-5 hover:border-teal-600 hover:shadow-sm sm:p-6"
             >
               <div className="flex items-start justify-between gap-4">
                 <SymbolMark product={p} />
                 <span className="rounded-md bg-slate-100 px-2.5 py-1 font-mono text-xs text-slate-600">
-                  {p.currency === 'TST' ? '测试' : '正式'} · JSON
+                  {'currency' in p
+                    ? p.currency === 'TST'
+                      ? '测试 · JSON'
+                      : '正式 · JSON'
+                    : category(p.brightdataId)}
                 </span>
               </div>
               <h3 className="mt-5 text-lg font-semibold">
@@ -118,20 +242,57 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
                   {p.title}
                 </button>
               </h3>
-              <p className="mt-1 text-sm text-slate-500">{p.source}</p>
+              <p className="mt-1 text-sm text-slate-500">{'slug' in p ? p.source : 'Bright Data'}</p>
               <p className="mt-4 grow text-sm leading-6 text-slate-600">{p.description}</p>
               <div className="mt-6 flex items-center justify-between gap-3 border-t pt-4 text-sm">
                 <span className="font-medium">
-                  {amount(p.price, p.currency)} <span className="font-normal text-slate-500">/ 次</span>
+                  {'price' in p ? (
+                    <>
+                      {amount(p.price, p.currency)}{' '}
+                      <span className="font-normal text-slate-500">/ 次</span>
+                    </>
+                  ) : (
+                    '仅展示'
+                  )}
                 </span>
                 <span className="flex items-center gap-1 font-medium text-teal-700">
-                  查看接口 <ArrowUpRight className="size-4" />
+                  {'slug' in p ? '查看接口' : '查看详情'} <ArrowUpRight className="size-4" />
                 </span>
               </div>
             </article>
           ))}
         </div>
-        {list.length === 0 && (
+        {pages > 1 && (
+          <nav aria-label="目录分页" className="mt-6 flex items-center justify-center gap-2 text-sm">
+            <button
+              className="btn btn-outline btn-sm"
+              disabled={current === 1}
+              onClick={() => jump(current - 1)}
+            >
+              上一页
+            </button>
+            <select
+              aria-label="选择页码"
+              className="w-auto px-2 py-1"
+              value={current}
+              onChange={(e) => jump(Number(e.target.value))}
+            >
+              {Array.from({ length: pages }, (_, i) => (
+                <option key={i} value={i + 1}>
+                  {i + 1} / {pages}
+                </option>
+              ))}
+            </select>
+            <button
+              className="btn btn-outline btn-sm"
+              disabled={current === pages}
+              onClick={() => jump(current + 1)}
+            >
+              下一页
+            </button>
+          </nav>
+        )}
+        {list.length === 0 && directory && (
           <Empty>
             {query ? (
               <>
@@ -146,7 +307,32 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
           </Empty>
         )}
       </section>
-      {selected && (
+      {selected && !('slug' in selected) && (
+        <Modal title={selected.title} description={selected.source} onClose={() => setSelected(null)}>
+          <div className="guide space-y-4 wrap-anywhere">
+            <p>{selected.description}</p>
+            {selected.parameter === 'input' && (
+              <p>
+                按采集方式提供一个 JSON 对象。网址限对应域名或其子域名下的 HTTPS
+                地址，每次最多返回一条记录。
+              </p>
+            )}
+            {selected.parameter === 'filter' && (
+              <p>筛选条件包含字段名 name、运算符 operator 和比较值 value。</p>
+            )}
+            <p>
+              输入参数 · <code>{selected.parameter ?? '无'}</code>
+            </p>
+            <p>
+              产品标识
+              <br />
+              <code>{selected.brightdataId}</code>
+            </p>
+            <p className="rounded-lg bg-slate-50 p-3">仅展示 · 暂未开放调用，浏览详情不会扣费。</p>
+          </div>
+        </Modal>
+      )}
+      {selected && 'slug' in selected && (
         <TryApi
           key={profile?.member.id}
           product={selected}

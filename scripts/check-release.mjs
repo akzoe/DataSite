@@ -48,6 +48,9 @@ const health = await anon.get('/api/health')
 assert.equal(health.ready, true)
 const catalog = await anon.get('/api/catalog')
 assert.equal(catalog.currency, null)
+assert.equal(catalog.brightdataCatalog, '/brightdata.json')
+const listings = JSON.parse(readFileSync(directory + catalog.brightdataCatalog.slice(1)))
+assert.equal(new Set(listings.map((i) => i.id)).size, listings.length)
 assert.ok(catalog.products.length >= 3 && catalog.products.every((p) => p.currency === 'TST'))
 await anon.get('/api/ops', 401)
 const admin = await login('operator')
@@ -76,6 +79,8 @@ try {
         canActivate,
         active: !!settings.active,
         cash,
+        brightDataListings: listings.length,
+        configuredCurrency: settings.currency,
         productCount: catalog.products.length,
         assets,
         health,

@@ -4,7 +4,7 @@
 
 一个 Cloudflare Worker 托管 React 静态页面和 Hono API。一个 D1 保存账号、权限、配置、申请、流水、余额和调用。线上运行不依赖开发电脑或 Ubuntu。
 
-当前仅开放测试点（TST）。不要转账。正式收款、正式数据源和正式价格均未启用。只有核实到账的人工审核才能增加正式余额。
+前台公开展示 Bright Data 搜索与网页工具、采集器和市场数据集。当前仅开放测试点（TST）调用。正式币种为 USD，信用卡收款尚未启用。请勿付款或提交银行卡信息。
 
 ## 试用
 
@@ -30,7 +30,7 @@ curl https://datasite.moneycome.workers.dev/v1/population \
 | `GET / POST /v1/population` | World Bank | 0.02 测试点 | `data[1]` |
 | `GET / POST /v1/weather-alerts` | NOAA / NWS | 0.01 测试点 | `data.total` |
 
-`GET /api/catalog` 返回当前可用商品和价格。所有商品均支持 GET 和 POST，两种方式共用同一订单和扣费规则。都必须提供 Authorization 和 Idempotency-Key 请求头。请求编号长 8 至 96 个字符，建议使用 UUID。无参数时 GET 直接请求路径，POST 发送 `{}`。有参数时 GET 追加经过 URL 编码的 `?value=HK`，POST 发送 `{"value":"HK"}`。密钥只放请求头，敏感参数用 POST。普通参数支持中文，最长 80 个字符。请求体上限是 8 KiB。
+`GET /api/catalog` 的 `products` 返回当前可调用商品和价格。`brightdataCatalog` 指向[公开目录](https://datasite.moneycome.workers.dev/brightdata.json)，按产品标识区分同一数据源的不同操作。`products` 中的 `brightdataId` 与公开目录的 `id` 对应。仅展示的条目没有调用路径。已开放的商品均支持 GET 和 POST，两种方式共用同一订单和扣费规则。都必须提供 Authorization 和 Idempotency-Key 请求头。请求编号长 8 至 96 个字符，建议使用 UUID。无参数时 GET 直接请求路径，POST 发送 `{}`。有参数时 GET 追加经过 URL 编码的 `?value=HK`，POST 发送 `{"value":"HK"}`。密钥只放请求头，敏感参数用 POST。普通参数支持中文，最长 80 个字符。请求体上限是 8 KiB。
 
 Bright Data 商品在运营后台按需添加，结果位于 `data.result`。搜索类传关键词或商品指定参数。采集器的 `value` 为单条输入的 JSON 字符串，如 `{"value":"{\"keyword\":\"咖啡\"}"}`。市场数据集的 `value` 为单条筛选条件的 JSON 字符串，如 `{"value":"{\"name\":\"name\",\"operator\":\"includes\",\"value\":\"Acme\"}"}`。输入字段随商品变化，详见[接入说明](docs/OPERATIONS.md#bright-data)。
 

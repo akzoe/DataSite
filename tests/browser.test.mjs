@@ -335,3 +335,52 @@ test('Chromium: retrying a lost top-up response after approval never asks for a 
   assert.match(await p.getByRole('status').innerText(), /已入账.*请勿重复转账/)
   assert.equal((await first('SELECT count(*) n FROM payments')).n, 1)
 })
+
+test('Chromium: browse Bright Data without calling upstream and replace a preview when published', async (t) => {
+  const { url, register, observed } = await setup(t, { browser: true })
+  const admin = await register('publisher', true)
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 320, height: 720 } })
+  page.setDefaultTimeout(6000)
+  await page.route('**/brightdata.json', (route) => route.abort(), { times: 1 })
+  await page.goto(url)
+  await page.getByRole('button', { name: '重试', exact: true }).click()
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  await button('Google · JSON').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByText(/暂未开放调用/).waitFor()
+  assert.equal(await dialog.locator('form').count(), 0)
+  await page.keyboard.press('Escape')
+  await button('下一页').click()
+  assert.equal(await page.getByLabel('选择页码').inputValue(), '2')
+  await page.getByRole('searchbox').fill('1aauto.com')
+  await page.getByText('1A Auto Products · 按网址采集', { exact: true }).waitFor()
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  const currency = 'USD'
+  await admin.post('/api/ops/settings', { currency, instructions: 'Test only', active: true })
+  const { id } = await admin.post(
+    '/api/ops/sources',
+    { currency, group: 'tools', brightdata: 'google' },
+    201,
+  )
+  await admin.post(
+    '/api/ops/products',
+    {
+      slug: 'google-search',
+      sourceId: id,
+      title: 'Google Search',
+      description: 'Example search',
+      price: 3,
+    },
+    201,
+  )
+  await admin.post('/api/ops/products/google-search', { published: true, rightsConfirmed: true })
+  await page.reload()
+  await page.getByRole('button', { name: /^采集器 [1-9]/ }).waitFor()
+  await button('Google Search').waitFor()
+  assert.equal(await button('Google · JSON').count(), 0)
+  await button('可调用 1').click()
+  assert.equal(await page.locator('article').count(), 1)
+  assert.equal(observed.length, 0)
+})

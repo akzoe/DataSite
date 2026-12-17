@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { origin } from './remote.mjs'
 
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined })
@@ -13,6 +14,16 @@ try {
   assert.match(response.headers()['content-security-policy'], /frame-ancestors 'none'/)
   await page.getByText('全球地震快报', { exact: true }).waitFor()
   await page.evaluate(() => document.fonts.ready)
+  const directory = JSON.parse(readFileSync('public/brightdata.json'))
+  const scrapers = directory.filter((i) => i.id.startsWith('scrape:'))
+  const datasets = directory.filter((i) => /^(filter|search):/.test(i.id))
+  const tools = directory.length - scrapers.length - datasets.length
+  const group = (name, count) => page.getByRole('button', { name: name + ' ' + count, exact: true })
+  await group('搜索与网页', tools).waitFor()
+  await group('采集器', scrapers.length).waitFor()
+  await group('数据集', datasets.length).waitFor()
+  await group('全部', directory.length + 3).waitFor()
+  assert.equal(await page.locator('article').count(), 12)
   const checks = []
   for (const [width, height] of [
     [1440, 930],
@@ -25,6 +36,25 @@ try {
     assert.ok(content <= width)
     checks.push({ width, height, content })
   }
+  await group('采集器', scrapers.length).click()
+  await page.getByRole('button', { name: '下一页' }).click()
+  const pages = page.getByLabel('选择页码')
+  assert.equal(await pages.inputValue(), '2')
+  await pages.selectOption(String(Math.ceil(scrapers.length / 12)))
+  assert.equal(await page.locator('article').count(), scrapers.length % 12 || 12)
+  await page.locator('article button').last().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByText(scrapers.at(-1).id, { exact: true }).waitFor()
+  assert.equal(await dialog.locator('form').count(), 0)
+  assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await page.keyboard.press('Escape')
+  await group('数据集', datasets.length).click()
+  await page.getByRole('searchbox').fill(datasets[0].id)
+  await page.locator('article button').first().click()
+  await dialog.getByText(datasets[0].id, { exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('searchbox').clear()
+  await group('可调用', 3).click()
   await page.getByRole('searchbox').fill('地震')
   assert.equal(await page.locator('article').count(), 1)
   await page.getByRole('button', { name: '全球地震快报' }).click()
@@ -42,6 +72,12 @@ try {
         time: new Date().toISOString(),
         browser: browser.version(),
         checks,
+        brightData: {
+          tools,
+          scrapers: scrapers.length,
+          datasets: datasets.length,
+          total: directory.length,
+        },
         search: true,
         dialog: true,
         docs: true,
