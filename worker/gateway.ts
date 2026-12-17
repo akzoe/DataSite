@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { validateDelivery } from './delivery'
 import {
   body,
   requireEnabled,
@@ -97,6 +98,7 @@ async function upstream(env: Env, source: Source, value: string | undefined) {
     (key && text.includes(key))
   )
     throw Error('invalid_payload')
+  validateDelivery(url.href, json)
   return text
 }
 
