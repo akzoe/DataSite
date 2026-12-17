@@ -1,0 +1,400 @@
+{
+  "commit": "4adde2a64b2adc565898cdd70a7f17f2a61a065c",
+  "version": "94da4b96-9139-49b4-bb48-85c749e5c0a0",
+  "at": "2026-12-17T13:09:17.176Z",
+  "publicOnly": true,
+  "entryMatchesRelease": true,
+  "directoryMatchesCheckout": true,
+  "products": 1934,
+  "sponsored": {
+    "total": 1000,
+    "perAccount": 10,
+    "points": 1,
+    "used": 4
+  },
+  "paid": null,
+  "directoryCount": 1931,
+  "decodedBytes": {
+    "catalog": 742434,
+    "directory": 268804
+  },
+  "scrapers": 1913,
+  "byDomain": {
+    "total": 1211,
+    "multiple": 472,
+    "affected": 1174,
+    "examples": [
+      [
+        "google.com",
+        17
+      ],
+      [
+        "facebook.com",
+        16
+      ],
+      [
+        "tiktok.com",
+        15
+      ],
+      [
+        "amazon.com",
+        14
+      ],
+      [
+        "flipkart.com",
+        10
+      ],
+      [
+        "linkedin.com",
+        10
+      ],
+      [
+        "walmart.com",
+        10
+      ],
+      [
+        "youtube.com",
+        10
+      ],
+      [
+        "falabella.com",
+        8
+      ],
+      [
+        "glassdoor.com",
+        8
+      ]
+    ]
+  },
+  "bySource": {
+    "total": 1305,
+    "multiple": 507,
+    "affected": 1115
+  },
+  "modes": {
+    "total": 49,
+    "multiple": 26,
+    "affected": 1890,
+    "examples": [
+      [
+        "collect_by_url",
+        1305
+      ],
+      [
+        "discover_by_sitemap",
+        337
+      ],
+      [
+        "discover_by_category",
+        60
+      ],
+      [
+        "discover_by_keyword",
+        51
+      ],
+      [
+        "discover_by_category_url",
+        44
+      ],
+      [
+        "discover_by_url",
+        22
+      ],
+      [
+        "discover_by_search_url",
+        9
+      ],
+      [
+        "discover_by_location",
+        7
+      ],
+      [
+        "discover_by_keywords",
+        7
+      ],
+      [
+        "discover_by_sku",
+        6
+      ]
+    ]
+  },
+  "sameDescription": 1211,
+  "fields": [
+    "slug",
+    "title",
+    "description",
+    "price",
+    "currency",
+    "source",
+    "attribution",
+    "parameter",
+    "field",
+    "directoryId",
+    "official"
+  ],
+  "amazon": [
+    "Amazon Reviews · 按网址采集",
+    "Amazon products · 按网址采集",
+    "Amazon products · 按条件发现 · best sellers url",
+    "Amazon products · 按条件发现 · category url",
+    "Amazon products · 按条件发现 · keyword",
+    "Amazon products · 按条件发现 · upc",
+    "Amazon products global dataset · 按网址采集",
+    "Amazon products global dataset · 按条件发现 · best sellers url",
+    "Amazon products global dataset · 按条件发现 · brand",
+    "Amazon products global dataset · 按条件发现 · category url",
+    "Amazon products global dataset · 按条件发现 · keywords",
+    "Amazon products global dataset · 按条件发现 · seller",
+    "Amazon products search · 按网址采集",
+    "Amazon sellers info · 按网址采集"
+  ],
+  "github": [
+    "Github repository · 按网址采集",
+    "Github repository · 按条件发现 · search url",
+    "Github repository · 按条件发现 · url"
+  ],
+  "allOfferSlugsPresent": true,
+  "duplicateTitles": [
+    [
+      "Crateandbarrel - Products · 按网址采集",
+      2
+    ]
+  ],
+  "exampleAnalysis": {
+    "function": "src/pages/Catalog.tsx scraperExample",
+    "templates": 1913,
+    "ellipsis": 1576,
+    "githubExample": "{\"url\":\"https://github.com/…\"}"
+  },
+  "local": {
+    "allPublishedAssetsMatched": true,
+    "at": "2026-12-17T13:10:35.782Z",
+    "mode": "isolated Miniflare, simulated upstream and accounts",
+    "account": {
+      "actual": {
+        "calls": 61,
+        "ledger": 123
+      },
+      "returned": {
+        "calls": 50,
+        "ledger": 50
+      },
+      "oldestVisible": false,
+      "oldestReplaysViaApi": true,
+      "sponsoredUsed": 10,
+      "remainingPoints": 0.39,
+      "nextAttempt": "trial_limit",
+      "dashboardMentionsRemainingCalls": false,
+      "ctaAfterQuota": "测试点试用\nGoogle · JSON\n\nDataSite · 搜索与网页\n\n输入关键词，获取搜索结果。\n\n/v1/try-google\n0.01 测试点 / 次\n立即试用",
+      "blockedInDialog": true
+    },
+    "operations": {
+      "published": 1934,
+      "managedProducts": 3,
+      "sponsoredSummary": {
+        "published": 1931,
+        "used": 10
+      },
+      "pendingInDB": 105,
+      "pendingInResponse": 100,
+      "moreField": false,
+      "discrepancies": 0
+    },
+    "shop": {
+      "cardsOnAmazonPage1": 12,
+      "h1": "搜索结果共 14 项",
+      "pages": 2,
+      "modal": {
+        "height": 760,
+        "content": 865,
+        "exampleContainsEllipsis": true
+      },
+      "titleOnDetail": "采集器 · DataSite"
+    },
+    "docs": {
+      "options": 1934,
+      "selectionHash": "#docs",
+      "afterReload": "demo-a"
+    },
+    "visit": {
+      "routeSequence": [
+        "scrapers",
+        "item",
+        "back",
+        "docs",
+        "reload docs",
+        "pricing",
+        "privacy"
+      ],
+      "catalogRequests": 5,
+      "directoryRequests": 1
+    }
+  },
+  "storage": {
+    "mode": "Miniflare fixture only, paid flag on, mock provider rejects unrecognised inputs",
+    "pause": {
+      "initial": 1,
+      "individualPause": 0,
+      "afterBatchPublish": 1
+    },
+    "sameDirectoryId": [
+      {
+        "slug": "try-google",
+        "currency": "TST",
+        "price": 1
+      },
+      {
+        "slug": "pro-google",
+        "currency": "USD",
+        "price": 3
+      }
+    ],
+    "missingKeyword": {
+      "providerRequests": 1,
+      "status": 502,
+      "error": "upstream_failed",
+      "usage": 1,
+      "available": 100,
+      "held": 0
+    },
+    "plans": {
+      "catalog": [
+        "SCAN p",
+        "CORRELATED SCALAR SUBQUERY 2",
+        "SCAN settings",
+        "SEARCH s USING INDEX sqlite_autoindex_sources_1 (id=?)",
+        "CORRELATED SCALAR SUBQUERY 1",
+        "CO-ROUTINE trial_feeds",
+        "SCAN 3 CONSTANT ROWS",
+        "SCAN f",
+        "SEARCH p USING INDEX sqlite_autoindex_products_1 (slug=?)",
+        "SEARCH s USING INDEX sqlite_autoindex_sources_1 (id=?)",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ],
+      "paymentQueue": [
+        "SCAN p",
+        "SEARCH u USING INDEX sqlite_autoindex_user_1 (id=?)",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ],
+      "history": [
+        "SEARCH calls USING INDEX calls_user (user_id=?)"
+      ],
+      "quota": [
+        "SEARCH calls USING COVERING INDEX sponsored_attempts (user_id=?)"
+      ],
+      "reconciliation": [
+        "CO-ROUTINE discrepancies",
+        "COMPOUND QUERY",
+        "LEFT-MOST SUBQUERY",
+        "CO-ROUTINE missing",
+        "MERGE (EXCEPT)",
+        "LEFT",
+        "CO-ROUTINE expected_entries",
+        "COMPOUND QUERY",
+        "LEFT-MOST SUBQUERY",
+        "SEARCH payments USING INDEX payments_queue (state=?)",
+        "UNION ALL",
+        "SCAN calls",
+        "UNION ALL",
+        "SCAN calls",
+        "UNION ALL",
+        "SCAN calls",
+        "SCAN expected_entries",
+        "USE TEMP B-TREE FOR ORDER BY",
+        "RIGHT",
+        "SCAN ledger USING INDEX ledger_user",
+        "USE TEMP B-TREE FOR LAST 5 TERMS OF ORDER BY",
+        "SCAN missing",
+        "UNION ALL",
+        "CO-ROUTINE extra",
+        "MERGE (EXCEPT)",
+        "LEFT",
+        "SCAN ledger USING INDEX ledger_user",
+        "USE TEMP B-TREE FOR LAST 5 TERMS OF ORDER BY",
+        "RIGHT",
+        "CO-ROUTINE expected_entries",
+        "COMPOUND QUERY",
+        "LEFT-MOST SUBQUERY",
+        "SEARCH payments USING INDEX payments_queue (state=?)",
+        "UNION ALL",
+        "SCAN calls",
+        "UNION ALL",
+        "SCAN calls",
+        "UNION ALL",
+        "SCAN calls",
+        "SCAN expected_entries",
+        "USE TEMP B-TREE FOR ORDER BY",
+        "SCAN extra",
+        "UNION ALL",
+        "MATERIALIZE balances",
+        "SCAN ledger USING INDEX ledger_user",
+        "USE TEMP B-TREE FOR GROUP BY",
+        "SCAN b",
+        "SEARCH w USING INDEX sqlite_autoindex_wallets_1 (user_id=? AND currency=?) LEFT-JOIN",
+        "RIGHT-JOIN wallets",
+        "SCAN w",
+        "UNION ALL",
+        "SEARCH calls USING INDEX calls_reserved (created_at<?)",
+        "SCAN discrepancies"
+      ]
+    }
+  },
+  "previousReleaseOnly": {
+    "checked": "2026-12-17T13:00:55.384Z",
+    "matrix": {
+      "environment": "Miniflare, two isolated ledgers, simulated provider",
+      "calls": 1931,
+      "seen": 1931,
+      "posts": 966,
+      "gets": 965,
+      "discrepancies": 0
+    },
+    "requests": [
+      {
+        "status": 200,
+        "slug": "try-google",
+        "method": "GET",
+        "charged": 1,
+        "records": 7
+      },
+      {
+        "status": 502,
+        "slug": "try-github-com-8c3afaf3d274",
+        "method": "POST",
+        "charged": 0
+      },
+      {
+        "status": 200,
+        "slug": "try-amazon-com-cce8e72b4996",
+        "method": "POST",
+        "charged": 1,
+        "records": 1
+      },
+      {
+        "status": 200,
+        "slug": "try-github-com-8c3afaf3d274",
+        "method": "POST",
+        "charged": 1,
+        "records": 1
+      }
+    ],
+    "ubuntu": 39
+  },
+  "currentRun": {
+    "build": "existing local Worker build, no new deployment",
+    "typecheck": "pass",
+    "command": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "fullDelay": false,
+    "results": [
+      "ℹ tests 39",
+      "ℹ suites 0",
+      "ℹ pass 39",
+      "ℹ fail 0",
+      "ℹ cancelled 0",
+      "ℹ skipped 0",
+      "ℹ todo 0",
+      "ℹ duration_ms 71128.419"
+    ],
+    "chromium": 8
+  }
+}
