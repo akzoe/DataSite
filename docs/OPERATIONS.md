@@ -9,8 +9,9 @@
 ## 访问和密钥
 
 - 运营人员在测试站点使用本机 `.operator.local` 内的邮箱和登录密钥登录，再打开「运营管理」。该文件只允许当前用户读取。运营身份绑定数据库用户 ID。注册不会自动获得运营权限。
-- `.deployment.local` 保存原始 AUTH_SECRET 和 DATA_KEY。`.validation.local` 只供专用测试客户使用。三份文件都应保持 0600 权限，单独保管加密备份。禁止提交、贴到日志、给浏览器脚本打包或送往 Ubuntu。生产密钥不写入开发环境。
+- `.deployment.local` 保存 AUTH_SECRET、DATA_KEY 和 BRIGHTDATA_API_KEY。`.validation.local` 只供专用测试客户使用。三份文件都应保持 0600 权限，单独保管加密备份。禁止提交、贴到日志、给浏览器脚本打包或送往 Ubuntu。生产密钥不写入开发环境。
 - AUTH_SECRET 用于登录密钥校验和会话保护。更换它会破坏现有登录校验。DATA_KEY 用于 AES-GCM 加密上游密钥和短期结果。丢失它可能导致已有记录无法解密。切勿直接重新生成或覆盖。
+- Bright Data 的 BRIGHTDATA_API_KEY 仅作为 Worker 机密绑定。通过[只读区域列表](https://docs.brightdata.com/api-reference/account-management-api/get-all-zones)核对 BRIGHTDATA_ZONE 是启用的 serp 类型区域。[SERP API](https://docs.brightdata.com/api-reference/rest-api/serp/serp-api) 需要 POST，现有 GET 数据源不会使用此密钥。不要把它填入试用数据源。
 - 网页注册分两步。先生成登录密钥，客户保存后提交与姓名、邮箱、密钥绑定的签名，才创建账号。确认后断网可用已保存的密钥登录。兼容旧客户端的单步注册仍依赖首次回执。用户登录密钥由服务生成，含 256 位随机数，数据库保留带服务器密钥的校验值。只开放注册、登录和退出三个入口。禁止开放通用密码接口或允许自选弱密码。会话期限为一天。API 密钥与登录密钥分离，按用户和币种授权，最多 12 把有效密钥。撤销会阻止新请求。
 - 本站已完成初始化。`npm run setup` 只配置本地开发环境。已有部署不得重建绑定或重复初始化运营人员。备份缺失时先保护现有账户，不可凭未验证邮箱授予权限。
 
@@ -52,7 +53,7 @@ node scripts/check-config.mjs no
 cf deploy --prebuilt --no-provision --secrets-file .deployment.local --dry-run
 ```
 
-本版本依赖 [0005](../migrations/0005_trial_feedback.sql) 和 [0006](../migrations/0006_trial_window.sql)。应用 0006 即开始计时，准备好发布后再执行。发布前核对迁移清单。若有待应用迁移，先审查向后兼容性和停机风险，再用 `cf d1 migrations apply "$DB_ID"` 应用。当前是测试发布，检查脚本期望值为 no。仅当正式前提均已满足并构建正式产物时才改用 yes。发布前核对 Worker 名、D1、正式开关、两个机密绑定和定时任务。不要在未准备好接受流量的版本上发布。
+本版本依赖 [0005](../migrations/0005_trial_feedback.sql) 和 [0006](../migrations/0006_trial_window.sql)。应用 0006 即开始计时，准备好发布后再执行。发布前核对迁移清单。若有待应用迁移，先审查向后兼容性和停机风险，再用 `cf d1 migrations apply "$DB_ID"` 应用。当前是测试发布，检查脚本期望值为 no。仅当正式前提均已满足并构建正式产物时才改用 yes。发布前核对 Worker 名、D1、正式开关、三个机密绑定和 SERP 区域及定时任务。不要在未准备好接受流量的版本上发布。
 
 ```sh
 node scripts/check-release.mjs --preflight no
