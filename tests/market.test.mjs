@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { setup, product } from './fixture.mjs'
-import { offers, publishSql, stage, verifyTrials } from '../scripts/sponsor.mjs'
+import { offers, activate, verifyTrials } from '../scripts/sponsor.mjs'
 import { sponsorship } from '../shared/sponsorship.ts'
 import { scraperFields, parameterIssue } from '../shared/parameters.ts'
 import registry from '../shared/inputs.json' with { type: 'json' }
@@ -10,12 +10,14 @@ import docs from '../src/lib/output-fields.json' with { type: 'json' }
 
 async function storefront(t, provider) {
   const env = await setup(t, { live: false, provider })
-  const publish = async () => {
-    await stage(async (q, params) => (await env.exec(q, ...params)).results)
-    await env.exec(publishSql, 1, sponsorship.points)
-  }
-  await publish()
   const staff = await env.register('operations', true)
+  const publish = () =>
+    activate(async (q, params) => (await env.exec(q, ...params)).results, {
+      actor: staff.id,
+      reason: 'Fixture',
+      previous: 0,
+    })
+  await publish()
   const customer = await env.register('customer')
   await customer.post('/api/me/trial', {}, 201)
   const { key } = await customer.post('/api/me/keys', { currency: 'TST', label: 'Demo' }, 201)
@@ -228,8 +230,16 @@ test('Order history pages, same-second inserts, retained customer results, opera
     assert.equal((await other.post('/api/me/history', { query })).items.length, 0)
     assert.equal((await staff.post('/api/ops/history', { query })).items[0].id, receipt.requestId)
   }
+  const exact = { customer: owner.id, unit: 'TST', query: nonce }
+  assert.equal((await staff.post('/api/ops/history', exact)).items[0].id, receipt.requestId)
+  assert.equal((await staff.post('/api/ops/history', { ...exact, unit: 'USD' })).items.length, 0)
+  assert.equal((await staff.post('/api/ops/history', { ...exact, customer: other.id })).items.length, 0)
+  await other.post('/api/me/history', exact, 400)
   for (const query of [key.slice(0, 14), owner.email, owner.id, 'places']) {
     assert.ok((await staff.post('/api/ops/history', { query })).items.length)
+    assert.ok(
+      (await staff.post('/api/ops/history', { query, customer: owner.id, unit: 'TST' })).items.length,
+    )
   }
   assert.deepEqual(await owner.get(detail + '/result'), receipt)
   await exec(
@@ -277,8 +287,12 @@ test('Every listed trial route works with the defined inputs against an isolated
   }
   for (let start = 0; start < offers.length; start += sponsorship.total) {
     const { exec, first, register, client } = await setup(t, { live: false, provider })
-    await stage(async (q, params) => (await exec(q, ...params)).results)
-    await exec(publishSql, 1, 1)
+    const admin = await register('publisher', true)
+    await activate(async (q, params) => (await exec(q, ...params)).results, {
+      actor: admin.id,
+      reason: 'Matrix',
+      previous: 0,
+    })
     const batch = offers.slice(start, start + sponsorship.total)
     for (let i = 0; i < batch.length; i += sponsorship.perAccount) {
       const user = await register('matrix' + i)

@@ -7,7 +7,8 @@ export type Status = {
 }
 export type Catalog = Status & {
   products: Product[]
-  trials: { slug: string; directoryId: string; price: number; enabled: number }[]
+  release: string | null
+  trials: { slug: string; contract: string; directoryId: string; price: number; enabled: number }[]
 }
 export type Product = {
   slug: string
@@ -21,6 +22,7 @@ export type Product = {
   field: string
   directoryId?: string | null
   official?: string | null
+  contract?: string
   published?: number
   unavailable?: boolean
 }
@@ -54,6 +56,10 @@ export type Call = {
   state: string
   slug: string
   price: number
+  sent_at?: number
+  upstream_status?: number
+  release?: string
+  contract: string
   failure?: string
   charged: number
   title: string
@@ -82,7 +88,10 @@ export type Profile = {
   canRequestTransfer: boolean
   sponsoredUsed: number
   trialClaimed: boolean
+  restricted: boolean
   trialFeedback: boolean
+  directoryFeedback: boolean
+  observing: boolean
   member: {
     id: string
     name: string
@@ -96,7 +105,7 @@ export type Profile = {
   payments: Deposit[]
   calls: Call[]
   ledger: Entry[]
-  next: Record<'calls' | 'payments' | 'ledger', Cursor>
+  next: Record<'keys' | 'calls' | 'payments' | 'ledger', Cursor>
   settings: { instructions: string; currency: string } | null
 }
 export type DirectoryItem = { id: string; name: string; parameter: string | null }
@@ -155,7 +164,9 @@ export type Reconciliation = {
     successes: number
     released: number
   }[]
-  issues: { reason: string; event_id: string | null; user_id: string; currency: string }[]
+  next: Cursor
+  holds: Page<Operations['holds'][number]>
+  issues: { id: string; reason: string; event_id: string | null; user_id: string; currency: string }[]
 }
 
 export const messages: Record<string, string> = {
@@ -163,7 +174,7 @@ export const messages: Record<string, string> = {
   verification_pending: '申请正在处理，请在 30 分钟后再试。',
   invalid_proof: '确认已失效，请重新生成密钥。',
   recovery_invalid: '邮箱或恢复密钥有误，或恢复密钥已使用。',
-  staff_unchanged: '请核对账号 ID、已验证邮箱和当前角色。管理员不可在此变更。',
+  staff_unchanged: '请核对客户 ID、已验证邮箱与当前角色。已暂停调用的客户需先恢复，管理员不可在此变更。',
   order_not_found: '未找到这笔订单，请核对编号和当前账号。',
   no_saved_result: '这笔订单没有可取回的结果。',
   source_denied: '数据源未授权这次查询。请联系支持并提供订单编号。',
@@ -197,6 +208,8 @@ export const messages: Record<string, string> = {
   invalid_nonce: '请求编号须为 8 至 96 位字母、数字或 ._:-。',
   invalid_input: '请检查输入格式和长度。',
   invalid_json: '请提供有效的 JSON。',
+  cost_conflict: '请刷新后核对订单、成本版本和账单行号。每个行号只能对应一笔订单。',
+  account_paused: '账号已暂停新调用。已有订单仍可查询，请联系支持。',
   invalid_login: '邮箱或登录密钥有误。',
   registration_failed: '无法注册，请检查邮箱或使用已有账号登录。',
   auth_unavailable: '登录服务暂不可用，请稍后重试。',
@@ -204,7 +217,7 @@ export const messages: Record<string, string> = {
   operator_required: '此操作需要运营权限。',
   origin_required: '请在本站完成操作。',
   rate_limited: '请求太频繁，请稍后重试。',
-  feedback_unavailable: '本次调查仅向成功试用过公开接口的客户开放。',
+  feedback_unavailable: '本次调查仅向调查期内成功试用过对应接口的客户开放。',
   feedback_changed: '账号或答案已更新，请刷新后重新打开调查。',
   trial_claimed: '本账号已领取测试点。',
   invalid_api_key: 'API 密钥无效或已撤销。',

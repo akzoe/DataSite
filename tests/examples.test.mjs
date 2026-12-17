@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { setup } from './fixture.mjs'
-import { stage, publishSql } from '../scripts/sponsor.mjs'
+import { activate } from '../scripts/sponsor.mjs'
 import { requestExample } from '../src/lib/examples.ts'
 
 const execute = promisify(execFile)
@@ -26,9 +26,12 @@ test('Copied examples execute in all three runtimes over GET and POST with exact
       return R.json({ organic: [{ title: 'example' }] })
     },
   })
-  await stage(async (q, v) => (await exec(q, ...v)).results)
-  await exec(publishSql, 1, 1)
   const admin = await register('staff', true)
+  await activate(async (q, v) => (await exec(q, ...v)).results, {
+    actor: admin.id,
+    reason: 'Fixture',
+    previous: 0,
+  })
   const { id: sourceId } = await admin.post(
     '/api/ops/sources',
     {

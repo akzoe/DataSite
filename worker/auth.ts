@@ -150,6 +150,8 @@ export const operatorOnly = createMiddleware<Site>(async (c, next) => {
       trials: 'products',
       metrics: 'metrics',
       inbox: 'inbox',
+      customers: 'customers',
+      costs: 'costs',
     }
     if (
       root &&

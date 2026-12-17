@@ -9,6 +9,7 @@ import {
   Problem,
   requireEnabled,
   type Ctx,
+  type Dispatch,
   digest,
   fail,
   nonce,
@@ -65,7 +66,7 @@ export function destination(env: Env, raw: string) {
   return url
 }
 
-async function upstream(env: Env, source: Source, value: string | undefined) {
+async function upstream(env: Env, source: Source, value: string | undefined, trace: Dispatch) {
   const url = destination(env, source.url)
   if (source.method === 'GET' && source.parameter && value) url.searchParams.set(source.parameter, value)
   const headers = new Headers({ Accept: 'application/json', 'User-Agent': 'DataSite/1' })
@@ -76,6 +77,7 @@ async function upstream(env: Env, source: Source, value: string | undefined) {
   }
   const post = source.method === 'POST'
   if (post) headers.set('Content-Type', 'application/json')
+  trace.sentAt = Math.floor(Date.now() / 1000)
   const response = await fetch(url, {
     method: source.method,
     body: post ? JSON.stringify(source.parameter ? { [source.parameter]: value } : {}) : undefined,
@@ -83,6 +85,7 @@ async function upstream(env: Env, source: Source, value: string | undefined) {
     redirect: 'manual',
     signal: AbortSignal.timeout(8000),
   })
+  trace.status = response.status
   if (
     response.status !== 200 ||
     !/^(application\/(?:[\w.-]+\+)?json)(?:\s*;|$)/i.test(response.headers.get('Content-Type') ?? '')
@@ -162,9 +165,9 @@ export async function consume(c: Ctx) {
   const db = c.env.DB
   const credential = await sql(
     db,
-    'SELECT id,user_id,currency FROM api_keys WHERE digest=? AND revoked_at IS NULL',
+    'SELECT id,user_id,currency,EXISTS(SELECT 1 FROM call_restrictions WHERE user_id=k.user_id) AS restricted FROM api_keys k WHERE digest=? AND revoked_at IS NULL',
     digest(key),
-  ).first<{ id: string; user_id: string; currency: string }>()
+  ).first<{ id: string; user_id: string; currency: string; restricted: number }>()
   if (!credential) fail(401, 'invalid_api_key')
   const { user_id: uid, currency: unit, id: kid } = credential
   const product = slug.parse(c.req.param('slug'))
@@ -189,6 +192,7 @@ export async function consume(c: Ctx) {
   }
   const previous = await existing()
   if (previous) return replay(previous)
+  if (credential.restricted) fail(403, 'account_paused')
   requireEnabled(c.env, unit)
   const source = await sql(
     db,
@@ -219,7 +223,7 @@ export async function consume(c: Ctx) {
     fail(409, 'configuration_changed')
   const deliver = directoryId
     ? prepareBright(c.env, directoryId, input.value, source.url)
-    : () => upstream(c.env, source, input.value)
+    : (trace: Dispatch) => upstream(c.env, source, input.value, trace)
   const id = uuid()
   // The insert, balance guard and ledger trigger run inside one SQLite write transaction.
   const reserved = await sql(
@@ -229,6 +233,7 @@ export async function consume(c: Ctx) {
       JOIN api_keys k ON k.id=? AND k.currency=p.currency
       JOIN wallets w ON w.currency=p.currency AND w.user_id=k.user_id
     WHERE p.slug=? AND p.source_id=? AND p.price=? AND p.published=1 AND k.revoked_at IS NULL
+      AND NOT EXISTS(SELECT 1 FROM call_restrictions WHERE user_id=k.user_id)
       AND w.available>=p.price AND k.user_id=? AND (p.currency='TST' OR
         EXISTS(SELECT 1 FROM settings WHERE currency=p.currency AND active=1))
       AND (?=0 OR (
@@ -252,6 +257,8 @@ export async function consume(c: Ctx) {
   if (!reserved) {
     const winner = await existing()
     if (winner) return replay(winner)
+    if (await sql(db, 'SELECT 1 FROM call_restrictions WHERE user_id=?', uid).first())
+      fail(403, 'account_paused')
     const funds = await sql(
       db,
       'SELECT available FROM wallets WHERE user_id=? AND currency=?',
@@ -272,9 +279,10 @@ export async function consume(c: Ctx) {
   }
   let sealed: string | null = null
   let failure: string | null = null
+  const trace: Dispatch = { sentAt: null, status: null }
   let delivered = false
   try {
-    const raw = await deliver()
+    const raw = await deliver(trace)
     delivered = true
     const receipt = {
       requestId: id,
@@ -305,12 +313,14 @@ export async function consume(c: Ctx) {
   // A failed acknowledgement is ambiguous. Only the stored transition may decide the outcome.
   const updated = await sql(
     db,
-    `UPDATE calls SET state=?,finished_at=unixepoch(),result=?,failure=?
+    `UPDATE calls SET state=?,finished_at=unixepoch(),result=?,failure=?,sent_at=?,upstream_status=?
     WHERE id=? AND state='reserved' AND created_at>unixepoch()-120
     RETURNING id,currency,price,state,fingerprint,failure,sponsored,result`,
     sealed ? 'succeeded' : 'released',
     sealed,
     failure,
+    trace.sentAt,
+    trace.status,
     id,
   ).first<Order>()
   // A sweeper may have won the race, or the hold may have just expired.

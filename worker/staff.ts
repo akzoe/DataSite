@@ -28,13 +28,15 @@ staff.post('/staff', async (c) => {
   const uid = c.var.member.id,
     db = c.env.DB
   if (id === uid) fail(403, 'operator_required')
+  const previous = await sql(db, 'SELECT role FROM operators WHERE user_id=?', id).first<string>('role')
   const change =
     role === 'remove'
       ? sql(
           db,
-          `DELETE FROM operators WHERE user_id=? AND role<>'admin'
+          `DELETE FROM operators WHERE user_id=? AND role<>'admin' AND role=?
        AND EXISTS(SELECT 1 FROM user WHERE id=? AND email=?) RETURNING user_id`,
           id,
+          previous,
           id,
           email.toLowerCase(),
         )
@@ -42,11 +44,14 @@ staff.post('/staff', async (c) => {
           db,
           `INSERT INTO operators(user_id,role)
        SELECT id,? FROM user WHERE id=? AND email=? AND email_verified=1
+       AND NOT EXISTS(SELECT 1 FROM call_restrictions WHERE user_id=user.id)
+       AND (SELECT role FROM operators WHERE user_id=user.id) IS ?
        ON CONFLICT(user_id) DO UPDATE SET role=excluded.role WHERE role<>'admin' AND role<>excluded.role
        RETURNING user_id`,
           role,
           id,
           email.toLowerCase(),
+          previous,
         )
   const [saved] = await db.batch([
     change,
@@ -55,7 +60,12 @@ staff.post('/staff', async (c) => {
       `INSERT INTO audit(user_id,action,subject,details) SELECT ?,'role_changed',?,? WHERE changes()=1`,
       uid,
       id,
-      JSON.stringify({ role, reason }),
+      JSON.stringify({
+        role,
+        reason,
+        from: previous ?? 'customer',
+        to: role === 'remove' ? 'customer' : role,
+      }),
     ),
   ])
   if (!saved.results.length) fail(409, 'staff_unchanged')
@@ -91,20 +101,21 @@ staff.get('/metrics', async (c) => {
   // UTC days, limited to seven. No queries, credentials, contact details or payloads.
   const results = await c.env.DB.prepare(
     `WITH traffic AS (
-    SELECT slug,count(*) AS accepted,sum(sponsored) AS attempts,
+    SELECT slug,count(*) AS accepted,sum(sponsored) AS attempts,count(sent_at) AS submitted,
       sum(state='reserved') AS pending,sum(state='succeeded') AS successes,
       sum(state='released') AS failed,sum(CASE WHEN state='released' THEN price ELSE 0 END) AS returned,
-      sum(finished_at-created_at) AS duration,
+      sum(finished_at-c.created_at) AS duration,
       sum(failure='source_denied') AS denied,sum(failure IN ('expired_hold','upstream_timeout')) AS timed_out,
       sum(failure='no_results') AS empty,sum(failure='invalid_payload') AS invalid,
-      sum(failure='source_rejected') AS refused,sum(failure='source_busy') AS busy
-    FROM calls WHERE created_at>=(unixepoch()/86400-6)*86400 GROUP BY slug
+      sum(failure='source_rejected') AS refused,sum(failure='source_busy') AS busy,
+      count(r.seq) AS known,sum(r.usd_micros) AS micros
+    FROM calls c LEFT JOIN current_costs r ON r.call_id=c.id WHERE c.created_at>=(unixepoch()/86400-6)*86400 GROUP BY slug
   ), invalids AS (
     SELECT slug,sum(rejected) AS rejected FROM input_rejections WHERE day>=unixepoch()/86400-6 GROUP BY slug
   )
-  SELECT p.slug,coalesce(p.target,s.hostname) AS site,p.currency,t.accepted,t.attempts,t.pending,t.successes,
-    t.failed,t.returned,t.duration,t.denied,t.timed_out,t.empty,t.invalid,t.refused,t.busy,i.rejected
-    FROM product_targets p JOIN sources s ON s.id=p.source_id LEFT JOIN traffic t ON t.slug=p.slug
+  SELECT p.slug,p.site,p.currency,t.accepted,t.attempts,t.submitted,t.pending,t.successes,
+    t.failed,t.returned,t.duration,t.denied,t.timed_out,t.empty,t.invalid,t.refused,t.busy,i.rejected,t.known,t.micros
+    FROM api_operations p LEFT JOIN traffic t ON t.slug=p.slug
     LEFT JOIN invalids i ON i.slug=p.slug WHERE t.accepted IS NOT NULL OR i.rejected IS NOT NULL
     ORDER BY t.failed DESC,t.accepted DESC,p.slug`,
   ).all()

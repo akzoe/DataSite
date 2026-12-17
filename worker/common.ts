@@ -5,6 +5,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { z } from 'zod'
 
 import type { Role } from '../shared/roles'
+export type Dispatch = { sentAt: number | null; status: number | null }
 export type Member = {
   role: Role | null
   emailVerified: boolean

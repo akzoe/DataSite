@@ -9,6 +9,10 @@ export const sections = {
   'ops/orders': ['support', 'finance'],
   'ops/metrics': ['catalog'],
   'ops/staff': [],
+  'ops/customers': ['support', 'finance'],
+  'ops/costs': ['finance'],
+  'ops/audit': [],
+  'ops/demand': [],
 } satisfies Record<string, Role[]>
 export function permitted(role: Role | null, path: string) {
   return !!role && (role === 'admin' || (sections as Record<string, Role[]>)[path]?.includes(role))

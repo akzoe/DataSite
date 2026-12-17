@@ -1,3 +1,4 @@
+import { Statement } from '@/components/Statement'
 import { Account, Rotate } from '@/components/Account'
 import { Ledger, OrderSearch, Paged } from './Orders'
 import { quotaInfo, type Actions } from '@/lib/market'
@@ -98,6 +99,14 @@ export function Dashboard({
           </button>
         }
       />
+      {profile.restricted && (
+        <p role="alert" className="text-sm text-amber-900">
+          账号已暂停新调用。已有订单仍可查询。
+          <a className="underline" href="/#contact">
+            联系支持
+          </a>
+        </p>
+      )}
       {notice && (
         <div
           role="status"
@@ -200,37 +209,50 @@ export function Dashboard({
         }
       >
         {keys.length ? (
-          <Table head={['名称', '密钥前缀', '币种', '调用次数', '最近使用', '创建时间', '状态', '操作']}>
-            {keys.map((k) => (
-              <tr key={k.id}>
-                <td>{k.label}</td>
-                <td>
-                  <code>{k.prefix}…</code>
-                </td>
-                <td>{currencyName(k.currency)}</td>
-                <td>{k.calls}</td>
-                <td>{k.last_used ? when(k.last_used) : '—'}</td>
-                <td>{when(k.created_at)}</td>
-                <td>{k.revoked_at ? '已撤销' : '有效'}</td>
-                <td>
-                  {!k.revoked_at && (
-                    <>
-                      <button className="btn btn-link btn-sm" onClick={() => rotate(k)}>
-                        轮换
-                      </button>
-                      <button className="btn btn-ghost btn-sm text-red-700" onClick={() => set(k)}>
-                        撤销
-                      </button>
-                    </>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </Table>
+          <Paged
+            first={{ items: keys, next: profile.next.keys }}
+            key={keys[0].id + keys.filter((k) => !k.revoked_at).length}
+            load={(after) => api('/api/me/history', { kind: 'keys', after })}
+          >
+            {(rows) => (
+              <Table
+                head={['名称', '密钥前缀', '币种', '调用次数', '最近使用', '创建时间', '状态', '操作']}
+              >
+                {rows.map((k) => (
+                  <tr key={k.id}>
+                    <td>{k.label}</td>
+                    <td>
+                      <code>{k.prefix}…</code>
+                    </td>
+                    <td>{currencyName(k.currency)}</td>
+                    <td>{k.calls}</td>
+                    <td>{k.last_used ? when(k.last_used) : '—'}</td>
+                    <td>{when(k.created_at)}</td>
+                    <td>{k.revoked_at ? '已撤销' : '有效'}</td>
+                    <td>
+                      {!k.revoked_at && (
+                        <>
+                          <button className="btn btn-link btn-sm" onClick={() => rotate(k)}>
+                            轮换
+                          </button>
+                          <button className="btn btn-ghost btn-sm text-red-700" onClick={() => set(k)}>
+                            撤销
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </Paged>
         ) : (
           <Empty>还没有密钥。创建一把密钥后，即可从目录试用接口。</Empty>
         )}
       </Panel>
+      {profile.directoryFeedback && (
+        <TrialFeedback directory key={'directory-' + member.id} account={member.id} />
+      )}
       {profile.trialFeedback && <TrialFeedback key={member.id} account={member.id} />}
       <section className="overflow-hidden rounded-xl border bg-white">
         <h2 className="sr-only">交易明细</h2>
@@ -248,6 +270,12 @@ export function Dashboard({
             </button>
           ))}
         </div>
+        {tab === '用量与账单' && (
+          <Statement
+            key={ledger[0]?.seq}
+            units={[...new Set([...currencies, ...wallets.map((w) => w.currency)])]}
+          />
+        )}
         {tab === '账号与安全' && <Account member={member} refresh={refresh} />}
         {tab === '调用记录' && <OrderSearch first={{ items: calls, next: profile.next.calls }} />}
         {tab === '账本流水' &&

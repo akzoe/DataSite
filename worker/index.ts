@@ -1,3 +1,4 @@
+import { reports } from './reports'
 import { staff } from './staff'
 import { account, restore } from './account'
 import { Hono } from 'hono'
@@ -35,7 +36,9 @@ app.get('/api/health', async (c) => {
         EXISTS(SELECT 1 FROM trial_window WHERE id=1) AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='view' AND name='available_products')
         AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='trial_get_only')
         AND (SELECT count(*) FROM sqlite_schema WHERE name IN
-          ('email_requests','input_rejections','recovery_keys','trial_pauses','contact_messages','trial_feedback','trial_audience','trial_feeds','trial_products','trial_calls','trial_eligible'))=11`,
+          ('email_requests','input_rejections','recovery_keys','trial_pauses','contact_messages','trial_feedback','trial_audience','trial_feeds','trial_products','trial_calls','trial_eligible',
+           'cost_records','current_costs','call_restrictions','api_operations','order_versions','order_snapshot','catalog_switches',
+           'switch_catalog','directory_eligible','interest_events','offer_demand','directory_feedback'))=23`,
     ).first())
   )
   return c.json({ ready }, ready ? 200 : 503)
@@ -56,6 +59,7 @@ app.post('/api/ops/inbox', inbox)
 app.post('/api/ops/inbox/:id', handleContact)
 app.route('/api/ops', ops)
 app.route('/api/ops', staff)
+app.route('/api/ops', reports)
 app.on(['GET', 'POST'], '/v1/:slug', consume)
 app.notFound((c) => c.json({ error: 'not_found' }, 404))
 app.onError((e, c) => {

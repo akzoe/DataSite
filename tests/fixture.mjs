@@ -93,7 +93,7 @@ export async function setup(t, { live = true, browser = false, feeds = new Map()
   for (const name of readdirSync('migrations').sort()) {
     const statements = readFileSync('migrations/' + name, 'utf8')
       .trim()
-      .split(/;\s*\n(?=ALTER TABLE |CREATE |INSERT INTO settings|INSERT INTO trial_window)/)
+      .split(/;\s*\n(?=ALTER TABLE |CREATE |INSERT INTO )/)
     await db.batch(statements.map((s) => db.prepare(s)))
   }
   const first = (q, ...args) =>

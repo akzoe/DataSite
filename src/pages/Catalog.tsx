@@ -385,12 +385,11 @@ export function OperationList({ site, active }: { site: Group; active?: Operatio
                 <a
                   href={op.href}
                   key={op.href}
-                  aria-current={op === active ? 'page' : undefined}
+                  aria-current={active && op.offers.includes(active.product) ? 'page' : undefined}
                   className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-lg border px-3 py-2 text-sm wrap-anywhere text-slate-700 hover:border-teal-700 hover:text-teal-800 aria-[current=page]:border-teal-800 aria-[current=page]:bg-teal-800 aria-[current=page]:text-white"
                 >
                   {tool ? op.title : op.method}
-                  {group.items.filter((i) => i.id === op.id).length > 1 &&
-                    (op.product.currency === 'TST' ? ' · 试用' : ' · ' + op.product.currency)}
+                  {op.offers.length > 1 && ' · ' + op.offers.length + ' 种报价'}
                   {op.product.unavailable && (op.product.slug ? ' · 已暂停' : ' · 仅展示')}
                   {!active && <ArrowRight className="size-4 shrink-0" />}
                 </a>

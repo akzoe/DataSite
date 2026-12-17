@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
-import { api, amount, describe, str, when, type Page } from '@/lib/api'
+import { useRecords } from './useRecords'
+import { useState } from 'react'
+import { api, amount, str, when, type Page } from '@/lib/api'
 import { orderUrl } from '@/lib/navigation'
-import { CopyValue, Empty, Feedback, Field, Form, Modal, Panel, Table } from './shared'
+import { CopyValue, Empty, Field, Form, Modal, Panel, Table } from './shared'
 import { roles, type Role } from '../../shared/roles'
 import { Paged } from '@/pages/Orders'
 
@@ -24,35 +25,6 @@ type Team = {
 }
 const cases = '/api/ops/inbox'
 
-function useRecords<T>(path: string, body?: object) {
-  const [data, set] = useState<T>()
-  const [error, warn] = useState('')
-  const [version, change] = useState(0)
-  useEffect(() => {
-    let active = true
-    set(undefined)
-    warn('')
-    api<T>(path, body).then(
-      (r) => {
-        if (active) set(r)
-      },
-      (err) => {
-        if (active) warn(describe(err))
-      },
-    )
-    return () => {
-      active = false
-    }
-  }, [path, body, version])
-  const status = error ? (
-    <Feedback error={error} />
-  ) : !data ? (
-    <p className="guide p-5" role="status">
-      加载中…
-    </p>
-  ) : null
-  return { data, status, reload: () => change((n) => n + 1) }
-}
 export function Inbox({ memberId }: { memberId: string }) {
   const [filter, apply] = useState({ state: 'open', query: '' })
   const { data, status, reload } = useRecords<Page<Ticket>>(cases, filter)
@@ -250,7 +222,11 @@ export function TeamPanel({ memberId }: { memberId: string }) {
   )
 }
 
+export const usdCost = (micros: number) => (micros / 1000000).toFixed(6) + ' USD'
 const counts = [
+  'known',
+  'micros',
+  'submitted',
   'accepted',
   'attempts',
   'pending',
@@ -318,7 +294,7 @@ export function Metrics() {
           />
         </div>
         <p className="guide">
-          成功率按已结算订单计算，耗时取受理至结算的秒级时间差。参数拦截仅统计通过鉴权后未通过字段校验的请求。上游成本未取得。
+          成功率按已结算订单计算，耗时取受理至结算的秒级时间差。参数拦截仅统计通过鉴权后未通过字段校验的请求。已发出只计有发送记录的订单，不含轮询。上游成本仅合计已核对的账单行，括号内为已核对笔数与结算笔数。
         </p>
       </div>
       {status}
@@ -334,8 +310,9 @@ export function Metrics() {
                 '受理 / 处理中',
                 '成功率',
                 '平均耗时',
-                '占用次数',
+                '已发出 / 占用试用',
                 '退回金额',
+                '上游成本',
                 '失败原因',
               ]}
             >
@@ -367,8 +344,13 @@ export function Metrics() {
                     </td>
                     <td>{settled ? ((r.successes / settled) * 100).toFixed(1) + '%' : '—'}</td>
                     <td>{settled ? (r.duration / settled).toFixed(1) + ' 秒' : '—'}</td>
-                    <td>{r.attempts ?? 0}</td>
+                    <td>
+                      {r.submitted ?? 0} / {r.attempts ?? 0}
+                    </td>
                     <td>{amount(r.returned ?? 0, r.currency)}</td>
+                    <td>
+                      {r.known ? usdCost(r.micros) + ' (' + r.known + '/' + settled + ')' : '未取得'}
+                    </td>
                     <td>
                       {reasons
                         .filter(([, n]) => n)

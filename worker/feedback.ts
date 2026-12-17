@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { body, type Ctx, fail, sql } from './common'
 
-const offer = z.literal('usd-cent-1000-v1')
+const offer = z.enum(['usd-cent-1000-v1', 'directory-usd-3-v1'])
 const account = z.string().min(1).max(128)
 const input = z.union([
   z.strictObject({ offer, account }),
@@ -19,12 +19,13 @@ export async function feedback(c: Ctx) {
   const db = c.env.DB
   const id = c.var.member.id
   if (id !== data.account) fail(409, 'feedback_changed')
-  const eligible = 'SELECT user_id FROM trial_eligible WHERE user_id=?'
+  const kind = data.offer === 'directory-usd-3-v1' ? 'directory' : 'trial'
+  const eligible = `SELECT user_id FROM ${kind}_eligible WHERE user_id=? AND (SELECT active FROM settings)=0`
   const write =
     'choice' in data
       ? sql(
           db,
-          `UPDATE trial_feedback SET choice=?, answered_at=CASE WHEN ? IS NOT NULL THEN unixepoch() END,
+          `UPDATE ${kind}_feedback SET choice=?, answered_at=CASE WHEN ? IS NOT NULL THEN unixepoch() END,
         revision=revision+1 WHERE user_id IN (${eligible}) AND offer=? AND revision=? AND choice IS NOT ?`,
           data.choice,
           data.choice,
@@ -35,7 +36,7 @@ export async function feedback(c: Ctx) {
         )
       : sql(
           db,
-          `INSERT INTO trial_feedback(user_id,offer) SELECT user_id,? FROM (${eligible})
+          `INSERT INTO ${kind}_feedback(user_id,offer) SELECT user_id,? FROM (${eligible})
         WHERE 1 ON CONFLICT(user_id) DO NOTHING`,
           data.offer,
           id,
@@ -44,7 +45,7 @@ export async function feedback(c: Ctx) {
     write,
     sql(
       db,
-      `SELECT choice,revision FROM trial_feedback WHERE user_id IN (${eligible}) AND offer=?`,
+      `SELECT choice,revision FROM ${kind}_feedback WHERE user_id IN (${eligible}) AND offer=?`,
       id,
       data.offer,
     ),

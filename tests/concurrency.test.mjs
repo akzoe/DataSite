@@ -277,7 +277,24 @@ test('A backlog of 105 expired holds drains in two batches without touching fres
     (SELECT count(*) FROM calls WHERE state='reserved') reserved,
     (SELECT count(*) FROM ledger WHERE kind='release') released FROM wallets`)
   assert.deepEqual(await check(), { available: 1, held: 106, reserved: 106, released: 0 })
-  assert.equal((await admin.get('/api/ops/reconcile')).more, true)
+  const path = '/api/ops/reconcile'
+  const report = await admin.get(path)
+  assert.equal(report.more, true)
+  for (const [kind, start, total] of [
+    ['issues', { items: report.issues, next: report.next }, 105],
+    ['holds', report.holds, 106],
+  ]) {
+    let page = start
+    const ids = []
+    for (;;) {
+      ids.push(...page.items.map((i) => i.event_id ?? i.id))
+      assert.ok(ids.length <= total)
+      if (!page.next) break
+      page = await admin.post(path, { kind, after: page.next })
+    }
+    assert.equal(new Set(ids).size, total)
+    assert.equal(ids.includes('call-106'), kind === 'holds')
+  }
   assert.deepEqual(await admin.post('/api/ops/recover', {}), { released: 100, pruned: 0, sessions: 1 })
   assert.deepEqual(await check(), { available: 101, held: 6, reserved: 6, released: 100 })
   assert.equal((await admin.get('/api/ops/reconcile')).issues.length, 5)

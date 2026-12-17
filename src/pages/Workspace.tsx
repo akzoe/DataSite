@@ -389,12 +389,28 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
         <div className="min-w-0 space-y-2">
           <h1 className="text-xl font-semibold wrap-anywhere sm:text-3xl">{op.title}</h1>
           <p className="guide wrap-anywhere">{op.description}</p>
+          {op.offers.length > 1 && (
+            <nav aria-label="选择报价" className="flex flex-wrap gap-2">
+              {op.offers.map((offer) => (
+                <a
+                  href={'/apis/' + offer.slug}
+                  key={offer.slug}
+                  aria-current={offer === p ? 'page' : undefined}
+                  className={offer === p ? 'btn btn-sm btn-secondary' : 'btn btn-sm btn-outline'}
+                >
+                  {offer.currency === 'TST' ? '试用' : '按量'} ·{' '}
+                  {offer.unavailable ? '暂停' : amount(offer.price, offer.currency)}
+                </a>
+              ))}
+            </nav>
+          )}
           {p.slug && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="rounded-md bg-teal-50 px-2 py-1 font-mono text-xs font-medium text-teal-800">
                 GET / POST
               </span>
               <code className="break-all">/v1/{p.slug}</code>
+              {p.contract && <span className="text-xs text-slate-500">版本 {p.contract}</span>}
               <CopyValue value={location.origin + '/v1/' + p.slug} label="复制地址" />
             </div>
           )}

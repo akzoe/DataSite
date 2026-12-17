@@ -179,6 +179,13 @@ export function Console({
         <p className="guide">
           {p.slug ? '此接口已暂停，历史结果仍可在控制台取回。' : '此接口暂未开放调用。'}
         </p>
+      ) : profile?.restricted && !pending ? (
+        <p className="guide">
+          账号已暂停新调用。
+          <a className="underline" href="/#dashboard">
+            查看历史订单
+          </a>
+        </p>
       ) : limited && !pending ? (
         <div className="space-y-2 text-sm">
           <p>{limited}。原订单仍可重取结果。</p>

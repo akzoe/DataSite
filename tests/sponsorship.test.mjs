@@ -2,8 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { setup } from './fixture.mjs'
-import { offers, stage, publishSql } from '../scripts/sponsor.mjs'
-import { sponsorship } from '../shared/sponsorship.ts'
+import { offers, stage, activate } from '../scripts/sponsor.mjs'
 
 test('Sponsored trial caps concurrent reservations across products, keys and failures without enabling cash', async (t) => {
   let attempts = 0
@@ -23,7 +22,8 @@ test('Sponsored trial caps concurrent reservations across products, keys and fai
   await stage(run)
   await stage(run)
   assert.equal((await client().get('/api/catalog')).products.length, 0)
-  await exec(publishSql, 1, sponsorship.points)
+  const staff = await register('fund', true)
+  await activate(run, { actor: staff.id, reason: 'Ready', previous: 0 })
   const catalog = await client().get('/api/catalog')
   assert.equal(catalog.products.length, 1931)
   assert.equal(catalog.currency, null)
@@ -67,7 +67,6 @@ test('Sponsored trial caps concurrent reservations across products, keys and fai
   await other.post('/api/me/trial', {}, 201)
   const next = await key(other)
   // Seed historical failures to race for the last shared slot.
-  const staff = await register('fund', true)
   const { id } = await user.post(
     '/api/me/payments',
     { currency: 'TST', amount: 1000, nonce: randomUUID() },
@@ -99,7 +98,7 @@ test('Sponsored trial caps concurrent reservations across products, keys and fai
   assert.equal(attempts, 11)
   assert.equal((await client().get('/api/catalog')).sponsorship.used, 1000)
   assert.equal((await first('SELECT count(*) n FROM discrepancies')).n, 0)
-  await exec(publishSql, 0, sponsorship.points)
+  await staff.post('/api/ops/trials', { scope: 'all', target: '*', paused: true, reason: 'Pause' })
   await call(next, 'paused', 404)
   await call(one, 'hello', 200, nonce)
 })

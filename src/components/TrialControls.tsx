@@ -10,13 +10,19 @@ type Trial = {
   directoryId: string
   published: number
   enabled: number
+  delivered: number
+  contract: string
   item_paused: number
   site_paused: number
   all_paused: number
 }
 type Scope = 'product' | 'site' | 'all'
 type Pause = { scope: Scope; target: string; reason: string; created_at: number }
-type Access = { items: Trial[]; pauses: Pause[] }
+type Access = {
+  items: Trial[]
+  pauses: Pause[]
+  release: { seq: number; version: string; expected: number } | null
+}
 type Change = { scope: Scope; target: string; action: string; paused: boolean; count: number }
 
 export function TrialControls({
@@ -54,6 +60,7 @@ export function TrialControls({
   if (error) return <Feedback error={error} />
   if (!data) return <p role="status">加载试用接口…</p>
   if (!data.items.length) return null
+  const mapped = data.items.filter((i) => i.published)
   const global = data.pauses.some((p) => p.scope === 'all')
   const term = query
     .trim()
@@ -84,7 +91,15 @@ export function TrialControls({
     >
       <div className="space-y-3 px-5 pb-4">
         <p className="text-sm leading-6 text-slate-600">
-          {data.items.filter((i) => i.enabled).length} / {data.items.length} 个已开放 · 全站已用 {used} /{' '}
+          {data.release && (
+            <>
+              目录 #{data.release.seq} · <code>{data.release.version.slice(0, 12)}</code> ·{' '}
+            </>
+          )}
+          已映射 {mapped.length} · 当前版本成功交付过 {mapped.filter((i) => i.delivered).length} · 已暂停{' '}
+          {mapped.filter((i) => !i.enabled).length} · 未发布 {data.items.length - mapped.length}
+          <br />
+          {mapped.filter((i) => i.enabled).length} / {mapped.length} 个已开放 · 全站已用 {used} /{' '}
           {sponsorship.total} 次
         </p>
         <div className="flex flex-wrap items-end gap-3">
@@ -143,7 +158,13 @@ export function TrialControls({
                 </a>
                 <code className="mt-1 block break-all text-slate-500">/v1/{row.slug}</code>
               </td>
-              <td>{row.target}</td>
+              <td>
+                {row.target}
+                <br />
+                <code>{row.contract}</code>
+                <br />
+                {row.delivered ? '有交付记录' : '暂无交付记录'}
+              </td>
               <td>
                 {row.enabled
                   ? '已开放'

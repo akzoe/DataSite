@@ -143,9 +143,10 @@ function valid(data: unknown): data is Record<string, unknown> {
   )
 }
 
-async function run(key: string, plan: Plan, zone: string) {
+async function run(key: string, plan: Plan, zone: string, trace: import('./common').Dispatch) {
   const signal = AbortSignal.timeout(95000)
   async function call(path: string, body?: unknown, output: Output = 'json') {
+    trace.sentAt ??= Math.floor(Date.now() / 1000)
     const response = await fetch(path, {
       method: body ? 'POST' : 'GET',
       headers: {
@@ -156,6 +157,7 @@ async function run(key: string, plan: Plan, zone: string) {
       redirect: 'manual',
       signal,
     })
+    trace.status ??= response.status
     if (response.status !== 200 && response.status !== 202) {
       await response.body?.cancel()
       if (response.status === 401 || response.status === 403) throw Error('source_denied')
@@ -233,5 +235,6 @@ async function run(key: string, plan: Plan, zone: string) {
 export function prepareBright(env: Env, id: string, value: string | undefined, target: string) {
   if (!env.BRIGHTDATA_KEY) fail(503, 'directory_unavailable')
   const plan = prepare(env, id, value ?? '', target)
-  return () => run(env.BRIGHTDATA_KEY, plan, env.BRIGHTDATA_ZONE)
+  return (trace: import('./common').Dispatch) =>
+    run(env.BRIGHTDATA_KEY, plan, env.BRIGHTDATA_ZONE, trace)
 }

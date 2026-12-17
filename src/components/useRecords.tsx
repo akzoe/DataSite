@@ -1,0 +1,39 @@
+import { useEffect, useState } from 'react'
+import { api, describe } from '@/lib/api'
+import { Feedback } from './shared'
+
+// Pair each result with its filters. Never render an earlier page under a new query or column layout.
+export function useRecords<T>(path: string, body?: object) {
+  const [version, change] = useState(0)
+  const [result, set] = useState<{
+    path: string
+    body?: object
+    version: number
+    data?: T
+    error?: string
+  }>()
+  useEffect(() => {
+    let active = true
+    api<T>(path, body).then(
+      (data) => {
+        if (active) set({ path, body, version, data })
+      },
+      (err) => {
+        if (active) set({ path, body, version, error: describe(err) })
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [path, body, version])
+  const current =
+    result?.path === path && result.body === body && result.version === version ? result : undefined
+  const status = current?.error ? (
+    <Feedback error={current.error} />
+  ) : !current ? (
+    <p className="guide p-5" role="status">
+      加载中…
+    </p>
+  ) : null
+  return { data: current?.data, status, reload: () => change((n) => n + 1) }
+}

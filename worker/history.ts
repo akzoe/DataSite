@@ -1,38 +1,29 @@
+import { orderQuery } from './order-query'
 import { z } from 'zod'
-import { body, type Ctx, fail, label, open, sql } from './common'
+import { currency, body, type Ctx, fail, label, open, sql } from './common'
 
-const cursor = z.strictObject({ time: z.int(), id: z.string().max(96), rank: z.int().optional() })
+export const cursor = z.strictObject({ time: z.int(), id: z.string().max(96), rank: z.int().optional() })
 type Cursor = z.infer<typeof cursor>
 type Row = Record<string, unknown>
 const columns = `c.id,c.slug,c.key_id,c.nonce,c.currency,c.price,c.state,c.failure,c.created_at,c.finished_at,c.sponsored,
-  CASE WHEN c.state='succeeded' THEN c.price ELSE 0 END AS charged,p.title,
+  CASE WHEN c.state='succeeded' THEN c.price ELSE 0 END AS charged,v.title,v.contract,
   k.label AS key_label,k.prefix AS key_prefix`
-const tables = `FROM calls c JOIN products p ON p.slug=c.slug JOIN api_keys k ON k.id=c.key_id`
+const tables = `FROM calls c JOIN order_versions v ON v.call_id=c.id JOIN api_keys k ON k.id=c.key_id`
 
-export function orders(db: D1Database, owner: string | null, query = '', after?: Cursor) {
-  const where: string[] = []
-  const args: (string | number)[] = []
-  if (owner !== null) {
-    where.push('c.user_id=?')
-    args.push(owner)
-  }
-  if (query) {
-    const fields =
-      owner !== null
-        ? ['c.id', 'c.nonce', 'c.slug']
-        : ['c.id', 'c.nonce', 'c.slug', 'c.user_id', 'u.email', 'k.prefix']
-    where.push('(' + fields.map((field) => field + '=?').join(' OR ') + ')')
-    args.push(...fields.map(() => query))
-  }
-  if (after) {
-    where.push('(c.created_at,c.id)<(?,?)')
-    args.push(after.time, after.id)
-  }
+export function orders(
+  db: D1Database,
+  owner: string | null,
+  query = '',
+  after?: Cursor,
+  unit?: string,
+  customer?: string,
+) {
+  const { where, args } = orderQuery(owner, query, after, unit, customer)
   return sql(
     db,
     `SELECT ${columns} ${owner === null ? ',u.email,c.user_id' : ''} ${tables}
     ${owner === null ? 'JOIN user u ON u.id=c.user_id' : ''}
-    ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+    ${where}
     ORDER BY c.created_at DESC,c.id DESC LIMIT 51`,
     ...args,
   )
@@ -41,9 +32,20 @@ export function orders(db: D1Database, owner: string | null, query = '', after?:
 export function transactions(
   db: D1Database,
   owner: string,
-  kind: 'payments' | 'ledger',
+  kind: 'payments' | 'ledger' | 'keys',
   after?: Cursor,
 ) {
+  if (kind === 'keys')
+    return sql(
+      db,
+      `SELECT k.id,k.label,k.prefix,k.currency,k.created_at,k.revoked_at,
+      (SELECT max(c.created_at) FROM calls c WHERE c.key_id=k.id) last_used,
+      (SELECT count(*) FROM calls c WHERE c.key_id=k.id) calls
+      FROM api_keys k WHERE k.user_id=? ${after ? 'AND ((k.revoked_at IS NULL),k.created_at,k.id)<(?,?,?)' : ''}
+      ORDER BY (k.revoked_at IS NULL) DESC,k.created_at DESC,k.id DESC LIMIT 51`,
+      owner,
+      ...(after ? [after.rank ?? 0, after.time, after.id] : []),
+    )
   if (kind === 'ledger')
     return sql(
       db,
@@ -62,14 +64,15 @@ export function transactions(
   )
 }
 
-export function historyPage(rows: Row[], kind: 'ledger' | 'payments' | 'calls') {
+export function historyPage(rows: Row[], kind: 'ledger' | 'payments' | 'calls' | 'groups' | 'keys') {
   const result = rows.slice(0, 50)
   const last = result.at(-1)
   const next =
     rows.length > 50 && last
       ? {
-          time: last.seq ?? last.created_at,
+          time: last.seq ?? last.created_at ?? 0,
           id: last.id ?? '',
+          ...(kind === 'keys' ? { rank: Number(last.revoked_at === null) } : {}),
           ...(kind === 'payments' ? { rank: Number(last.state === 'pending') } : {}),
         }
       : null
@@ -78,19 +81,22 @@ export function historyPage(rows: Row[], kind: 'ledger' | 'payments' | 'calls') 
 
 export function history(operator: boolean) {
   return async (c: Ctx) => {
-    const { kind, query, after } = await body(
+    const { kind, query, after, unit, customer } = await body(
       c,
       z.strictObject({
-        kind: z.enum(['calls', 'payments', 'ledger']).default('calls'),
+        kind: z.enum(['calls', 'payments', 'ledger', 'keys']).default('calls'),
         query: z.string().trim().max(200).default(''),
         after: cursor.optional(),
+        unit: currency.optional(),
+        customer: label(128).optional(),
       }),
     )
     if (operator && kind !== 'calls') fail(400, 'invalid_input')
+    if ((!operator && customer) || (kind !== 'calls' && unit)) fail(400, 'invalid_input')
     const owner = c.var.member.id
     const statement =
       kind === 'calls'
-        ? orders(c.env.DB, operator ? null : owner, query, after)
+        ? orders(c.env.DB, operator ? null : owner, query, after, unit, customer)
         : transactions(c.env.DB, owner, kind, after)
     return c.json(historyPage((await statement.all()).results, kind))
   }
@@ -106,7 +112,7 @@ export function orderDetail(operator: boolean) {
         db,
         `SELECT ${columns},c.finished_at+86400 AS expires_at,
           c.result IS NOT NULL AND c.finished_at>unixepoch()-86400 AS retrievable
-          ${operator ? ',u.email,c.user_id' : ''} ${tables}
+          ${operator ? ',u.email,c.user_id,c.sent_at,c.upstream_status,v.release' : ''} ${tables}
           ${operator ? 'JOIN user u ON u.id=c.user_id' : ''}
           WHERE c.id=? ${operator ? '' : 'AND c.user_id=?'}`,
         ...args,

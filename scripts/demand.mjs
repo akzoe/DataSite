@@ -14,7 +14,14 @@ const [cash] = query(`SELECT unixepoch() AS asOf,active,
  (SELECT count(*) FROM calls WHERE currency<>'TST' AND state='succeeded') AS paidOrders,
  (SELECT count(*) FROM discrepancies) AS differences FROM settings`)
 const prospects = cohorts.find((r) => r.cohort === 'unverified')
+const offers = query('SELECT * FROM offer_demand ORDER BY price')
+assert.equal(offers.length, 2)
+for (const row of offers) {
+  assert.ok(row.interested <= row.answered && row.answered <= row.opened)
+  assert.ok(row.repeated <= row.first_call && row.repeat_success <= row.successful)
+}
 const report = {
+  offers: offers.map((row) => ({ ...row, interestBounds: bounds(row) })),
   scope:
     'Accounts, funding and keys are lifetime totals. Usage and feedback cover the 30-day trial window. Unverified excludes operators and reserved addresses, not all possible bots. Three TST feeds. No unique visitor or customer inference.',
   offer: 'usd-cent-1000-v1',

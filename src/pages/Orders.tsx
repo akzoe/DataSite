@@ -123,16 +123,36 @@ function OrderRows({ rows, operator }: { rows: Call[]; operator: boolean }) {
   )
 }
 
-export function OrderSearch({ first, operator = false }: { first?: Page<Call>; operator?: boolean }) {
-  const [{ search, attempt }, set] = useState({ search: '', attempt: 0 })
+export function OrderSearch({
+  first,
+  operator = false,
+  initial = '',
+}: {
+  first?: Page<Call>
+  operator?: boolean
+  initial?: string
+}) {
+  const [{ search, attempt, customer, unit }, set] = useState({
+    search: '',
+    attempt: 0,
+    customer: initial,
+    unit: '',
+  })
   const [text, edit] = useState('')
+  const [scope, scopeTo] = useState(initial)
+  const [currency, choose] = useState('')
+  const filtered = !!(search || customer || unit)
   const [results, list] = useState<Page<Call>>()
   const [error, warn] = useState('')
   const endpoint = operator ? '/api/ops/history' : '/api/me/history'
   useEffect(() => {
-    if (!search && first) return
+    if (!filtered && first) return
     let active = true
-    api<Page<Call>>(endpoint, { query: search }).then(
+    api<Page<Call>>(endpoint, {
+      query: search,
+      customer: customer || undefined,
+      unit: unit || undefined,
+    }).then(
       (r) => {
         if (active) list(r)
       },
@@ -143,10 +163,15 @@ export function OrderSearch({ first, operator = false }: { first?: Page<Call>; o
     return () => {
       active = false
     }
-  }, [search, endpoint, first, attempt])
-  const data = !search && first ? first : results
-  function find(q: string) {
-    set({ search: q, attempt: attempt + 1 })
+  }, [search, endpoint, first, attempt, filtered, customer, unit])
+  const data = !filtered && first ? first : results
+  function find(q: string, clear = false) {
+    set({
+      search: q,
+      attempt: attempt + 1,
+      customer: clear ? '' : scope.trim(),
+      unit: clear ? '' : currency,
+    })
     list(undefined)
     warn('')
   }
@@ -169,17 +194,45 @@ export function OrderSearch({ first, operator = false }: { first?: Page<Call>; o
           onChange={(e) => edit(e.target.value)}
           placeholder="订单编号、请求编号或接口路径"
         />
+        {operator && (
+          <>
+            <input
+              className="input flex-1 basis-44"
+              aria-label="限定客户 ID"
+              placeholder="限定客户 ID（可选）"
+              maxLength={128}
+              autoComplete="off"
+              value={scope}
+              onChange={(e) => scopeTo(e.target.value)}
+            />
+            <select
+              className="input basis-32"
+              aria-label="限定币种"
+              value={currency}
+              onChange={(e) => choose(e.target.value)}
+            >
+              <option value="">全部币种</option>
+              {['TST', 'USD', 'HKD', 'CNY', 'EUR', 'GBP', 'SGD'].map((v) => (
+                <option key={v} value={v}>
+                  {v === 'TST' ? '测试点' : v}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         <button className="btn btn-outline">
           <Search />
           查询
         </button>
-        {search && (
+        {filtered && (
           <button
             type="button"
             className="btn btn-ghost"
             onClick={() => {
               edit('')
-              find('')
+              scopeTo('')
+              choose('')
+              find('', true)
             }}
           >
             清除
@@ -199,7 +252,7 @@ export function OrderSearch({ first, operator = false }: { first?: Page<Call>; o
         </p>
       ) : !data.items.length ? (
         <Empty>
-          {search ? '没有匹配的订单' : '还没有调用记录'}
+          {filtered ? '没有匹配的订单' : '还没有调用记录'}
           {!operator && !search && (
             <a href="/#catalog" className="text-teal-800 underline">
               浏览 API
@@ -210,7 +263,14 @@ export function OrderSearch({ first, operator = false }: { first?: Page<Call>; o
         <Paged
           first={data}
           key={search + data.items[0]?.id + data.items[0]?.state}
-          load={(after) => api(endpoint, { query: search, after })}
+          load={(after) =>
+            api(endpoint, {
+              query: search,
+              after,
+              unit: unit || undefined,
+              customer: customer || undefined,
+            })
+          }
         >
           {(rows) => <OrderRows rows={rows} operator={operator} />}
         </Paged>
@@ -219,12 +279,32 @@ export function OrderSearch({ first, operator = false }: { first?: Page<Call>; o
   )
 }
 
-export function Ledger({ entries, links = true }: { entries: Entry[]; links?: boolean }) {
+export function Ledger({
+  entries,
+  links = true,
+  utc = false,
+}: {
+  entries: Entry[]
+  links?: boolean
+  utc?: boolean
+}) {
   return (
-    <Table head={['时间', '类型', '可用余额变化', '冻结额变化', ...(links ? ['关联编号'] : [])]}>
+    <Table
+      head={[
+        utc ? '时间（UTC）' : '时间',
+        '类型',
+        '可用余额变化',
+        '冻结额变化',
+        ...(links ? ['关联编号'] : []),
+      ]}
+    >
       {entries.map((row) => (
         <tr key={row.seq}>
-          <td>{when(row.created_at)}</td>
+          <td>
+            {utc
+              ? new Date(row.created_at * 1000).toISOString().slice(0, 19).replace('T', ' ')
+              : when(row.created_at)}
+          </td>
           <td>
             <State state={row.kind} />
           </td>
@@ -304,7 +384,8 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
           <section className="space-y-4 rounded-xl border bg-white p-5 wrap-anywhere">
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="font-semibold">{o.title}</h2>
-              <State state={o.state} />
+              <State state={o.state} />{' '}
+              <code className="text-xs text-slate-500">接口版本 {o.contract}</code>
             </div>
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <div>
@@ -320,6 +401,18 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
                   <CopyValue value={o.nonce} label="复制请求编号" />
                 </dd>
               </div>
+              {operator && (
+                <div>
+                  <dt className="text-slate-500">首次上游请求</dt>
+                  <dd>
+                    {o.sent_at
+                      ? when(o.sent_at) +
+                        (o.upstream_status ? ' · HTTP ' + o.upstream_status : ' · 未收到响应')
+                      : '无发送记录'}
+                    {o.release && ' · 目录 ' + o.release.slice(0, 12)}
+                  </dd>
+                </div>
+              )}
               {operator && (
                 <div>
                   <dt className="text-slate-500">客户</dt>

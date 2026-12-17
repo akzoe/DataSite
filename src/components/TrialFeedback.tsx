@@ -11,7 +11,7 @@ const answers = {
 type Answer = keyof typeof answers
 type Saved = { choice: Answer | null; revision: number }
 
-export function TrialFeedback({ account }: { account: string }) {
+export function TrialFeedback({ account, directory = false }: { account: string; directory?: boolean }) {
   const [saved, setSaved] = useState<Saved | null>(null)
   const [choice, choose] = useState<Answer | null>(null)
   const [busy, setBusy] = useState(false)
@@ -25,12 +25,12 @@ export function TrialFeedback({ account }: { account: string }) {
     try {
       const result = await api<Saved>('/api/me/trial-feedback', {
         account,
-        offer: 'usd-cent-1000-v1',
+        offer: directory ? 'directory-usd-3-v1' : 'usd-cent-1000-v1',
         ...(value === undefined ? {} : { choice: value, revision: saved?.revision }),
       })
       setSaved(result)
       choose(result.choice)
-      if (value !== undefined) tell(value === null ? '已撤回答案。' : '答案已保存，没有下单或扣款。')
+      if (value !== undefined) tell(value === null ? '已撤回答案。' : '答案已保存。')
     } catch (e) {
       warn(describe(e))
     } finally {
@@ -41,10 +41,10 @@ export function TrialFeedback({ account }: { account: string }) {
     <section className="space-y-3 rounded-xl border bg-white p-5 text-sm leading-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-semibold">你会选官方直连，还是 DataSite？</h2>
-          <p className="text-slate-600">
-            自愿参与。按账号记录首次打开时间和最新答案。调查期内可撤回答案，结项后仅保留汇总。不会扣费。
-          </p>
+          <h2 className="font-semibold">
+            {directory ? '搜索与采集 · 每千次 3 美元' : '公开数据 · 你会选官方直连，还是 DataSite？'}
+          </h2>
+          <p className="text-slate-600">自愿参与。按账号保留首次打开时间和最新选择，调查期内可撤回。</p>
         </div>
         <button
           className="btn btn-outline"
@@ -59,7 +59,7 @@ export function TrialFeedback({ account }: { account: string }) {
             } else void send()
           }}
         >
-          {saved ? '收起调查' : '打开价格调查'}
+          {saved ? '收起调查' : directory ? '打开搜索与采集调查' : '打开价格调查'}
         </button>
       </div>
       {saved && (
@@ -70,13 +70,17 @@ export function TrialFeedback({ account }: { account: string }) {
             if (choice) void send(choice)
           }}
         >
-          <p>
-            三个官方接口都可免费直连。DataSite 提供统一密钥、数据格式检查、24
-            小时内重取原结果和账单核对。
-          </p>
+          {!directory && (
+            <p>
+              三个官方接口都可免费直连。DataSite 提供统一密钥、数据格式检查、24
+              小时内重取原结果和账单核对。
+            </p>
+          )}
           <fieldset className="grid gap-2" disabled={busy}>
             <legend className="mb-2 font-medium">
-              假设每次成功调用 0.01 美元，每月成功 1,000 次共 10 美元。同号重试不再收费。你会怎么选？
+              {directory
+                ? '搜索与采集每次成功调用 0.003 美元，1,000 次共 3 美元。你会怎么选？'
+                : '假设每次成功调用 0.01 美元，1,000 次共 10 美元。你会怎么选？'}
             </legend>
             {Object.entries(answers).map(([id, text]) => (
               <label key={id} className="flex cursor-pointer items-start gap-2">
@@ -92,13 +96,11 @@ export function TrialFeedback({ account }: { account: string }) {
                     tell('')
                   }}
                 />
-                {text}
+                {directory && id === 'direct' ? '我会使用其他数据来源' : text}
               </label>
             ))}
           </fieldset>
-          <p className="text-slate-600">
-            仅调查意愿。没有正式报价、订单或付款义务。测试点没有现金价值。
-          </p>
+
           <div className="flex flex-wrap items-center gap-3">
             <button
               className="btn btn-primary"

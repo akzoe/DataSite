@@ -8,6 +8,7 @@ export const dbId = 'c79de75a-93fa-4190-8491-b2798d366f31'
 export function query(sql, params = []) {
   const stdout = execFileSync('cf', ['d1', 'query', dbId, '--body', JSON.stringify({ sql, params })], {
     encoding: 'utf8',
+    maxBuffer: 8 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const response = JSON.parse(stdout)

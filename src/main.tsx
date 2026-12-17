@@ -41,6 +41,22 @@ function App() {
       : undefined)
   const operation = current.item ? store?.lookup.get(current.item) : undefined
   const site = current.site ? store?.sites.get(current.site) : undefined
+  const observed = useRef(new Set<string>())
+  const event = current.query
+    ? 'search'
+    : operation?.product.official
+      ? 'view_public'
+      : operation?.product.directoryId && operation.product.currency === 'TST'
+        ? 'view_directory'
+        : null
+  const account = profile?.observing ? profile.member.id : null
+  useEffect(() => {
+    if (!account || !event) return
+    const key = account + ':' + event
+    if (observed.current.has(key)) return
+    observed.current.add(key)
+    void api('/api/me/interest', { event, account }).catch(() => observed.current.delete(key))
+  }, [account, event])
   const needsMarket = ['catalog', 'home', 'sites', 'apis', 'docs'].includes(page)
   const detail = !!current.item || page === 'apis' || page === 'sites'
   const title =

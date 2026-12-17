@@ -1,8 +1,10 @@
+import { useRecords } from '@/components/useRecords'
+import { Customers, Costs, Audit, Demand } from '@/components/Reports'
 import { Inbox, Metrics, TeamPanel } from '@/components/Support'
 import { permitted, type Role } from '../../shared/roles'
 import { TrialControls } from '@/components/TrialControls'
 import { OrderSearch, Paged } from './Orders'
-import { operatorTabs } from '@/lib/navigation'
+import { operatorTabs, orderUrl } from '@/lib/navigation'
 import { directoryOffer } from '../../shared/billing'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react'
@@ -36,46 +38,88 @@ import {
 
 type Overlay =
   'directory' | 'source' | 'product' | { p: Product } | { d: Deposit; approve: boolean } | null
-export function OperatorPanel({
-  path,
-  role,
-  memberId,
-  refresh,
-}: {
-  path: string
-  role: Role
-  memberId: string
-  refresh: () => Promise<void>
-}) {
-  const tab = !permitted(role, path)
-    ? operatorTabs.findIndex((t) => permitted(role, t.path))
-    : Math.max(
-        0,
-        operatorTabs.findIndex((t) => t.path === path),
-      )
+type OperatorProps = { path: string; role: Role; memberId: string; refresh: () => Promise<void> }
+export function OperatorPanel(props: OperatorProps) {
+  const { path, role, memberId } = props
+  const [revision, update] = useState(0)
+  const visible = operatorTabs.filter((t) => permitted(role, t.path))
+  const tab = visible.find((t) => t.path === path)?.path ?? visible[0].path
+  const customer = new URLSearchParams(location.hash.split('?')[1]).get('customer') ?? ''
+  function content() {
+    switch (tab) {
+      case 'ops/reconcile':
+        return <Reconcile refresh={props.refresh} />
+      case 'ops/orders':
+        return (
+          <Panel title="订单查询">
+            <OrderSearch key={customer} operator initial={customer} />
+          </Panel>
+        )
+      case 'ops/inbox':
+        return <Inbox memberId={memberId} />
+      case 'ops/metrics':
+        return <Metrics />
+      case 'ops/customers':
+        return <Customers admin={role === 'admin'} />
+      case 'ops/costs':
+        return <Costs />
+      case 'ops/audit':
+        return <Audit />
+      case 'ops/demand':
+        return <Demand />
+      case 'ops/staff':
+        return <TeamPanel memberId={memberId} />
+      default:
+        return <Management {...props} path={tab} />
+    }
+  }
+  return (
+    <div className="space-y-5">
+      <Title
+        title="运营管理"
+        action={
+          <button className="btn btn-outline" onClick={() => update((n) => n + 1)}>
+            <RefreshCw />
+            刷新
+          </button>
+        }
+      />
+      <nav aria-label="运营栏目" className="flex flex-wrap gap-1">
+        {visible.map(({ path, label }) => (
+          <button
+            key={path}
+            aria-pressed={path === tab}
+            className={path === tab ? 'btn btn-primary' : 'btn btn-ghost'}
+            onClick={() => {
+              location.hash = path
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      <div key={tab + revision}>{content()}</div>
+    </div>
+  )
+}
+function Management({ path: tab, memberId, refresh }: OperatorProps) {
   const [modal, set] = useState<Overlay>(null)
   const [reviewed, viewHistory] = useState(false)
   const [revision, update] = useState(0)
   const initial = new URLSearchParams(location.hash.split('?')[1]).get('slug') ?? ''
-  const [account, load] = useState<Operations>(),
-    [audit, report] = useState<Reconciliation>()
+  const [account, load] = useState<Operations>()
   const [sourceId, selectSource] = useState('')
   const [notice, tell] = useState(''),
     [error, warn] = useState('')
   const generation = useRef(0)
-  const reload = useCallback(async (section = 0) => {
+  const reload = useCallback(async () => {
     const id = ++generation.current
     warn('')
-    report(undefined)
     try {
-      const [ops, totals] = await Promise.all([
-        api<Operations>('/api/ops'),
-        section === 2 ? api<Reconciliation>('/api/ops/reconcile') : undefined,
-      ])
+      const ops = await api<Operations>('/api/ops')
       if (id !== generation.current) return
       load(ops)
       update(id)
-      report(totals)
     } catch (e) {
       if (id === generation.current) warn(describe(e))
     }
@@ -83,12 +127,12 @@ export function OperatorPanel({
   useEffect(() => {
     set(null)
     tell('')
-    void reload(tab)
+    void reload()
   }, [reload, tab])
   async function done(message: string) {
     set(null)
     tell(message)
-    await Promise.all([reload(tab), refresh()])
+    await Promise.all([reload(), refresh()])
   }
   const close = () => set(null)
   if (!account)
@@ -96,7 +140,7 @@ export function OperatorPanel({
       <div>
         <Feedback error={error} />
         {error ? (
-          <button className="btn btn-primary" onClick={() => void reload(tab)}>
+          <button className="btn btn-primary" onClick={() => void reload()}>
             重新加载
           </button>
         ) : (
@@ -104,52 +148,20 @@ export function OperatorPanel({
         )}
       </div>
     )
-  const { settings, canActivate, hosts, sources, products, holds } = account
+  const { settings, canActivate, hosts, sources, products } = account
   const chosen = sources.find((s) => s.id === sourceId) ?? sources[0]
   const fixedPrice = chosen?.directoryId && chosen.currency === directoryOffer.currency
   const choices = units(settings.currency)
   const testReview = modal && typeof modal === 'object' && 'd' in modal && modal.d.currency === 'TST'
   return (
     <div className="space-y-5">
-      <Title
-        title="运营管理"
-
-        action={
-          <button className="btn btn-outline" onClick={() => void reload(tab)}>
-            <RefreshCw />
-            刷新
-          </button>
-        }
-      />
-      <div className="flex flex-wrap gap-1">
-        {operatorTabs.map(
-          ({ path, label: s }, i) =>
-            permitted(role, path) && (
-              <button
-                key={s}
-                aria-pressed={i === tab}
-                className={tab === i ? 'btn btn-primary' : 'btn btn-ghost'}
-                onClick={() => {
-                  location.hash = path
-                }}
-              >
-                {s}
-              </button>
-            ),
-        )}
-      </div>
       <Feedback error={error} />
       {!!notice && (
         <p role="status" className="rounded-lg bg-teal-50 p-3 text-sm text-teal-900">
           {notice}
         </p>
       )}
-      {tab === 5 && (
-        <Panel title="订单查询">
-          <OrderSearch key={revision} operator />
-        </Panel>
-      )}
-      {tab === 0 && (
+      {tab === 'ops' && (
         <Panel
           title="充值申请"
           action={
@@ -234,7 +246,7 @@ export function OperatorPanel({
           </Paged>
         </Panel>
       )}
-      {tab === 1 && (
+      {tab === 'ops/products' && (
         <>
           <TrialControls
             initial={initial}
@@ -313,118 +325,7 @@ export function OperatorPanel({
           </Panel>
         </>
       )}
-      {tab === 2 && !audit && !error && <p role="status">正在核对账目…</p>}
-      {tab === 2 && audit && (
-        <>
-          <div
-            className={
-              'flex items-center gap-3 rounded-xl p-4 ' +
-              (audit.ok ? 'bg-teal-50 text-teal-900' : 'bg-amber-50 text-amber-900')
-            }
-          >
-            {audit.ok ? <ShieldCheck /> : <TriangleAlert />}
-            <div>
-              <h2 className="font-medium">{audit.ok ? '账目一致' : '发现对账差异'}</h2>
-              <p className="mt-1 text-sm">
-                已入账金额应等于成功扣款、可用余额和冻结额之和。系统还会逐笔核对账本记录。
-              </p>
-            </div>
-          </div>
-          <Panel title="按币种汇总">
-            {audit.totals.length ? (
-              <Table head={['币种', '入账', '扣款', '余额', '冻结', '差额', '成功 / 调用', '已退回']}>
-                {audit.totals.map((v) => (
-                  <tr key={v.currency}>
-                    <td>{currencyName(v.currency)}</td>
-                    {[v.funded, v.charged, v.available, v.held, v.difference].map((n, i) => (
-                      <td key={i}>{amount(n, v.currency)}</td>
-                    ))}
-                    <td>
-                      {v.successes} / {v.requests}
-                    </td>
-                    <td>{v.released}</td>
-                  </tr>
-                ))}
-              </Table>
-            ) : (
-              <Empty>还没有入账记录</Empty>
-            )}
-          </Panel>
-          {!!audit.issues.length && (
-            <Panel title={'差异记录' + (audit.more ? ' · 前 50 笔' : '')}>
-              <Table head={['原因', '客户', '编号', '币种']}>
-                {audit.issues.map((v, i) => (
-                  <tr key={i}>
-                    <td>{v.reason}</td>
-                    <td>{v.user_id}</td>
-                    <td>{v.event_id}</td>
-                    <td>{v.currency}</td>
-                  </tr>
-                ))}
-              </Table>
-            </Panel>
-          )}
-          <Panel
-            title="冻结中的请求"
-            action={
-              <Form
-                caption="释放过期冻结"
-                submit={async () => {
-                  const result = await api<{ released: number }>('/api/ops/recover', {})
-                  await done('已释放 ' + result.released + ' 笔超时冻结。')
-                }}
-              />
-            }
-          >
-            {holds.length ? (
-              <Table head={['请求时间', '编号', '商品', '金额']}>
-                {holds.map((h) => (
-                  <tr key={h.id}>
-                    <td>{when(h.created_at)}</td>
-                    <td>{h.id}</td>
-                    <td>{h.slug}</td>
-                    <td>{amount(h.price, h.currency)}</td>
-                  </tr>
-                ))}
-              </Table>
-            ) : (
-              <Empty>暂无冻结金额。只会释放超过 120 秒的请求。</Empty>
-            )}
-          </Panel>
-          {role === 'admin' && (
-            <Panel title="最近操作">
-              <Table head={['时间', '操作人', '操作', '对象', '原因']}>
-                {account.audit.map((v) => (
-                  <tr key={v.seq}>
-                    <td>{when(v.created_at)}</td>
-                    <td>{v.operator}</td>
-                    <td>
-                      {v.action === 'trial_paused'
-                        ? '暂停试用'
-                        : v.action === 'trial_resumed'
-                          ? '恢复试用'
-                          : v.action}
-                    </td>
-                    <td>{v.subject}</td>
-                    <td>
-                      {v.reason ?? '—'}
-                      {v.action === 'trial_paused'
-                        ? ' · 未暂停 → 暂停'
-                        : v.action === 'trial_resumed'
-                          ? ' · 暂停 → 解除暂停'
-                          : ''}
-                    </td>
-                  </tr>
-                ))}
-              </Table>
-            </Panel>
-          )}
-        </>
-      )}
-      {tab === 4 && <Inbox key={revision} memberId={memberId} />}
-      {tab === 6 && <Metrics key={revision} />}
-      {tab === 7 && <TeamPanel key={revision} memberId={memberId} />}
-      {tab === 3 && (
+      {tab === 'ops/settings' && (
         <Panel title="正式收款">
           <Form
             key={JSON.stringify(settings)}
@@ -638,10 +539,12 @@ export function OperatorPanel({
               await api('/api/ops/products/' + modal.p.slug, {
                 published: !modal.p.published,
                 rightsConfirmed: f.has('rights'),
+                reason: str(f, 'reason') || undefined,
               })
               await done(modal.p.published ? '已下架。' : '已发布。正式商品仅在收款启用后对外开放。')
             }}
           >
+            <Field title="变更原因（可选）" name="reason" required={false} maxLength={160} />
             {!modal.p.published && (
               <label className="check">
                 <input required type="checkbox" name="rights" />
@@ -702,9 +605,7 @@ export function OperatorPanel({
                 />
                 <label className="check">
                   <input type="checkbox" required />
-                  {testReview
-                    ? '我已核实申请数量。本次只发放测试点，不涉及真实款项。'
-                    : '我已核实到账记录、附言和金额。'}
+                  {testReview ? '我已核对客户账号和测试点数量。' : '我已核实到账记录、附言和金额。'}
                 </label>
               </>
             ) : (
@@ -834,5 +735,113 @@ function DirectorySources({
         </p>
       </Form>
     </Modal>
+  )
+}
+
+function Reconcile({ refresh }: Pick<OperatorProps, 'refresh'>) {
+  const path = '/api/ops/reconcile'
+  const { data: audit, status, reload } = useRecords<Reconciliation>(path)
+  const [notice, tell] = useState('')
+  if (!audit) return status
+  return (
+    <div className="space-y-5">
+      {notice && (
+        <p className="text-sm text-teal-900" role="status">
+          {notice}
+        </p>
+      )}
+      <div
+        className={
+          'flex items-center gap-3 rounded-xl p-4 ' +
+          (audit.ok ? 'bg-teal-50 text-teal-900' : 'bg-amber-50 text-amber-900')
+        }
+      >
+        {audit.ok ? <ShieldCheck /> : <TriangleAlert />}
+        <div>
+          <h2 className="font-medium">{audit.ok ? '账目一致' : '发现对账差异'}</h2>
+          <p className="mt-1 text-sm">
+            已入账金额应等于成功扣款、可用余额和冻结额之和。系统还会逐笔核对账本记录。
+          </p>
+        </div>
+      </div>
+      <Panel title="按币种汇总">
+        {audit.totals.length ? (
+          <Table head={['币种', '入账', '扣款', '余额', '冻结', '差额', '成功 / 调用', '已退回']}>
+            {audit.totals.map((v) => (
+              <tr key={v.currency}>
+                <td>{currencyName(v.currency)}</td>
+                {[v.funded, v.charged, v.available, v.held, v.difference].map((n, i) => (
+                  <td key={i}>{amount(n, v.currency)}</td>
+                ))}
+                <td>
+                  {v.successes} / {v.requests}
+                </td>
+                <td>{v.released}</td>
+              </tr>
+            ))}
+          </Table>
+        ) : (
+          <Empty>还没有入账记录</Empty>
+        )}
+      </Panel>
+      {!!audit.issues.length && (
+        <Panel title="差异记录">
+          <Paged
+            first={{ items: audit.issues, next: audit.next }}
+            load={(after) => api(path, { kind: 'issues', after })}
+          >
+            {(rows) => (
+              <Table head={['原因', '客户', '编号', '币种']}>
+                {rows.map((v) => (
+                  <tr key={v.id}>
+                    <td>{v.reason}</td>
+                    <td>{v.user_id}</td>
+                    <td>{v.event_id}</td>
+                    <td>{v.currency}</td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </Paged>
+        </Panel>
+      )}
+      <Panel
+        title="冻结中的请求"
+        action={
+          <Form
+            caption="释放过期冻结"
+            submit={async () => {
+              const result = await api<{ released: number }>('/api/ops/recover', {})
+              tell('已释放 ' + result.released + ' 笔超时冻结。')
+              reload()
+              await refresh()
+            }}
+          />
+        }
+      >
+        {audit.holds.items.length ? (
+          <Paged first={audit.holds} load={(after) => api(path, { kind: 'holds', after })}>
+            {(holds) => (
+              <Table head={['请求时间', '编号', '商品', '金额']}>
+                {holds.map((h) => (
+                  <tr key={h.id}>
+                    <td>{when(h.created_at)}</td>
+                    <td>
+                      <a className="text-teal-800 underline" href={orderUrl(h.id, true)}>
+                        {h.id}
+                      </a>
+                    </td>
+                    <td>{h.slug}</td>
+                    <td>{amount(h.price, h.currency)}</td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </Paged>
+        ) : (
+          <Empty>暂无冻结金额。只会释放超过 120 秒的请求。</Empty>
+        )}
+      </Panel>
+    </div>
   )
 }

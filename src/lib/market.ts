@@ -143,6 +143,7 @@ const searchTerms = [
   [/maps/i, '地图 地点'],
 ] as const
 export type Operation = {
+  offers: Product[]
   product: Product
   id: string
   site: string
@@ -214,6 +215,7 @@ function describe(product: Product): Operation {
     .toLowerCase()
   return {
     product,
+    offers: [product],
     id,
     site,
     brand,
@@ -244,7 +246,31 @@ export function groupBy(items: Operation[], field: 'site' | 'source') {
 }
 
 export function marketplace(products: Product[]) {
-  const items = products.map(describe)
+  // A target operation can have trial and paid URLs. Each URL keeps its own terms.
+  const variants = products.map(describe)
+  const groups = new Map<string, Operation[]>()
+  for (const op of variants) {
+    const id = op.id && op.id !== 'web' ? op.id : op.href
+    const group = groups.get(id) ?? []
+    group.push(op)
+    groups.set(id, group)
+  }
+  const items = [...groups.values()].map((group) => {
+    group.sort(
+      (a, b) =>
+        Number(!!a.product.unavailable) - Number(!!b.product.unavailable) ||
+        Number(a.product.currency !== 'TST') - Number(b.product.currency !== 'TST'),
+    )
+    if (group.length > 1) {
+      const offers = group.map((op) => op.product)
+      const search = group.map((op) => op.search).join(' ')
+      for (const op of group) {
+        op.offers = offers
+        op.search = search
+      }
+    }
+    return group[0]
+  })
   const sites = new Map(
     groupBy(
       items.filter((i) => i.site),
@@ -252,10 +278,10 @@ export function marketplace(products: Product[]) {
     ).map((s) => [s.key, s]),
   )
   const lookup = new Map<string, Operation>()
-  for (const op of items) {
+  for (const op of variants) {
     if (op.product.slug) lookup.set('api:' + op.product.slug, op)
-    if (op.id && (!lookup.has(op.id) || op.product.currency === 'TST')) lookup.set(op.id, op)
   }
+  for (const op of items) if (op.id) lookup.set(op.id, op)
   const quick = pilots.map((id) => lookup.get(id)).filter((x): x is Operation => !!x)
   return { items, sites, lookup, quick }
 }
@@ -275,10 +301,11 @@ export async function loadMarket() {
   const products: Product[] = [...catalog.products]
   for (const { id, name, parameter } of entries) {
     const trial = offers.get(id)
-    if (!trial && live.has(id)) continue
+    if (!trial && (catalog.release || live.has(id))) continue
     const meta = describeItem(id, name, parameter)
     products.push({
       ...meta,
+      contract: trial?.contract,
       slug: trial?.slug ?? '',
       directoryId: id,
       price: trial?.price ?? directoryOffer.price,

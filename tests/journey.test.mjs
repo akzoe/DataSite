@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { randomUUID } from 'node:crypto'
 import { setup, product } from './fixture.mjs'
-import { stage, publishSql } from '../scripts/sponsor.mjs'
+import { activate } from '../scripts/sponsor.mjs'
 
 test('Chromium: discover, sign up in place, copy, run, retrieve, diagnose, pause and reach the account limit', async (t) => {
   const requests = []
@@ -19,8 +19,11 @@ test('Chromium: discover, sign up in place, copy, run, retrieve, diagnose, pause
   })
   const admin = await register('support', true)
   await product(admin)
-  await stage(async (q, v) => (await exec(q, ...v)).results)
-  await exec(publishSql, 1, 1)
+  await activate(async (q, v) => (await exec(q, ...v)).results, {
+    actor: admin.id,
+    reason: 'Fixture',
+    previous: 0,
+  })
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const p = await browser.newPage({

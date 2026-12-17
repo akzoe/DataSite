@@ -168,7 +168,7 @@ test('Chromium: compare the free source, opt in, decline, change and withdraw wi
   assert.ok(await by('我会免费直连官方接口', 'radio').isChecked())
   await by('我愿意按这个价格使用 DataSite', 'radio').check()
   await by('保存答案').click()
-  await p.getByText('答案已保存，没有下单或扣款。').waitFor()
+  await p.getByText('答案已保存。').waitFor()
   assert.equal((await first('SELECT choice FROM trial_feedback')).choice, 'accept')
   await p.setViewportSize({ width: 1440, height: 900 })
   await check()

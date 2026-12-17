@@ -1,4 +1,4 @@
-import { history, orderDetail, reviews, reviewPage, reviewQueue } from './history'
+import { cursor, historyPage, history, orderDetail, reviews, reviewPage, reviewQueue } from './history'
 import { directoryOffer, cardPending } from '../shared/billing'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -255,13 +255,16 @@ ops.post('/products', async (c) => {
   return c.json({ slug: form.slug }, 201)
 })
 ops.get('/trials', async (c) => {
-  const [items, pauses] = await c.env.DB.batch([
+  const [items, pauses, release] = await c.env.DB.batch([
     c.env.DB
-      .prepare(`SELECT slug,trial_id AS directoryId,title,target,published,enabled,item_paused,site_paused,all_paused
-      FROM market_products WHERE trial_id IS NOT NULL ORDER BY placement`),
+      .prepare(`SELECT p.slug,trial_id AS directoryId,p.title,target,p.published,enabled,item_paused,site_paused,all_paused,
+      o.contract, EXISTS(SELECT 1 FROM calls c JOIN order_versions v ON v.call_id=c.id
+      WHERE c.slug=p.slug AND c.state='succeeded' AND v.contract=o.contract) AS delivered
+      FROM market_products p JOIN api_operations o ON o.slug=p.slug WHERE trial_id IS NOT NULL ORDER BY placement`),
     c.env.DB.prepare(`SELECT scope,target,reason,created_at FROM trial_pauses ORDER BY created_at DESC`),
+    c.env.DB.prepare('SELECT seq,version,created_at,expected FROM active_catalog'),
   ])
-  return c.json({ items: items.results, pauses: pauses.results })
+  return c.json({ items: items.results, pauses: pauses.results, release: release.results[0] ?? null })
 })
 
 async function availability(
@@ -340,13 +343,29 @@ ops.post('/products/:slug', async (c) => {
   const [changed] = await c.env.DB.batch<Record<string, unknown>>([
     sql(
       c.env.DB,
-      `UPDATE products SET published=? WHERE slug=? AND source_id IN (SELECT id FROM sources WHERE sponsored_id IS NULL) RETURNING slug`,
+      `UPDATE products SET published=? WHERE slug=? AND published<>? AND source_id IN (SELECT id FROM sources WHERE sponsored_id IS NULL) RETURNING slug`,
       Number(form.published),
       name,
+      Number(form.published),
     ),
-    audit(c, form.published ? 'published_rights_confirmed' : 'unpublished', name),
+    audit(
+      c,
+      form.published ? 'published_rights_confirmed' : 'unpublished',
+      name,
+      JSON.stringify({
+        from: form.published ? '下架' : '上架',
+        to: form.published ? '上架' : '下架',
+        reason: form.reason,
+      }),
+    ),
   ])
-  if (!changed.results.length) fail(404, 'unknown_product')
+  if (!changed.results.length) {
+    const product = await sql(c.env.DB, 'SELECT published FROM products WHERE slug=?', name).first<{
+      published: number
+    }>()
+    if (!product) fail(404, 'unknown_product')
+    if (product.published !== Number(form.published)) fail(409, 'configuration_changed')
+  }
   return c.json({ ok: true })
 })
 
@@ -397,7 +416,12 @@ ops.post('/payments/:id', async (c) => {
       id,
       reference,
     ),
-    audit(c, 'payment_' + form.state, id),
+    audit(
+      c,
+      'payment_' + form.state,
+      id,
+      JSON.stringify({ from: 'pending', to: form.state, reason: note }),
+    ),
     sql(db, 'SELECT state,reference,note FROM payments WHERE id=?', id),
   ])
   if (!changed.results.length) {
@@ -409,11 +433,39 @@ ops.post('/payments/:id', async (c) => {
   return c.json({ ok: true, replayed: false })
 })
 
+function reconciliationRows(db: D1Database, kind: 'issues' | 'holds', after?: z.infer<typeof cursor>) {
+  if (kind === 'holds')
+    return sql(
+      db,
+      `SELECT id,slug,currency,price,created_at FROM calls WHERE state='reserved'
+    ${after ? 'AND (created_at,id)>(?,?)' : ''} ORDER BY created_at,id LIMIT 51`,
+      ...(after ? [after.time, after.id] : []),
+    )
+  // Wallet differences have no event ID. The complete tuple identifies a discrepancy.
+  return sql(
+    db,
+    `SELECT *,json_array(user_id,currency,reason,event_id) AS id FROM discrepancies
+    ${after ? 'WHERE json_array(user_id,currency,reason,event_id)>?' : ''} ORDER BY id LIMIT 51`,
+    ...(after ? [after.id] : []),
+  )
+}
+ops.post('/reconcile', async (c) => {
+  const { kind, after } = await body(
+    c,
+    z.strictObject({
+      kind: z.enum(['issues', 'holds']),
+      after: cursor.extend({ id: z.string().max(512) }),
+    }),
+  )
+  const rows = await reconciliationRows(c.env.DB, kind, after).all()
+  return c.json(historyPage(rows.results, 'calls'))
+})
 ops.get('/reconcile', async (c) => {
   const db = c.env.DB
-  const [summary, exceptions] = await db.batch<Record<string, unknown>>([
+  const [summary, exceptions, holds] = await db.batch<Record<string, unknown>>([
     db.prepare('SELECT * FROM totals ORDER BY currency'),
-    db.prepare('SELECT * FROM discrepancies LIMIT 51'),
+    reconciliationRows(db, 'issues'),
+    reconciliationRows(db, 'holds'),
   ])
   const ok =
     !exceptions.results.length &&
@@ -422,6 +474,8 @@ ops.get('/reconcile', async (c) => {
     ok,
     totals: summary.results,
     issues: exceptions.results.slice(0, 50),
+    next: historyPage(exceptions.results, 'calls').next,
+    holds: historyPage(holds.results, 'calls'),
     more: exceptions.results.length > 50,
   })
 })

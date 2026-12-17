@@ -1,3 +1,4 @@
+import { statement } from './reports'
 import { history, historyPage, orders, orderDetail, savedResult, transactions } from './history'
 import { sponsorship } from '../shared/sponsorship'
 import { directoryOffer } from '../shared/billing'
@@ -24,6 +25,7 @@ export const customers = new Hono<Site>()
 
 const snapshot = `SELECT (SELECT currency FROM settings WHERE active=1) AS currency,
   (SELECT count(*) FROM calls WHERE sponsored=1) AS used,
+  (SELECT version FROM active_catalog) AS release,
   (SELECT coalesce(max(seq),0) FROM audit WHERE action IN ('published_rights_confirmed','unpublished',
     'funding_enabled','funding_disabled','trial_paused','trial_resumed','sponsorship_publish','sponsorship_pause')) AS revision`
 
@@ -46,9 +48,9 @@ export async function catalog(c: Ctx) {
   const [items, settings, routes] = await db.batch<Record<string, unknown>>([
     sql(
       db,
-      `SELECT p.slug,p.title,p.description,p.price,p.currency,s.name AS source,s.attribution,s.parameter,s.field,
+      `SELECT p.slug,o.contract,p.title,p.description,p.price,p.currency,s.name AS source,s.attribution,s.parameter,s.field,
       coalesce(s.sponsored_id,s.brightdata) AS directoryId,(SELECT url FROM trial_products WHERE slug=p.slug) AS official
-      FROM available_products p JOIN sources s ON s.id=p.source_id WHERE (?=0 OR p.trial_id IS NULL)
+      FROM available_products p JOIN api_operations o ON o.slug=p.slug JOIN sources s ON s.id=p.source_id WHERE (?=0 OR p.trial_id IS NULL)
         AND (p.currency='TST' OR EXISTS (SELECT 1 FROM settings WHERE currency=p.currency AND active=1))
       ORDER BY p.currency,p.trial_id IS NOT NULL,p.created_at,p.placement`,
       Number(compact),
@@ -56,13 +58,14 @@ export async function catalog(c: Ctx) {
     db.prepare(snapshot),
     ...(compact
       ? [
-          db.prepare(`SELECT slug,trial_id AS directoryId,price,enabled FROM market_products
+          db.prepare(`SELECT p.slug,o.contract,p.trial_id AS directoryId,p.price,p.enabled FROM market_products p JOIN api_operations o ON o.slug=p.slug
       WHERE trial_id IS NOT NULL AND published=1 ORDER BY placement`),
         ]
       : []),
   ])
   return c.json({
     directoryOffer,
+    release: settings.results[0].release,
     ...statusInfo(c, settings.results[0]),
     directoryUrl: '/directory.json',
     products: items.results.filter((p) => c.env.LIVE_CAPABLE === 'yes' || p.currency === 'TST'),
@@ -78,44 +81,77 @@ customers.get('/', async (c) => {
     Record<string, unknown>
   >([
     mine('SELECT currency,available,held FROM wallets WHERE user_id=?'),
-    mine(
-      `SELECT k.id,k.label,k.prefix,k.currency,k.created_at,k.revoked_at,
-      (SELECT max(c.created_at) FROM calls c WHERE c.key_id=k.id) last_used,
-      (SELECT count(*) FROM calls c WHERE c.key_id=k.id) calls
-      FROM api_keys k WHERE k.user_id=? ORDER BY k.revoked_at IS NULL DESC,k.created_at DESC,k.rowid DESC LIMIT 50`,
-    ),
+    transactions(db, member.id, 'keys'),
     transactions(db, member.id, 'payments'),
     orders(db, member.id),
     transactions(db, member.id, 'ledger'),
     db.prepare('SELECT currency,instructions FROM settings WHERE active=1'),
     mine(`SELECT EXISTS(SELECT 1 FROM payments p WHERE p.user_id=?1 AND p.nonce='TRIAL') AS claimed,
+      EXISTS(SELECT 1 FROM call_restrictions WHERE user_id=?1) AS restricted,
       (SELECT count(*) FROM calls WHERE sponsored=1 AND user_id=?1) AS used,
+      EXISTS(SELECT 1 FROM directory_eligible WHERE user_id=?1) AS directory_eligible,
+      EXISTS(SELECT 1 FROM trial_audience a, directory_window w WHERE user_id=?1 AND cohort='unverified' AND unixepoch()>=w.starts AND unixepoch()<w.ends) AS observing,
       EXISTS(SELECT 1 FROM trial_eligible WHERE user_id=?1) AS eligible,
       EXISTS(SELECT 1 FROM operators WHERE role IN ('admin','finance') AND user_id<>?1) AS reviewer`),
   ])
-  const callsPage = historyPage(calls.results, 'calls'),
+  const keysPage = historyPage(keys.results, 'keys'),
+    callsPage = historyPage(calls.results, 'calls'),
     ledgerPage = historyPage(ledger.results, 'ledger'),
     paymentsPage = historyPage(payments.results, 'payments')
   return c.json({
     member,
     wallets: wallets.results,
-    keys: keys.results,
+    keys: keysPage.items,
     payments: paymentsPage.items,
     calls: callsPage.items,
     ledger: ledgerPage.items,
-    next: { calls: callsPage.next, ledger: ledgerPage.next, payments: paymentsPage.next },
+    next: {
+      keys: keysPage.next,
+      calls: callsPage.next,
+      ledger: ledgerPage.next,
+      payments: paymentsPage.next,
+    },
     canRequestTransfer: trial.results[0]?.reviewer === 1,
     sponsoredUsed: trial.results[0]?.used,
+    restricted: trial.results[0]?.restricted === 1,
     trialClaimed: trial.results[0]?.claimed === 1,
-    trialFeedback: c.env.LIVE_CAPABLE === 'no' && trial.results[0]?.eligible === 1,
+    trialFeedback:
+      c.env.LIVE_CAPABLE === 'no' && !settings.results.length && trial.results[0]?.eligible === 1,
+    directoryFeedback:
+      c.env.LIVE_CAPABLE === 'no' &&
+      !settings.results.length &&
+      trial.results[0]?.directory_eligible === 1,
+    observing:
+      c.env.LIVE_CAPABLE === 'no' && !settings.results.length && trial.results[0]?.observing === 1,
     settings: c.env.LIVE_CAPABLE === 'yes' ? (settings.results[0] ?? null) : null,
   })
 })
 
+customers.post('/statement', statement)
 customers.post('/history', history(false))
 customers.get('/orders/:id', orderDetail(false))
 customers.get('/orders/:id/result', savedResult)
 customers.post('/trial-feedback', feedback)
+customers.post('/interest', async (c) => {
+  if (c.env.LIVE_CAPABLE !== 'no' || c.var.member.operator) fail(403, 'feedback_unavailable')
+  const { event, account } = await body(
+    c,
+    z.strictObject({ event: z.enum(['search', 'view_public', 'view_directory']), account: label(128) }),
+  )
+  if (account !== c.var.member.id) fail(409, 'feedback_changed')
+  await sql(
+    c.env.DB,
+    `INSERT INTO interest_events(user_id,event)
+    SELECT user_id,?2 FROM trial_audience a,directory_window w
+    WHERE a.user_id=?1 AND a.cohort='unverified' AND unixepoch()>=w.starts AND unixepoch()<w.ends
+    AND (SELECT active FROM settings)=0
+    AND (?2<>'view_public' OR unixepoch()<(SELECT ends FROM trial_window))
+    ON CONFLICT(user_id,event) DO NOTHING`,
+    account,
+    event,
+  ).run()
+  return c.json({ ok: true })
+})
 customers.post('/keys', async (c) => {
   const form = await body(c, z.strictObject({ label: label(40), currency }))
   requireEnabled(c.env, form.currency)

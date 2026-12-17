@@ -27,6 +27,7 @@ export function scraperTab(id: string) {
 
 export const accountTabs = [
   { path: 'dashboard', label: '调用记录' },
+  { path: 'dashboard/usage', label: '用量与账单' },
   { path: 'dashboard/ledger', label: '账本流水' },
   { path: 'dashboard/account', label: '账号与安全' },
   { path: 'dashboard/payments', label: '充值申请' },
@@ -40,6 +41,10 @@ export const operatorTabs = [
   { path: 'ops/orders', label: '订单查询' },
   { path: 'ops/metrics', label: '接口监控' },
   { path: 'ops/staff', label: '成员与验证' },
+  { path: 'ops/customers', label: '客户管理' },
+  { path: 'ops/costs', label: '成本核对' },
+  { path: 'ops/audit', label: '操作审计' },
+  { path: 'ops/demand', label: '需求调查' },
 ]
 
 export function route() {
