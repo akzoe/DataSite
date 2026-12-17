@@ -1,0 +1,299 @@
+{
+  "run": "965aeca7-2266-45c5-ab69-beb25353fb0e",
+  "currency": "TST",
+  "started": "2026-12-17T04:48:52.667Z",
+  "rounds": 3,
+  "pairs": [
+    {
+      "round": 1,
+      "slug": "earthquakes",
+      "started": "2026-12-17T04:49:05.357Z",
+      "direct": {
+        "status": 200,
+        "ms": 555,
+        "bytes": 9516,
+        "replay": null,
+        "count": 13,
+        "digest": "fe712d71c11dd76296d67ca250fadf625ebc74a8f2bcfdfabba6ef5cb8c49b2b",
+        "payloadHash": "ce779e84b72752b649805f83ea93dad949387a1e7bdeabdbace0a1b69e47cf44"
+      },
+      "gateway": {
+        "status": 200,
+        "ms": 1372,
+        "bytes": 9711,
+        "replay": "false",
+        "count": 13,
+        "digest": "fe712d71c11dd76296d67ca250fadf625ebc74a8f2bcfdfabba6ef5cb8c49b2b",
+        "payloadHash": "ce779e84b72752b649805f83ea93dad949387a1e7bdeabdbace0a1b69e47cf44"
+      },
+      "sameObservation": true,
+      "sameParsedPayload": true,
+      "replay": {
+        "status": 200,
+        "ms": 803,
+        "confirmed": true
+      }
+    },
+    {
+      "round": 1,
+      "slug": "population",
+      "started": "2026-12-17T04:49:06.732Z",
+      "direct": {
+        "status": 200,
+        "ms": 605,
+        "bytes": 1071,
+        "replay": null,
+        "count": 5,
+        "digest": "a529598029bf3d614cf49b83901cf83f16c36fa3fee7d7c118027347931c8cf8",
+        "payloadHash": "510c588ef0f671f41282197cc4e734b2968141cf0d700268ac516fcc060dd560"
+      },
+      "gateway": {
+        "status": 200,
+        "ms": 1435,
+        "bytes": 1312,
+        "replay": "false",
+        "count": 5,
+        "digest": "a529598029bf3d614cf49b83901cf83f16c36fa3fee7d7c118027347931c8cf8",
+        "payloadHash": "510c588ef0f671f41282197cc4e734b2968141cf0d700268ac516fcc060dd560"
+      },
+      "sameObservation": true,
+      "sameParsedPayload": true,
+      "replay": {
+        "status": 200,
+        "ms": 570,
+        "confirmed": true
+      }
+    },
+    {
+      "round": 1,
+      "slug": "weather-alerts",
+      "started": "2026-12-17T04:49:08.169Z",
+      "direct": {
+        "status": 200,
+        "ms": 784,
+        "bytes": 30564,
+        "replay": null,
+        "count": 525,
+        "activeAreas": 46,
+        "digest": "93414ec8b3af39f87d6bf56d4c439d6ce41c5119b0c62b55d4d2da1806bdf69f",
+        "payloadHash": "ecacf01058623a2e2ab0fdef0eb0631bf6f55b9ca465607f186e45d976b9af08"
+      },
+      "gateway": {
+        "status": 200,
+        "ms": 1613,
+        "bytes": 30765,
+        "replay": "false",
+        "count": 525,
+        "activeAreas": 46,
+        "digest": "93414ec8b3af39f87d6bf56d4c439d6ce41c5119b0c62b55d4d2da1806bdf69f",
+        "payloadHash": "ecacf01058623a2e2ab0fdef0eb0631bf6f55b9ca465607f186e45d976b9af08"
+      },
+      "sameObservation": true,
+      "sameParsedPayload": true,
+      "replay": {
+        "status": 200,
+        "ms": 1343,
+        "confirmed": true
+      }
+    },
+    {
+      "round": 2,
+      "slug": "population",
+      "started": "2026-12-17T04:50:24.788Z",
+      "direct": {
+        "status": 200,
+        "ms": 755,
+        "bytes": 1071,
+        "replay": null,
+        "count": 5,
+        "digest": "a529598029bf3d614cf49b83901cf83f16c36fa3fee7d7c118027347931c8cf8",
+        "payloadHash": "510c588ef0f671f41282197cc4e734b2968141cf0d700268ac516fcc060dd560"
+      },
+      "gateway": {
+        "status": 200,
+        "ms": 1984,
+        "bytes": 1312,
+        "replay": "false",
+        "count": 5,
+        "digest": "a529598029bf3d614cf49b83901cf83f16c36fa3fee7d7c118027347931c8cf8",
+        "payloadHash": "510c588ef0f671f41282197cc4e734b2968141cf0d700268ac516fcc060dd560"
+      },
+      "sameObservation": true,
+      "sameParsedPayload": true,
+      "replay": {
+        "status": 200,
+        "ms": 566,
+        "confirmed": true
+      }
+    },
+    {
+      "round": 2,
+      "slug": "weather-alerts",
+      "started": "2026-12-17T04:50:26.780Z",
+      "direct": {
+        "status": 200,
+        "ms": 1245,
+        "bytes": 30564,
+        "replay": null,
+        "count": 525,
+        "activeAreas": 46,
+        "digest": "93414ec8b3af39f87d6bf56d4c439d6ce41c5119b0c62b55d4d2da1806bdf69f",
+        "payloadHash": "ecacf01058623a2e2ab0fdef0eb0631bf6f55b9ca465607f186e45d976b9af08"
+      },
+      "gateway": {
+        "status": 200,
+        "ms": 2067,
+        "bytes": 30765,
+        "replay": "false",
+        "count": 525,
+        "activeAreas": 46,
+        "digest": "93414ec8b3af39f87d6bf56d4c439d6ce41c5119b0c62b55d4d2da1806bdf69f",
+        "payloadHash": "ecacf01058623a2e2ab0fdef0eb0631bf6f55b9ca465607f186e45d976b9af08"
+      },
+      "sameObservation": true,
+      "sameParsedPayload": true,
+      "replay": {
+        "status": 200,
+        "ms": 688,
+        "confirmed": true
+      }
+    },
+    {
+      "round": 2,
+      "slug": "earthquakes",
+      "started": "2026-12-17T04:50:28.849Z",
+      "direct": {
+        "status": 200,
+        "ms": 1140,
+        "bytes": 9516,
+        "replay": null,
+        "count": 13,
+        "digest": "fe712d71c11dd76296d67ca250fadf625ebc74a8f2bcfdfabba6ef5cb8c49b2b",
+        "payloadHash": "3933aed1db82274a94edbd2df18df7c5385385ff4166100965e9e5854cc67179"
+      },
+      "gateway": {
+        "status": 200,
+        "ms": 1436,
+        "bytes": 9711,
+        "replay": "false",
+        "count": 13,
+        "digest": "fe712d71c11dd76296d67ca250fadf625ebc74a8f2bcfdfabba6ef5cb8c49b2b",
+        "payloadHash": "3933aed1db82274a94edbd2df18df7c5385385ff4166100965e9e5854cc67179"
+      },
+      "sameObservation": true,
+      "sameParsedPayload": true,
+      "replay": {
+        "status": 200,
+        "ms": 756,
+        "confirmed": true
+      }
+    },
+    {
+      "round": 3,
+      "slug": "weather-alerts",
+      "started": "2026-12-17T04:51:45.297Z",
+      "direct": {
+        "status": 200,
+        "ms": 5378,
+        "bytes": 30564,
+        "replay": null,
+        "count": 525,
+        "activeAreas": 46,
+        "digest": "93414ec8b3af39f87d6bf56d4c439d6ce41c5119b0c62b55d4d2da1806bdf69f",
+        "payloadHash": "ecacf01058623a2e2ab0fdef0eb0631bf6f55b9ca465607f186e45d976b9af08"
+      },
+      "gateway": {
+        "status": 200,
+        "ms": 6137,
+        "bytes": 30765,
+        "replay": "false",
+        "count": 525,
+        "activeAreas": 46,
+        "digest": "93414ec8b3af39f87d6bf56d4c439d6ce41c5119b0c62b55d4d2da1806bdf69f",
+        "payloadHash": "ecacf01058623a2e2ab0fdef0eb0631bf6f55b9ca465607f186e45d976b9af08"
+      },
+      "sameObservation": true,
+      "sameParsedPayload": true,
+      "replay": {
+        "status": 200,
+        "ms": 877,
+        "confirmed": true
+      }
+    },
+    {
+      "round": 3,
+      "slug": "earthquakes",
+      "started": "2026-12-17T04:51:51.469Z",
+      "direct": {
+        "status": 200,
+        "ms": 595,
+        "bytes": 9516,
+        "replay": null,
+        "count": 13,
+        "digest": "fe712d71c11dd76296d67ca250fadf625ebc74a8f2bcfdfabba6ef5cb8c49b2b",
+        "payloadHash": "49f347e9609b0cfa9208aa704745a23d955c576941ba462c89f7abe51bbff763"
+      },
+      "gateway": {
+        "status": 200,
+        "ms": 1391,
+        "bytes": 9711,
+        "replay": "false",
+        "count": 13,
+        "digest": "fe712d71c11dd76296d67ca250fadf625ebc74a8f2bcfdfabba6ef5cb8c49b2b",
+        "payloadHash": "49f347e9609b0cfa9208aa704745a23d955c576941ba462c89f7abe51bbff763"
+      },
+      "sameObservation": true,
+      "sameParsedPayload": true,
+      "replay": {
+        "status": 200,
+        "ms": 600,
+        "confirmed": true
+      }
+    },
+    {
+      "round": 3,
+      "slug": "population",
+      "started": "2026-12-17T04:51:52.862Z",
+      "direct": {
+        "status": 200,
+        "ms": 1049,
+        "bytes": 1071,
+        "replay": null,
+        "count": 5,
+        "digest": "a529598029bf3d614cf49b83901cf83f16c36fa3fee7d7c118027347931c8cf8",
+        "payloadHash": "510c588ef0f671f41282197cc4e734b2968141cf0d700268ac516fcc060dd560"
+      },
+      "gateway": {
+        "status": 200,
+        "ms": 1601,
+        "bytes": 1312,
+        "replay": "false",
+        "count": 5,
+        "digest": "a529598029bf3d614cf49b83901cf83f16c36fa3fee7d7c118027347931c8cf8",
+        "payloadHash": "510c588ef0f671f41282197cc4e734b2968141cf0d700268ac516fcc060dd560"
+      },
+      "sameObservation": true,
+      "sameParsedPayload": true,
+      "replay": {
+        "status": 200,
+        "ms": 749,
+        "confirmed": true
+      }
+    }
+  ],
+  "opening": 0,
+  "funded": 18,
+  "replaysStarted": "2026-12-17T04:51:54.464Z",
+  "replaysFinished": "2026-12-17T04:52:01.420Z",
+  "audit": {
+    "orders": 9,
+    "succeeded": 9,
+    "released": 0,
+    "held": 0,
+    "charged": 18,
+    "captured": 18,
+    "closing": 0,
+    "differences": 0
+  },
+  "finished": "2026-12-17T04:52:08.010Z"
+}
