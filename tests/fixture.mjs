@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 
-export async function setup(t, { live = true, browser = false, feeds = new Map() } = {}) {
+export async function setup(t, { live = true, browser = false, feeds = new Map(), provider } = {}) {
   const out = resolve('.cloudflare/output/v1/workers/default')
   const config = JSON.parse(readFileSync(out + '/worker.config.json', 'utf8'))
   const observed = []
@@ -20,6 +20,9 @@ export async function setup(t, { live = true, browser = false, feeds = new Map()
     DB: { type: 'd1', id: 'DB' },
     AUTH_SECRET: { type: 'text', value: randomBytes(32).toString('base64url') },
     DATA_KEY: { type: 'text', value: randomBytes(32).toString('base64url') },
+    BRIGHTDATA_KEY: { type: 'text', value: randomBytes(32).toString('hex') },
+    BRIGHTDATA_ZONE: config.env.BRIGHTDATA_ZONE,
+    BRIGHTDATA_UNLOCKER_ZONE: config.env.BRIGHTDATA_UNLOCKER_ZONE,
     UPSTREAM_HOSTS: {
       type: 'text',
       value: ['api.example.org', ...Array.from(feeds.keys(), (url) => new URL(url).hostname)].join(','),
@@ -30,12 +33,20 @@ export async function setup(t, { live = true, browser = false, feeds = new Map()
   }
   const outbound = async (req) => {
     const u = new URL(req.url)
+    if (provider && u.hostname.endsWith('.brightdata.com')) {
+      assert.equal(
+        req.headers.get('authorization'),
+        u.hostname === 'docs.brightdata.com' ? null : 'Bearer ' + env.BRIGHTDATA_KEY.value,
+      )
+      return provider(u, req, WorkerResponse)
+    }
     observed.push({
+      method: req.method,
       url: u.href,
       auth: req.headers.get('authorization'),
       cookie: req.headers.has('cookie'),
     })
-    const value = u.searchParams.get('q') ?? 'data'
+    const value = (req.method === 'POST' ? (await req.json()).q : u.searchParams.get('q')) ?? 'data'
     const json = (v, init) => WorkerResponse.json(v, init)
     if (feeds.has(u.href)) return json(feeds.get(u.href))
     if (value === 'slow') await new Promise((r) => setTimeout(r, 220))
@@ -82,7 +93,7 @@ export async function setup(t, { live = true, browser = false, feeds = new Map()
   for (const name of readdirSync('migrations').sort()) {
     const statements = readFileSync('migrations/' + name, 'utf8')
       .trim()
-      .split(/;\s*\n(?=CREATE |INSERT INTO settings|INSERT INTO trial_window)/)
+      .split(/;\s*\n(?=ALTER TABLE |CREATE |INSERT INTO settings|INSERT INTO trial_window)/)
     await db.batch(statements.map((s) => db.prepare(s)))
   }
   const first = (q, ...args) =>
@@ -110,12 +121,13 @@ export async function setup(t, { live = true, browser = false, feeds = new Map()
 
 export async function product(
   admin,
-  { currency = 'TST', slug = 'places', price = 3, parameter = 'q', auth } = {},
+  { currency = 'TST', slug = 'places', price = 3, parameter = 'q', auth, method } = {},
 ) {
   const { id } = await admin.post(
     '/api/ops/sources',
     {
       name: 'Public observatory',
+      method,
       currency,
       url: 'https://api.example.org/feed',
       parameter,

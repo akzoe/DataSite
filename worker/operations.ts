@@ -15,6 +15,7 @@ import {
   sql,
   uuid,
 } from './common'
+import { brightCatalog } from './brightdata'
 import { destination, recover } from './gateway'
 
 export const ops = new Hono<Site>()
@@ -35,7 +36,7 @@ ops.get('/', async (c) => {
     Record<string, unknown>
   >([
     db.prepare('SELECT * FROM settings'),
-    db.prepare(`SELECT id,name,url,hostname,parameter,field,header,attribution,currency,created_at
+    db.prepare(`SELECT id,name,url,hostname,method,brightdata,parameter,field,header,attribution,currency,created_at
       FROM sources ORDER BY created_at DESC,rowid DESC`),
     db.prepare(`SELECT p.*,s.name AS source,s.attribution,s.parameter,s.field FROM products p JOIN sources s ON s.id=p.source_id
       ORDER BY p.created_at DESC,p.rowid DESC`),
@@ -92,7 +93,10 @@ ops.post('/settings', async (c) => {
   return c.json({ ok: true })
 })
 
+ops.get('/brightdata/:group', async (c) => c.json(await brightCatalog(c.env, c.req.param('group'))))
+
 const sourceSchema = z.strictObject({
+  method: z.enum(['GET', 'POST']).default('GET'),
   name: label(70),
   url: z.url().max(700),
   parameter: z
@@ -106,22 +110,52 @@ const sourceSchema = z.strictObject({
     .strictObject({ header: z.enum(['Bearer', 'X-API-Key']), key: z.string().regex(/^[!-~]{8,512}$/) })
     .optional(),
 })
-ops.post('/sources', async (c) => {
-  const form = await body(c, sourceSchema)
+const brightSchema = z.strictObject({
+  group: z.enum(['tools', 'scrapers', 'datasets']),
+  brightdata: z.string().min(1).max(400),
+  currency: fiat,
+  target: z.url().max(700).optional(),
+})
+
+async function sourceForm(c: Ctx) {
+  const form = await body(c, z.union([sourceSchema, brightSchema]))
+  if ('brightdata' in form) {
+    const item = (await brightCatalog(c.env, form.group)).find((i) => i.id === form.brightdata)
+    if (!item || (item.id === 'web') !== !!form.target) fail(400, 'invalid_parameter')
+    const url = form.target ? destination(c.env, form.target) : new URL(item.url)
+    return {
+      name: item.name,
+      method: 'POST',
+      url,
+      parameter: item.parameter,
+      field: 'result',
+      auth: undefined,
+      attribution: 'Bright Data · ' + item.name,
+      currency: form.currency,
+      brightdata: item.id,
+    }
+  }
   const url = destination(c.env, form.url)
   if (
     form.parameter &&
-    (url.searchParams.has(form.parameter) || /token|secret|key|auth|password/i.test(form.parameter))
+    (url.searchParams.has(form.parameter) ||
+      /token|secret|key|auth|password|signature/i.test(form.parameter))
   )
     fail(400, 'invalid_parameter')
   if (form.currency === 'TST' && form.auth) fail(400, 'test_source_public_only')
+  return { ...form, url, brightdata: null }
+}
+
+ops.post('/sources', async (c) => {
+  const form = await sourceForm(c)
+  const { url } = form
   const id = uuid()
   const encrypted = form.auth ? await seal(c.env, 'source:' + id, form.auth.key) : null
   const [saved] = await c.env.DB.batch<Record<string, unknown>>([
     sql(
       c.env.DB,
-      `INSERT INTO sources(id,name,url,hostname,parameter,field,credential,header,attribution,currency)
-      SELECT ?,?,?,?,?,?,?,?,?,? WHERE ?='TST' OR EXISTS(SELECT 1 FROM settings WHERE currency=?) RETURNING id`,
+      `INSERT INTO sources(id,name,url,hostname,parameter,field,credential,header,attribution,currency,method,brightdata)
+      SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE ?='TST' OR EXISTS(SELECT 1 FROM settings WHERE currency=?) RETURNING id`,
       id,
       form.name,
       url.href,
@@ -132,6 +166,8 @@ ops.post('/sources', async (c) => {
       form.auth?.header ?? null,
       form.attribution,
       form.currency,
+      form.method,
+      form.brightdata,
       form.currency,
       form.currency,
     ),
@@ -156,7 +192,7 @@ ops.post('/products', async (c) => {
       c.env.DB,
       `INSERT INTO products(slug,source_id,title,description,price,currency)
       SELECT ?,s.id,?,?,?,s.currency FROM sources s LEFT JOIN trial_feeds f ON f.slug=?
-      WHERE s.id=? AND (f.slug IS NULL OR (s.currency='TST' AND s.url=f.url AND s.field=f.field AND s.parameter IS NULL))
+      WHERE s.id=? AND (f.slug IS NULL OR (s.currency='TST' AND s.method='GET' AND s.url=f.url AND s.field=f.field AND s.parameter IS NULL))
       ON CONFLICT(slug) DO NOTHING RETURNING slug`,
       form.slug,
       form.title,

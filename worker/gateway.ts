@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { prepareBright } from './brightdata'
 import { validateDelivery } from './delivery'
 import {
   body,
@@ -17,6 +18,8 @@ import {
 
 type Source = {
   id: string
+  method: 'GET' | 'POST'
+  brightdata: string | null
   url: string
   parameter: string | null
   field: string
@@ -37,7 +40,9 @@ const inputSchema = z.strictObject({
   value: z
     .string()
     .trim()
-    .regex(/^[a-zA-Z0-9._, -]{1,80}$/)
+    .min(1)
+    .max(4096)
+    .regex(/^[^\u0000-\u001f\u007f]+$/)
     .optional(),
 })
 export function destination(env: Env, raw: string) {
@@ -62,15 +67,18 @@ export function destination(env: Env, raw: string) {
 
 async function upstream(env: Env, source: Source, value: string | undefined) {
   const url = destination(env, source.url)
-  if (source.parameter && value) url.searchParams.set(source.parameter, value)
+  if (source.method === 'GET' && source.parameter && value) url.searchParams.set(source.parameter, value)
   const headers = new Headers({ Accept: 'application/json', 'User-Agent': 'DataSite/1' })
   const key = source.credential ? await open(env, 'source:' + source.id, source.credential) : null
   if (key) {
     if (source.header === 'Bearer') headers.set('Authorization', 'Bearer ' + key)
     else headers.set('X-API-Key', key)
   }
+  const post = source.method === 'POST'
+  if (post) headers.set('Content-Type', 'application/json')
   const response = await fetch(url, {
-    method: 'GET',
+    method: source.method,
+    body: post ? JSON.stringify(source.parameter ? { [source.parameter]: value } : {}) : undefined,
     headers,
     redirect: 'manual',
     signal: AbortSignal.timeout(8000),
@@ -92,7 +100,7 @@ async function upstream(env: Env, source: Source, value: string | undefined) {
     json.error ||
     json.errors ||
     json.success === false ||
-    (key && text.includes(key))
+    (key && (text.includes(key) || JSON.stringify(json).includes(key)))
   )
     throw Error('invalid_payload')
   validateDelivery(url.href, json)
@@ -117,7 +125,15 @@ async function reply(c: Ctx, order: Order, replay: boolean) {
   return c.body(saved, 200, { 'Content-Type': 'application/json; charset=utf-8' })
 }
 
+function queryInput(c: Ctx) {
+  const params = new URL(c.req.url).searchParams
+  if (params.size > 1 || (params.size && !params.has('value'))) fail(400, 'invalid_parameter')
+  return inputSchema.parse({ value: params.get('value') ?? undefined })
+}
+
 export async function consume(c: Ctx) {
+  // Hono also routes HEAD to GET. Only explicit calls may create an order.
+  if (c.req.method !== 'GET' && c.req.method !== 'POST') fail(405, 'method_not_allowed')
   const key = c.req.header('authorization')?.match(/^Bearer (ds_(?:test|live)_[\w-]{43})$/)?.[1]
   if (!key) fail(401, 'invalid_api_key')
   const db = c.env.DB
@@ -130,7 +146,7 @@ export async function consume(c: Ctx) {
   const { user_id: uid, currency: unit, id: kid } = credential
   const product = slug.parse(c.req.param('slug'))
   const idempotency = nonce.parse(c.req.header('idempotency-key'))
-  const input = await body(c, inputSchema)
+  const input = c.req.method === 'GET' ? queryInput(c) : await body(c, inputSchema)
   const fingerprint = digest(JSON.stringify([kid, product, input.value ?? null]))
   const existing = async () =>
     sql(
@@ -159,6 +175,12 @@ export async function consume(c: Ctx) {
   ).first<Source & { price: number }>()
   if (!source) fail(404, 'product_unavailable')
   if (!!source.parameter !== !!input.value) fail(400, 'invalid_parameter')
+  if (!source.brightdata && input.value && input.value.length > 80) fail(400, 'invalid_parameter')
+  if (source.brightdata && unit === 'TST') fail(403, 'test_source_public_only')
+  if (source.brightdata === 'web') destination(c.env, source.url)
+  const deliver = source.brightdata
+    ? prepareBright(c.env, source.brightdata, input.value, source.url)
+    : () => upstream(c.env, source, input.value)
   const id = uuid()
   // The insert, balance guard and ledger trigger run inside one SQLite write transaction.
   const reserved = await sql(
@@ -195,7 +217,7 @@ export async function consume(c: Ctx) {
   let sealed: string | null = null
   let failure: string | null = null
   try {
-    const raw = await upstream(c.env, source, input.value)
+    const raw = await deliver()
     const receipt = {
       requestId: id,
       product,

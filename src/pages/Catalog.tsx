@@ -160,15 +160,27 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
   )
 }
 
-function Snippet({ p }: { p: Product }) {
-  const example = p.parameter ? { value: 'example' } : {}
+function Snippet({ p, method, change }: { p: Product; method: string; change: (m: string) => void }) {
+  const examples: Record<string, string> = {
+    filter: JSON.stringify({ name: 'name', operator: 'includes', value: 'Acme' }),
+    input: JSON.stringify({ url: 'https://example.com/item' }),
+    geo: 'US',
+    fid: '0x808fba02425dad8f:0x6c296c66619367e0',
+  }
+  const value = p.brightdata ? (examples[p.parameter ?? ''] ?? '香港咖啡') : 'example'
   const code = [
     'REQUEST_ID=$(uuidgen)',
-    'curl -X POST ' + location.origin + '/v1/' + p.slug,
+    'curl -X ' + method + ' ' + location.origin + '/v1/' + p.slug,
     '  -H "Authorization: Bearer $DATASITE_KEY"',
     '  -H "Idempotency-Key: $REQUEST_ID"',
-    '  -H "Content-Type: application/json"',
-    "  -d '" + JSON.stringify(example) + "'",
+    ...(method === 'POST'
+      ? [
+          '  -H "Content-Type: application/json"',
+          "  -d '" + JSON.stringify(p.parameter ? { value } : {}) + "'",
+        ]
+      : p.parameter
+        ? ["  -G --data-urlencode 'value=" + value + "'"]
+        : []),
   ]
   const command = code[0] + '\n' + code.slice(1).join(' \\' + '\n')
   return (
@@ -177,6 +189,17 @@ function Snippet({ p }: { p: Product }) {
         <div className="flex items-center gap-2 font-mono text-xs">
           <Terminal className="size-4 text-teal-200" />
           cURL
+          {['GET', 'POST'].map((m) => (
+            <button
+              type="button"
+              key={m}
+              aria-pressed={m === method}
+              className={m === method ? 'rounded bg-teal-800 p-1' : 'p-1 text-slate-300'}
+              onClick={() => change(m)}
+            >
+              {m}
+            </button>
+          ))}
         </div>
         <CopyValue label="复制命令" value={command} />
       </div>
@@ -204,6 +227,7 @@ function TryApi({
   refresh: () => Promise<void>
 }) {
   const [result, setResult] = useState<unknown>()
+  const [method, change] = useState('POST')
   const official = p.official
   const marker = 'datasite:pending:' + profile?.member.id + ':' + p.slug
   const [pending, remember] = useState<string | null>(() => {
@@ -226,7 +250,10 @@ function TryApi({
       throw new Error('浏览器无法保留请求编号。请启用会话存储，或使用上方命令调用。')
     }
     try {
-      const data = await api('/v1/' + p.slug, p.parameter ? { value: str(form, 'value') } : {}, 'POST', {
+      const value = str(form, 'value')
+      const query = method === 'GET' && p.parameter ? '?' + new URLSearchParams({ value }) : ''
+      const body = method === 'GET' ? undefined : p.parameter ? { value } : {}
+      const data = await api('/v1/' + p.slug + query, body, method, {
         Authorization: 'Bearer ' + str(form, 'key'),
         'Idempotency-Key': nonce,
       })
@@ -250,7 +277,9 @@ function TryApi({
     <Modal wide onClose={close} title={p.title} description={p.description}>
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="rounded bg-teal-50 px-2 py-1 font-mono font-medium text-teal-800">POST</span>
+          <span className="rounded bg-teal-50 px-2 py-1 font-mono font-medium text-teal-800">
+            GET / POST
+          </span>
           <code className="break-all">/v1/{p.slug}</code>
           <span className="sm:ml-auto">{amount(p.price, p.currency)} / 次</span>
         </div>
@@ -271,13 +300,14 @@ function TryApi({
             </p>
           )}
           <p>
-            {p.parameter
-              ? '请求体的 value 会作为上游参数 ' + p.parameter + ' 发送。'
-              : '不需要查询参数，请发送空 JSON 对象。'}
+            {p.parameter ? '用 value 传入 ' + p.parameter + '。' : 'GET 无需参数，POST 发送 {}。'}
             数据位于 <code>{resultPath(p.field)}</code>。
           </p>
         </div>
-        <Snippet p={p} />
+        <Snippet p={p} method={method} change={change} />
+        {method === 'GET' && p.parameter && (
+          <p className="guide">查询会出现在网址中。请用 POST 发送敏感参数。</p>
+        )}
         {hasKey ? (
           <Form
             submit={submit}
@@ -290,7 +320,18 @@ function TryApi({
               autoComplete="off"
               placeholder={p.currency === 'TST' ? 'ds_test_…' : 'ds_live_…'}
             />
-            {p.parameter && <Field name="value" title={'参数 · ' + p.parameter} maxLength={80} />}
+            {p.parameter && (
+              <Field
+                name="value"
+                title={'参数 · ' + p.parameter}
+                maxLength={p.brightdata ? 4096 : 80}
+                hint={
+                  p.brightdata && ['input', 'filter'].includes(p.parameter)
+                    ? '按商品描述输入单个 JSON 对象，示例字段需替换。'
+                    : undefined
+                }
+              />
+            )}
             {pending && (
               <div className="rounded-md bg-amber-50 p-3 text-sm leading-6 break-all text-amber-950">
                 <p>
@@ -337,6 +378,7 @@ function TryApi({
 
 export function Docs({ products, start, profile }: Actions) {
   const [slug, set] = useState('')
+  const [method, change] = useState('POST')
   const item = products.find((p) => p.slug === slug) ?? products[0]
   return (
     <div className="mx-auto max-w-3xl">
@@ -366,11 +408,13 @@ export function Docs({ products, start, profile }: Actions) {
                   ))}
                 </select>
               </Field>
-              <Snippet p={item} />
+              <Snippet p={item} method={method} change={change} />
               <p className="guide">
                 {item.parameter
-                  ? '用 value 传入 ' + item.parameter + '，最长 80 个字符。'
-                  : '请求体为 {}。'}{' '}
+                  ? '用 value 传入 ' +
+                    item.parameter +
+                    (item.brightdata ? '，按商品描述填写。' : '，最长 80 个字符。')
+                  : 'GET 无需参数，POST 发送 {}。'}{' '}
                 返回值含 <code>data</code>、来源 <code>source</code>、订单编号 <code>requestId</code>
                 、币种 <code>currency</code> 和扣费 <code>charged</code>
                 。扣费以百分之一单位的整数表示，例如 3 代表 {amount(3, item.currency)}。
@@ -383,9 +427,10 @@ export function Docs({ products, start, profile }: Actions) {
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">3. 安全重试和对账</h2>
           <p className="guide">
-            每个新请求使用唯一的 <code>Idempotency-Key</code>，建议使用 UUID。网络中断、收到 429、503 或
-            409 in_progress 时，保留原编号、参数和密钥，稍后只重跑 curl 部分。成功结果保留 24
-            小时，过期后返回 410，同一编号不会再次扣费。
+            GET 和 POST 都会扣费，密钥只放在请求头。敏感查询请使用 POST。每个新请求使用唯一的{' '}
+            <code>Idempotency-Key</code>，建议使用 UUID。网络中断、收到 429、503 或 409 in_progress
+            时，保留原编号、参数和密钥，稍后只重跑 curl 部分。成功结果保留 24 小时，过期后返回
+            410，同一编号不会再次扣费。
           </p>
           <ul className="guide space-y-2">
             {[
@@ -398,7 +443,7 @@ export function Docs({ products, start, profile }: Actions) {
             ))}
           </ul>
           <p className="guide">
-            上游响应上限为 64 KiB，等待上限为 8 秒。中断的冻结记录超过 120
+            普通上游限制为 64 KiB、8 秒。Bright Data 限制为 512 KiB、95 秒。中断的冻结记录超过 120
             秒后可由后台释放，自动任务每两分钟检查一次。可在控制台用原请求编号或订单编号核对明细。
           </p>
         </section>

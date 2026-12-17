@@ -16,6 +16,7 @@ export default defineConfig({
       DATA_KEY: bindings.secret(),
       BRIGHTDATA_KEY: bindings.secret(),
       BRIGHTDATA_ZONE: bindings.text('serp'),
+      BRIGHTDATA_UNLOCKER_ZONE: bindings.text('cli_unlocker'),
       UPSTREAM_HOSTS: bindings.text('earthquake.usgs.gov,api.worldbank.org,api.weather.gov'),
       AUTH_LIMIT: bindings.rateLimit({ namespace: '93625', simple: { limit: 12, period: 60 } }),
       API_LIMIT: bindings.rateLimit({ namespace: '93626', simple: { limit: 120, period: 60 } }),

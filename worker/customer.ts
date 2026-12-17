@@ -22,7 +22,7 @@ export const customers = new Hono<Site>()
 export async function catalog(c: Ctx) {
   const [items, settings] = await c.env.DB.batch<Record<string, unknown>>([
     c.env.DB
-      .prepare(`SELECT p.slug,p.title,p.description,p.price,p.currency,s.name AS source,s.attribution,s.parameter,s.field,
+      .prepare(`SELECT p.slug,p.title,p.description,p.price,p.currency,s.name AS source,s.attribution,s.parameter,s.field,s.brightdata IS NOT NULL AS brightdata,
       (SELECT url FROM trial_products WHERE slug=p.slug) AS official
       FROM products p JOIN sources s ON s.id=p.source_id WHERE p.published=1
         AND (p.currency='TST' OR EXISTS (SELECT 1 FROM settings WHERE currency=p.currency AND active=1))

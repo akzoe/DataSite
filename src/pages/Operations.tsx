@@ -21,6 +21,7 @@ import {
   str,
   units,
   when,
+  type BrightItem,
   type Deposit,
   type Operations,
   type Product,
@@ -28,7 +29,7 @@ import {
 } from '@/lib/api'
 
 const sections = ['充值审核', '数据源与商品', '运营对账', '收款设置']
-type Overlay = 'source' | 'product' | { p: Product } | { d: Deposit; approve: boolean } | null
+type Overlay = 'bright' | 'source' | 'product' | { p: Product } | { d: Deposit; approve: boolean } | null
 export function OperatorPanel({
   memberId,
   refresh,
@@ -173,10 +174,15 @@ export function OperatorPanel({
           <Panel
             title="上游数据源"
             action={
-              <button className="btn btn-primary" onClick={() => set('source')}>
-                <Plus />
-                添加数据源
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-outline" onClick={() => set('bright')}>
+                  Bright Data
+                </button>
+                <button className="btn btn-primary" onClick={() => set('source')}>
+                  <Plus />
+                  添加数据源
+                </button>
+              </div>
             }
           >
             {sources.length ? (
@@ -185,9 +191,9 @@ export function OperatorPanel({
                   <tr key={s.id}>
                     <td>{s.name}</td>
                     <td className="max-w-xs truncate" title={s.url}>
-                      {s.url}
+                      {s.method} {s.url}
                     </td>
-                    <td>{s.header ?? '公开'}</td>
+                    <td>{s.brightdata ? 'Bright Data' : (s.header ?? '公开')}</td>
                     <td>{s.field}</td>
                     <td>{currencyName(s.currency)}</td>
                     <td>{s.attribution}</td>
@@ -388,11 +394,16 @@ export function OperatorPanel({
           </Form>
         </Panel>
       )}
+      {modal === 'bright' && (
+        <BrightSources currency={settings.currency} close={close} done={done} hosts={hosts} />
+      )}
       {modal === 'source' && (
         <Modal
           wide
           title="添加上游数据源"
-          description={'仅接收 HTTPS GET 返回的 JSON。允许的域名为 ' + hosts.join('、') + '。'}
+          description={
+            'HTTPS GET 传查询参数，POST 传 JSON 对象。允许的域名为 ' + hosts.join('、') + '。'
+          }
           onClose={close}
         >
           <Form
@@ -404,6 +415,7 @@ export function OperatorPanel({
               await api('/api/ops/sources', {
                 name: str(f, 'name'),
                 url: str(f, 'url'),
+                method: str(f, 'method'),
                 parameter: str(f, 'parameter') || undefined,
                 field: str(f, 'field'),
                 attribution: str(f, 'attribution'),
@@ -425,6 +437,12 @@ export function OperatorPanel({
                 </select>
               </Field>
             </div>
+            <Field title="上游请求方式">
+              <select name="method">
+                <option>GET</option>
+                <option>POST</option>
+              </select>
+            </Field>
             <Field
               title="上游 URL"
               name="url"
@@ -442,11 +460,11 @@ export function OperatorPanel({
                 hint="顶层数组可填索引，例如 1。"
               />
               <Field
-                title="可变查询参数（可选）"
+                title="可变参数名（可选）"
                 name="parameter"
                 required={false}
                 maxLength={40}
-                hint="留空时只请求固定地址。"
+                hint="留空时 GET 不追加参数，POST 发送 {}。"
               />
               <Field title="授权方式">
                 <select name="header">
@@ -597,5 +615,140 @@ export function OperatorPanel({
         </Modal>
       )}
     </div>
+  )
+}
+
+function BrightSources({
+  currency,
+  hosts,
+  close,
+  done,
+}: {
+  currency: string | null
+  hosts: string[]
+  close: () => void
+  done: (s: string) => Promise<void>
+}) {
+  const [group, setGroup] = useState('tools')
+  const [items, load] = useState<BrightItem[]>()
+  const [query, search] = useState('')
+  const [selected, choose] = useState('')
+  const [error, warn] = useState('')
+  useEffect(() => {
+    let current = true
+    api<BrightItem[]>('/api/ops/brightdata/' + group)
+      .then((data) => {
+        if (current) load(data)
+      })
+      .catch((e) => {
+        if (current) warn(describe(e))
+      })
+    return () => {
+      current = false
+    }
+  }, [group])
+  const matches = items?.filter((i) =>
+    (i.name + ' ' + i.id).toLowerCase().includes(query.trim().toLowerCase()),
+  )
+  const item = matches?.find((i) => i.id === selected) ?? matches?.[0]
+  return (
+    <Modal
+      wide
+      title="Bright Data 产品目录"
+      description="仅正式商品可用。浏览目录不会发起采集。添加后仍需定价并确认数据授权。"
+      onClose={close}
+    >
+      <Form
+        caption="添加正式数据源"
+        disabled={!item || !currency}
+        submit={async (f) => {
+          if (!item || !currency) return
+          await api('/api/ops/sources', {
+            group,
+            brightdata: item.id,
+            currency,
+            target: str(f, 'target') || undefined,
+          })
+          await done('已添加 ' + item.name + '，可以创建商品。')
+        }}
+      >
+        <Field title="产品类型">
+          <select
+            value={group}
+            onChange={(e) => {
+              setGroup(e.target.value)
+              search('')
+              choose('')
+              load(undefined)
+              warn('')
+            }}
+          >
+            <option value="tools">搜索与网页</option>
+            <option value="scrapers">预置采集器</option>
+            <option value="datasets">市场数据集</option>
+          </select>
+        </Field>
+        <Field
+          title="筛选产品"
+          placeholder="名称、采集方式或数据集 ID"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+          required={false}
+        />
+        {error ? (
+          <Feedback error={error} />
+        ) : !matches ? (
+          <p role="status">正在获取目录…</p>
+        ) : !item ? (
+          <Empty>没有符合条件的产品。</Empty>
+        ) : (
+          <>
+            <Field title={'选择产品（' + matches.length + '）'} hint={item.id}>
+              <select value={item.id} onChange={(e) => choose(e.target.value)}>
+                {matches.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {group === 'scrapers' && (
+              <a
+                className="text-sm text-teal-800 underline"
+                target="_blank"
+                rel="noreferrer"
+                href={
+                  'https://brightdata.com/cp/scrapers/' + item.id.split(':')[1] + '/pdp/configuration'
+                }
+              >
+                查看此采集器的输入字段
+              </a>
+            )}
+            {item.id === 'web' ? (
+              <Field
+                name="target"
+                title="固定网页 HTTPS 地址"
+                type="url"
+                maxLength={700}
+                hint={'仅限 ' + hosts.join('、')}
+              />
+            ) : (
+              <p className="guide">
+                参数为 {item.parameter}。
+                {group === 'scrapers'
+                  ? '传单条采集输入的 JSON 字符串，网址限采集器域名。'
+                  : group === 'datasets'
+                    ? '传包含 name、operator、value 的筛选条件 JSON 字符串。'
+                    : '请在商品描述中说明所需的搜索条件。'}
+              </p>
+            )}
+          </>
+        )}
+        <p className="guide">
+          {currency ? '正式币种为 ' + currency + '。' : '尚未设置正式币种，可先浏览目录。'}{' '}
+          目录可见不保证账号有调用权限。上游可能单独计费。
+        </p>
+      </Form>
+    </Modal>
   )
 }

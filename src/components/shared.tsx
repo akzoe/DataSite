@@ -96,6 +96,7 @@ export function Form({
   children,
   submit,
   caption,
+  disabled = false,
   destructive = false,
   secondary,
   className,
@@ -103,6 +104,7 @@ export function Form({
   children?: ReactNode
   submit: (form: FormData) => Promise<unknown>
   caption: string
+  disabled?: boolean
   destructive?: boolean
   secondary?: ReactNode
   className?: string
@@ -112,7 +114,7 @@ export function Form({
   const sending = useRef(false)
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (sending.current) return
+    if (sending.current || disabled) return
     const form = new FormData(e.currentTarget)
     sending.current = true
     setBusy(true)
@@ -132,7 +134,11 @@ export function Form({
         {children}
         <Feedback error={error} />
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className={destructive ? 'btn btn-danger' : 'btn btn-primary'}>
+          <button
+            type="submit"
+            disabled={disabled}
+            className={destructive ? 'btn btn-danger' : 'btn btn-primary'}
+          >
             {busy ? '正在处理…' : caption}
           </button>
           {secondary}

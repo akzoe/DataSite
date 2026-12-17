@@ -26,11 +26,13 @@ curl https://datasite.moneycome.workers.dev/v1/population \
 
 | 接口 | 来源 | 每次成功扣除 | 结果字段 |
 | --- | --- | ---: | --- |
-| `POST /v1/earthquakes` | USGS | 0.03 测试点 | `data.features` |
-| `POST /v1/population` | World Bank | 0.02 测试点 | `data[1]` |
-| `POST /v1/weather-alerts` | NOAA / NWS | 0.01 测试点 | `data.total` |
+| `GET / POST /v1/earthquakes` | USGS | 0.03 测试点 | `data.features` |
+| `GET / POST /v1/population` | World Bank | 0.02 测试点 | `data[1]` |
+| `GET / POST /v1/weather-alerts` | NOAA / NWS | 0.01 测试点 | `data.total` |
 
-`GET /api/catalog` 返回当前可用商品和价格。以上三项均接受空 JSON 对象。商品有查询参数时，发送 `{"value":"HK"}`。参数长 1 至 80 个字符，可用英文字母、数字、点、下划线、逗号、空格和短横线。请求体上限是 8 KiB。请求编号长 8 至 96 个字符，建议使用 UUID，不要放个人信息或机密。
+`GET /api/catalog` 返回当前可用商品和价格。所有商品均支持 GET 和 POST，两种方式共用同一订单和扣费规则。都必须提供 Authorization 和 Idempotency-Key 请求头。请求编号长 8 至 96 个字符，建议使用 UUID。无参数时 GET 直接请求路径，POST 发送 `{}`。有参数时 GET 追加经过 URL 编码的 `?value=HK`，POST 发送 `{"value":"HK"}`。密钥只放请求头，敏感参数用 POST。普通参数支持中文，最长 80 个字符。请求体上限是 8 KiB。
+
+Bright Data 商品在运营后台按需添加，结果位于 `data.result`。搜索类传关键词或商品指定参数。采集器的 `value` 为单条输入的 JSON 字符串，如 `{"value":"{\"keyword\":\"咖啡\"}"}`。市场数据集的 `value` 为单条筛选条件的 JSON 字符串，如 `{"value":"{\"name\":\"name\",\"operator\":\"includes\",\"value\":\"Acme\"}"}`。输入字段随商品变化，详见[接入说明](docs/OPERATIONS.md#bright-data)。
 
 成功响应包含 `requestId`（订单编号）、`product`、`currency`、`charged`、`source` 和 `data`。所有金额都是百分之一单位的整数。比如 `charged: 2` 代表 0.02 测试点。重复返回的原收据仍显示原价，响应头 `Idempotency-Replayed: true` 表示重放。
 

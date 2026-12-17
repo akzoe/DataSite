@@ -13,7 +13,8 @@ app.use('*', async (c, next) => {
   c.header('Referrer-Policy', 'no-referrer')
   c.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
   const { origin, search } = new URL(c.req.url)
-  if (search) fail(400, 'query_not_supported')
+  if (search && !(c.req.method === 'GET' && c.req.path.startsWith('/v1/')))
+    fail(400, 'query_not_supported')
   if (c.req.method !== 'GET' && c.req.path.startsWith('/api/') && c.req.header('origin') !== origin)
     fail(403, 'origin_required')
   if (c.req.path.startsWith('/v1/') || c.req.path.startsWith('/api/')) {
@@ -29,6 +30,7 @@ app.get('/api/health', async (c) => {
     (await c.env.DB.prepare(
       `SELECT id FROM settings WHERE id=1 AND
         EXISTS(SELECT 1 FROM trial_window WHERE id=1)
+        AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='trial_get_only')
         AND (SELECT count(*) FROM sqlite_schema WHERE name IN
           ('trial_feedback','trial_audience','trial_feeds','trial_products','trial_calls','trial_eligible'))=6`,
     ).first())
@@ -41,7 +43,7 @@ app.use('/api/me/*', signedIn)
 app.route('/api/me', customers)
 app.use('/api/ops/*', signedIn, operatorOnly)
 app.route('/api/ops', ops)
-app.post('/v1/:slug', consume)
+app.on(['GET', 'POST'], '/v1/:slug', consume)
 app.notFound((c) => c.json({ error: 'not_found' }, 404))
 app.onError((e, c) => {
   if (e instanceof Problem) return c.json({ error: e.code }, e.status)

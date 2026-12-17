@@ -17,6 +17,7 @@ export function checkedBuild(expected) {
     assert.equal(config.env[key].type, 'secret', key)
   }
   assert.equal(config.env.BRIGHTDATA_ZONE.value, 'serp')
+  assert.equal(config.env.BRIGHTDATA_UNLOCKER_ZONE.value, 'cli_unlocker')
   assert.deepEqual(config.assets.runWorkerFirst, ['/api/*', '/v1/*'])
   assert.deepEqual(config.triggers, [{ type: 'scheduled', schedule: '*/2 * * * *' }])
   assert.equal(config.previewUrls, false)
