@@ -142,7 +142,7 @@ test('Chromium: compare the free source, opt in, decline, change and withdraw wi
   const check = async () =>
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await p.goto(url)
-  await by('Places').click()
+  await by('Places', 'link').click()
   assert.equal(
     await p.getByRole('link', { name: /免费查看官方 JSON/ }).getAttribute('href'),
     'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson',
