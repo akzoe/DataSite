@@ -53,6 +53,7 @@ export type Entry = {
 }
 export type Profile = {
   trialClaimed: boolean
+  trialFeedback: boolean
   member: { id: string; name: string; email: string; operator: boolean }
   wallets: Wallet[]
   keys: Credential[]
@@ -109,6 +110,8 @@ const messages: Record<string, string> = {
   operator_required: '此操作需要运营权限。',
   origin_required: '请在本站完成操作。',
   rate_limited: '请求太频繁，请稍后重试。',
+  feedback_unavailable: '本次调查仅向成功试用过公开接口的客户开放。',
+  feedback_changed: '账号或答案已更新，请刷新后重新打开调查。',
   trial_claimed: '本账号已领取测试点。',
   invalid_api_key: 'API 密钥无效或已撤销。',
   key_limit_or_inactive: '该币种未启用，或已有 12 把有效密钥。',

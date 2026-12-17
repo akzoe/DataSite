@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
+import { feedback } from './feedback'
 import {
   body,
   requireEnabled,
@@ -53,7 +54,8 @@ customers.get('/', async (c) => {
       WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 50`),
     mine('SELECT * FROM ledger WHERE user_id=? ORDER BY seq DESC LIMIT 50'),
     db.prepare('SELECT currency,instructions FROM settings WHERE active=1'),
-    mine("SELECT 1 AS claimed FROM payments WHERE user_id=? AND nonce='TRIAL'"),
+    mine(`SELECT EXISTS(SELECT 1 FROM payments p WHERE p.user_id=a.user_id AND p.nonce='TRIAL') AS claimed,
+      a.cohort='unverified' AND a.tried AS eligible FROM trial_audience a WHERE a.user_id=?`),
   ])
   return c.json({
     member,
@@ -62,11 +64,13 @@ customers.get('/', async (c) => {
     payments: payments.results,
     calls: calls.results,
     ledger: ledger.results,
-    trialClaimed: trial.results.length > 0,
+    trialClaimed: trial.results[0]?.claimed === 1,
+    trialFeedback: c.env.LIVE_CAPABLE === 'no' && trial.results[0]?.eligible === 1,
     settings: c.env.LIVE_CAPABLE === 'yes' ? (settings.results[0] ?? null) : null,
   })
 })
 
+customers.post('/trial-feedback', feedback)
 customers.post('/keys', async (c) => {
   const form = await body(c, z.strictObject({ label: label(40), currency }))
   requireEnabled(c.env, form.currency)

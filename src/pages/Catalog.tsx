@@ -19,6 +19,15 @@ import { CopyValue, Empty, Field, Form, Modal, Title } from '@/components/shared
 import { amount, api, ServerError, str, type Product, type Profile } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
+const direct = new Map([
+  ['earthquakes', 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson'],
+  [
+    'population',
+    'https://api.worldbank.org/v2/country/WLD/indicator/SP.POP.TOTL?format=json&per_page=5',
+  ],
+  ['weather-alerts', 'https://api.weather.gov/alerts/active/count'],
+])
+
 export type Actions = {
   profile: Profile | null
   products: Product[]
@@ -63,7 +72,7 @@ export function Catalog({ products, profile, start, refresh }: Actions) {
             全球数据，一次接入
           </h1>
           <p className="mt-4 max-w-md text-sm leading-6 text-teal-50 sm:text-base">
-            用一个 API 密钥访问多个数据源，按成功调用计费。
+            一个密钥访问多个数据源。逐次检查结果格式，24 小时内可重取原结果，同一请求只计费一次。
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Button
@@ -208,6 +217,7 @@ function TryApi({
   refresh: () => Promise<void>
 }) {
   const [result, setResult] = useState<unknown>()
+  const official = p.currency === 'TST' ? direct.get(p.slug) : null
   const marker = 'datasite:pending:' + profile?.member.id + ':' + p.slug
   const [pending, remember] = useState<string | null>(() => {
     try {
@@ -259,6 +269,20 @@ function TryApi({
         </div>
         <div className="space-y-1 text-sm leading-6 text-slate-600">
           <p>来源 · {p.attribution}</p>
+          {official && (
+            <p>
+              <a
+                className="font-medium text-teal-800 underline underline-offset-4"
+                href={official}
+                target="_blank"
+                rel="noreferrer"
+              >
+                免费查看官方 JSON（新窗口）
+              </a>{' '}
+              · 无需密钥。本站另提供格式检查、重取和对账。
+              {p.slug === 'weather-alerts' ? ' 仅供统计分析，请以官方预警为准。' : ''}
+            </p>
+          )}
           <p>
             {p.parameter
               ? '请求体的 value 会作为上游参数 ' + p.parameter + ' 发送。'
@@ -309,6 +333,11 @@ function TryApi({
             <div className="mb-2 flex items-center gap-1 text-sm text-teal-800">
               <Check className="size-4" />
               请求成功
+              {profile?.trialFeedback && (
+                <a href="#dashboard" onClick={close} className="ml-auto underline">
+                  控制台 · 自愿价格调查
+                </a>
+              )}
             </div>
             <pre className="max-h-72 rounded-lg bg-slate-100 p-4" data-testid="result">
               {JSON.stringify(result, null, 2)}

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { ArrowRight, Gift, Plus, RefreshCw, Wallet } from 'lucide-react'
+import { TrialFeedback } from '@/components/TrialFeedback'
 import { Button } from '@/components/ui/button'
 import {
   CopyValue,
@@ -189,6 +190,7 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
           <Empty>还没有密钥。创建一把密钥后，即可从目录试用接口。</Empty>
         )}
       </Panel>
+      {profile.trialFeedback && <TrialFeedback key={member.id} account={member.id} />}
       <section className="overflow-hidden rounded-xl border bg-white">
         <h2 className="sr-only">交易明细</h2>
         <div className="flex flex-wrap items-center gap-1 px-4 py-3">
