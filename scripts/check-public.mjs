@@ -16,19 +16,20 @@ try {
   await page.evaluate(() => document.fonts.ready)
   const directory = JSON.parse(readFileSync('public/directory.json'))
   const scrapers = directory.filter((i) => i.id.startsWith('scrape:'))
-  const datasets = directory.filter((i) => /^(filter|search):/.test(i.id))
-  const tools = directory.length - scrapers.length - datasets.length
+  assert.equal(directory.length, 1931)
+  assert.ok(!directory.some((i) => /^(filter:|search:|web$)/.test(i.id)))
+  const tools = directory.length - scrapers.length
   const group = (name, count) =>
     page
       .getByRole('navigation', { name: '商品分类' })
       .getByRole('link', { name: name + ' ' + count, exact: true })
   await group('搜索与网页', tools).waitFor()
   await group('采集器', scrapers.length).waitFor()
-  await group('数据集', datasets.length).waitFor()
+  assert.equal(await page.locator('a[href="#catalog/datasets"]').count(), 0)
   await group('全部商品', directory.length + 3).waitFor()
-  assert.equal(await page.locator('article').count(), 12)
-  await page.getByText('3 个可调用 API', { exact: true }).waitFor()
-  await page.getByText(directory.length.toLocaleString('en-US') + ' 项仅展示', { exact: true }).waitFor()
+  assert.equal(await page.locator('article').count(), 9)
+  await page.getByText('1934 个可调用 API', { exact: true }).waitFor()
+  assert.equal(await page.getByText('仅展示').count(), 0)
   const checks = []
   for (const [width, height] of [
     [1440, 930],
@@ -52,20 +53,28 @@ try {
   await page.locator('article a').last().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByText(scrapers.at(-1).id, { exact: true }).waitFor()
-  await dialog.getByText(/0\.003 USD/).waitFor()
+  await dialog.getByText(/0\.01 测试点/).waitFor()
+  await dialog.getByText(/每账号累计 10 次/).waitFor()
+  await dialog.getByText('GET / POST').waitFor()
   assert.equal(await dialog.locator('form').count(), 0)
   assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth))
   await page.keyboard.press('Escape')
-  await group('数据集', datasets.length).click()
-  await page.getByRole('heading', { level: 1, name: /数据集/ }).waitFor()
-  await page.getByRole('searchbox').fill(datasets[0].id)
+  const sub = page.getByRole('navigation', { name: '采集方式' })
+  await sub.waitFor()
+  assert.equal(await sub.getByRole('link').count(), 7)
+  await sub.getByRole('link', { name: /站点地图/ }).click()
+  await page.getByRole('heading', { level: 1, name: /站点地图/ }).waitFor()
+  await page.reload()
+  await page.getByRole('heading', { level: 1, name: /站点地图/ }).waitFor()
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.getByRole('searchbox').fill(scrapers[0].id)
   await page.getByRole('searchbox').press('Enter')
   await page.getByRole('link', { name: '清除搜索' }).waitFor()
   await page.locator('article a').first().click()
-  await dialog.getByText(datasets[0].id, { exact: true }).waitFor()
+  await dialog.getByText(scrapers[0].id, { exact: true }).waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: '清除搜索' }).click()
-  await group('可调用 API', 3).click()
+  await group('可调用 API', directory.length + 3).click()
   await page.getByRole('heading', { level: 1, name: /可调用 API/ }).waitFor()
   await page.getByRole('searchbox').fill('地震')
   await page.getByRole('searchbox').press('Enter')
@@ -77,6 +86,13 @@ try {
   await page.getByRole('link', { name: '开发文档' }).first().click()
   await page.locator('pre').waitFor()
   assert.equal(await page.getByRole('heading', { level: 1 }).innerText(), '开发文档')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.getByRole('link', { name: '价格', exact: true }).click()
+  await page.getByRole('heading', { level: 1, name: '价格与套餐' }).waitFor()
+  assert.equal(await page.locator('article').count(), 4)
+  await page.getByRole('slider').press('Home')
+  await page.getByRole('slider').press('ArrowRight')
+  await page.locator('output').filter({ hasText: '$3.00' }).waitFor()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   const trust = []
   const footer = page.getByRole('navigation', { name: '网站信息' })
@@ -102,12 +118,13 @@ try {
         directory: {
           tools,
           scrapers: scrapers.length,
-          datasets: datasets.length,
+          datasets: 0,
           total: directory.length,
         },
         search: true,
         dialog: true,
         docs: true,
+        pricing: true,
         errors,
       },
       null,

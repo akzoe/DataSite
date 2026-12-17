@@ -1,4 +1,9 @@
-export type Catalog = { products: Product[]; currency: string | null; sessionPresent: boolean }
+export type Catalog = {
+  sponsorship: { total: number; perAccount: number; used: number }
+  products: Product[]
+  currency: string | null
+  sessionPresent: boolean
+}
 export type Product = {
   slug: string
   title: string
@@ -55,6 +60,7 @@ export type Entry = {
 }
 export type Profile = {
   canRequestTransfer: boolean
+  sponsoredUsed: number
   trialClaimed: boolean
   trialFeedback: boolean
   member: { id: string; name: string; email: string; operator: boolean }
@@ -79,6 +85,7 @@ export type Source = {
   header?: string
 }
 export type Operations = {
+  sponsored: { published: number; used: number }
   settings: { currency: string | null; instructions: string | null; active: number }
   canActivate: boolean
   hosts: string[]
@@ -130,6 +137,8 @@ const messages: Record<string, string> = {
   key_limit_or_inactive: '该币种未启用，或已有 12 把有效密钥。',
   payment_limit_or_inactive: '该币种未启用，或待处理申请已达 5 笔。',
   product_unavailable: '接口不可用，请确认商品状态和密钥币种。',
+  trial_limit: '已用完本账号的限额试用次数。原请求编号仍可用于重取结果。',
+  sponsorship_exhausted: '全站试用次数已用完。原请求编号仍可用于重取结果。',
   directory_unavailable: '产品目录或密钥暂不可用，请稍后重试。',
   invalid_parameter: '请按接口要求填写参数。',
   insufficient_funds: '余额不足，请先到控制台领取测试点或充值。',

@@ -3,8 +3,26 @@ export const categories = [
   { path: 'catalog/available', label: '可调用 API' },
   { path: 'catalog/search', label: '搜索与网页' },
   { path: 'catalog/scrapers', label: '采集器' },
-  { path: 'catalog/datasets', label: '数据集' },
 ] as const
+
+export const scraperTabs = [
+  { path: 'catalog/scrapers/url', label: '按网址' },
+  { path: 'catalog/scrapers/sitemap', label: '站点地图' },
+  { path: 'catalog/scrapers/category', label: '按分类' },
+  { path: 'catalog/scrapers/keyword', label: '关键词搜索' },
+  { path: 'catalog/scrapers/shop', label: '商品与店铺' },
+  { path: 'catalog/scrapers/other', label: '其他条件' },
+] as const
+
+export function scraperTab(id: string) {
+  const mode = id.split(':')[2]
+  if (mode === 'collect_by_url') return scraperTabs[0]
+  if (/sitemap|sietmap/.test(mode)) return scraperTabs[1]
+  if (/category|cateogry/.test(mode)) return scraperTabs[2]
+  if (/keyword|search|hashtag/.test(mode)) return scraperTabs[3]
+  if (/shop|seller|sku|upc|brand/.test(mode)) return scraperTabs[4]
+  return scraperTabs[5]
+}
 
 export const accountTabs = [
   { path: 'dashboard', label: '调用记录' },

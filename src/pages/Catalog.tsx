@@ -1,4 +1,5 @@
-import { categories, shopLink, type Route } from '@/lib/navigation'
+import { categories, scraperTabs, scraperTab, shopLink, type Route } from '@/lib/navigation'
+import { describeItem } from '../../shared/sponsorship'
 import { directoryOffer, scale } from '../../shared/billing'
 import { useEffect, useMemo, useState } from 'react'
 import {
@@ -21,22 +22,32 @@ import {
   KeyRound,
 } from 'lucide-react'
 import { CopyValue, Empty, Field, Form, Modal, Title } from '@/components/shared'
-import { amount, api, ServerError, str, type DirectoryItem, type Product, type Profile } from '@/lib/api'
+import {
+  amount,
+  api,
+  ServerError,
+  str,
+  type Catalog as CatalogData,
+  type DirectoryItem,
+  type Product,
+  type Profile,
+} from '@/lib/api'
 
 export type Actions = {
+  quota?: CatalogData['sponsorship']
   profile: Profile | null
   products: Product[]
   start: () => void
   refresh: () => Promise<void>
 }
-const icons = [LayoutGrid, Zap, Globe2, ScanLine, Database]
+const icons = [LayoutGrid, Zap, Globe2, ScanLine]
 const pageSize = 12
 type Category = (typeof categories)[number]
 
 function category(id?: string | null): Category {
   if (!id) return categories[1]
   if (id.startsWith('scrape:')) return categories[3]
-  return id.includes(':') ? categories[4] : categories[2]
+  return categories[2]
 }
 
 function productId(p: Entry) {
@@ -53,49 +64,17 @@ function SymbolMark({ product: p }: { product: Entry }) {
         ? [CloudSun, 'bg-amber-50 text-amber-700']
         : p.directoryId?.startsWith('scrape:')
           ? [ScanLine, 'bg-violet-50 text-violet-700']
-          : p.directoryId?.includes(':')
-            ? [Database, 'bg-amber-50 text-amber-700']
-            : p.directoryId
-              ? [Globe2, 'bg-sky-50 text-sky-700']
-              : [Database, 'bg-teal-50 text-teal-700']
+          : p.directoryId
+            ? [Globe2, 'bg-sky-50 text-sky-700']
+            : [Database, 'bg-teal-50 text-teal-700']
   return (
     <div className={'grid size-11 shrink-0 place-items-center rounded-xl ' + style}>
       <Icon className="size-6" strokeWidth={1.8} />
     </div>
   )
 }
-const inputs: Record<string, string> = {
-  geo: '输入两位大写地区代码，查看当地热门搜索趋势。',
-  fid: '输入 Google 地点标识符 fid，查询该地点的评论。',
-  query: '用自然语言描述查询条件，匹配一条记录。此功能需额外开通 Beta 权限。',
-  q: '输入关键词，获取搜索结果。',
-}
 function preview({ id, name, parameter }: DirectoryItem) {
-  const [kind, , mode, domain] = id.split(':')
-  let title = name
-  let description = parameter ? inputs[parameter] : '读取预先指定的网页，提取 Markdown 正文。'
-  if (kind === 'scrape') {
-    const method =
-      mode === 'collect_by_url'
-        ? '按网址采集'
-        : '按条件发现 · ' + mode.replace('discover_by_', '').replaceAll('_', ' ')
-    title = name.split(' · ')[0] + ' · ' + method
-    description = '从 ' + domain + ' 采集结构化数据。'
-  } else if (kind === 'search' || kind === 'filter') {
-    description =
-      kind === 'search'
-        ? '按字段条件同步搜索，返回一条匹配记录。'
-        : '提交字段筛选条件，从数据集中提取一条匹配记录。'
-  }
-  return {
-    ...directoryOffer,
-    directoryId: id,
-    title,
-    description,
-    parameter,
-    source: 'DataSite · ' + category(id).label,
-    name,
-  }
+  return { ...directoryOffer, ...describeItem(id, name, parameter), directoryId: id, name, parameter }
 }
 type Preview = ReturnType<typeof preview>
 type Entry = Product | Preview
@@ -142,6 +121,9 @@ function ProductGrid({ items, current }: { items: Entry[]; current: Route }) {
             </h3>
             <p className="mt-1.5 text-xs leading-5 text-slate-500">{p.source}</p>
             <p className="mt-3 grow text-sm leading-6 text-slate-600">{p.description}</p>
+            {callable && p.directoryId && (
+              <code className="mt-3 text-xs text-teal-800">/v1/{p.slug}</code>
+            )}
             <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
               <span className="font-semibold text-teal-900">
                 {amount(p.price, p.currency)} <span className="font-normal text-slate-500">/ 次</span>
@@ -173,7 +155,7 @@ function Banner({
       />
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-teal-100 sm:text-sm">
         <span>{count} 个可调用 API</span>
-        {display !== undefined && (
+        {display !== undefined && display > 0 && (
           <span className="border-l border-teal-600 pl-3">
             {display.toLocaleString('en-US')} 项仅展示
           </span>
@@ -231,7 +213,14 @@ function highlights(items: Entry[]) {
   return items.slice(0, 3)
 }
 
-export function Catalog({ products, profile, start, refresh, current }: Actions & { current: Route }) {
+export function Catalog({
+  products,
+  profile,
+  start,
+  refresh,
+  current,
+  quota,
+}: Actions & { current: Route }) {
   const [directory, setDirectory] = useState<Preview[] | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -239,7 +228,8 @@ export function Catalog({ products, profile, start, refresh, current }: Actions 
   }, [failed])
   const home = current.section !== 'catalog'
   const { query, item } = current
-  const active = categories.find((c) => c.path === current.path) ?? categories[0]
+  const sub = scraperTabs.find((t) => t.path === current.path)
+  const active = sub ? categories[3] : (categories.find((c) => c.path === current.path) ?? categories[0])
   const entries = useMemo(() => {
     const published = new Set(products.map((p) => p.directoryId))
     return [...products, ...(directory ?? []).filter((p) => !published.has(p.directoryId))]
@@ -266,11 +256,20 @@ export function Catalog({ products, profile, start, refresh, current }: Actions 
           : matches.filter((p) => (index === 1 ? 'slug' in p : category(p.directoryId) === group)),
     }))
   }, [entries, query])
-  const list = groups.find((g) => g.path === active.path)!.items
+  const byType = useMemo(() => {
+    const entries = groups[3].items
+    return scraperTabs.map((t) => ({
+      ...t,
+      items: entries.filter((p) => scraperTab(p.directoryId!) === t),
+    }))
+  }, [groups])
+  const list = (
+    sub ? byType.find((t) => t.path === sub.path) : groups.find((g) => g.path === active.path)
+  )!.items
   const pages = Math.ceil(list.length / pageSize)
   const page = Math.min(current.page, pages || 1)
   function jump(n: number) {
-    location.hash = shopLink(active.path, query, n)
+    location.hash = shopLink(current.path, query, n)
   }
   const selected = item
     ? (entries.find((p) => productId(p) === item) ?? products.find((p) => p.directoryId === item))
@@ -294,18 +293,17 @@ export function Catalog({ products, profile, start, refresh, current }: Actions 
   const menu = (
     <nav aria-label="商品分类" className="rounded-xl border bg-white p-2.5 lg:self-start">
       <h2 className="hidden px-3 py-2 text-base font-semibold lg:block">商品分类</h2>
-      <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
+      <div className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-1">
         {groups.map(({ path, label, items, Icon }, i) => (
           <a
             key={path}
             href={shopLink(path, query)}
             aria-current={!home && active.path === path ? 'page' : undefined}
             className={
-              'flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] text-slate-700 hover:bg-teal-50 aria-[current=page]:bg-teal-50 aria-[current=page]:font-semibold aria-[current=page]:text-teal-800 sm:gap-3 sm:px-3 sm:text-sm lg:min-h-12 ' +
-              (i === 0 ? 'col-span-2 lg:col-span-1' : '')
+              'flex min-h-11 items-center gap-1 rounded-lg px-1 text-xs sm:gap-1.5 text-slate-700 hover:bg-teal-50 aria-[current=page]:bg-teal-50 aria-[current=page]:font-semibold aria-[current=page]:text-teal-800 sm:gap-3 sm:px-3 sm:text-sm lg:min-h-12 '
             }
           >
-            <Icon className="size-4 shrink-0 text-teal-700 sm:size-[18px]" />
+            <Icon className="hidden size-4 shrink-0 text-teal-700 min-[370px]:block sm:size-[18px]" />
             {label}
             <span className="ml-auto text-xs text-slate-500">
               {directory || i === 1 ? items.length : '…'}
@@ -314,6 +312,20 @@ export function Catalog({ products, profile, start, refresh, current }: Actions 
           </a>
         ))}
       </div>
+    </nav>
+  )
+  const filters = (
+    <nav aria-label="采集方式" className="mb-5 flex flex-wrap gap-2">
+      {[{ path: 'catalog/scrapers', label: '全部方式', items: groups[3].items }, ...byType].map((t) => (
+        <a
+          key={t.path}
+          href={shopLink(t.path, query)}
+          aria-current={current.path === t.path ? 'page' : undefined}
+          className="inline-flex min-h-9 items-center gap-2 rounded-lg border bg-white px-3 text-sm text-slate-700 hover:border-teal-600 aria-[current=page]:border-teal-800 aria-[current=page]:bg-teal-800 aria-[current=page]:text-white"
+        >
+          {t.label} <span className="text-xs opacity-80">{t.items.length}</span>
+        </a>
+      ))}
     </nav>
   )
   return (
@@ -349,6 +361,7 @@ export function Catalog({ products, profile, start, refresh, current }: Actions 
                       查看全部 <ChevronRight className="size-4" />
                     </a>
                   </div>
+                  {path === 'catalog/scrapers' && filters}
                   <ProductGrid items={highlights(items)} current={current} />
                 </section>
               ),
@@ -360,16 +373,17 @@ export function Catalog({ products, profile, start, refresh, current }: Actions 
           <section className="min-w-0">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h1 className="text-2xl font-semibold">
-                {query ? '搜索结果' : active.label}
+                {query ? '搜索结果' : (sub?.label ?? active.label)}
                 <span className="ml-3 text-sm font-normal text-slate-500">共 {list.length} 项</span>
               </h1>
               {query && (
-                <a className="btn btn-outline btn-sm" href={'#' + active.path}>
+                <a className="btn btn-outline btn-sm" href={'#' + current.path}>
                   清除搜索
                 </a>
               )}
             </div>
             {status}
+            {active.path === 'catalog/scrapers' && filters}
             <ProductGrid items={list.slice((page - 1) * pageSize, page * pageSize)} current={current} />
             {pages > 1 && (
               <nav aria-label="商品分页" className="mt-6 flex items-center justify-center gap-2 text-sm">
@@ -429,9 +443,6 @@ export function Catalog({ products, profile, start, refresh, current }: Actions 
                 地址，每次最多返回一条记录。
               </p>
             )}
-            {selected.parameter === 'filter' && (
-              <p>筛选条件包含字段名 name、运算符 operator 和比较值 value。</p>
-            )}
             <p>
               输入参数 · <code>{selected.parameter ?? '无'}</code>
             </p>
@@ -448,6 +459,7 @@ export function Catalog({ products, profile, start, refresh, current }: Actions 
       )}
       {selected && 'slug' in selected && (
         <TryApi
+          quota={quota}
           key={selected.slug + profile?.member.id}
           product={selected}
           close={close}
@@ -460,10 +472,19 @@ export function Catalog({ products, profile, start, refresh, current }: Actions 
   )
 }
 
+function scraperExample(id?: string | null) {
+  const [, , mode, domain] = (id ?? '').split(':')
+  if (!domain) return '{}'
+  const key = mode.replace('discover_by_', '')
+  if (mode === 'collect_by_url' || key.endsWith('url'))
+    return JSON.stringify({ url: 'https://' + domain + '/…' })
+  if (key === 'sitemap') return JSON.stringify({ url: 'https://' + domain + '/sitemap.xml' })
+  return JSON.stringify({ [key]: '…' })
+}
+
 function Snippet({ p, method, change }: { p: Product; method: string; change: (m: string) => void }) {
   const examples: Record<string, string> = {
-    filter: JSON.stringify({ name: 'name', operator: 'includes', value: 'Acme' }),
-    input: JSON.stringify({ url: 'https://example.com/item' }),
+    input: scraperExample(p.directoryId),
     geo: 'US',
     fid: '0x808fba02425dad8f:0x6c296c66619367e0',
   }
@@ -515,12 +536,14 @@ function resultPath(field: string) {
 
 function TryApi({
   product: p,
+  quota,
   close,
   profile,
   start,
   refresh,
 }: {
   product: Product
+  quota?: Actions['quota']
   close: () => void
   profile: Profile | null
   start: () => void
@@ -568,10 +591,18 @@ function TryApi({
       const rejected = e instanceof ServerError && e.status < 500 && !limited && e.code !== 'in_progress'
       if (definitive || (!pending && rejected)) clear(nonce)
       else remember(nonce)
-      if (!rejected && !limited) void refresh()
+      if (
+        (!rejected && !limited) ||
+        (e instanceof ServerError && ['trial_limit', 'sponsorship_exhausted'].includes(e.code))
+      )
+        void refresh()
       throw e
     }
   }
+  const sponsored = p.currency === 'TST' && !!p.directoryId && quota
+  const exhausted =
+    sponsored &&
+    (sponsored.used >= sponsored.total || (profile && profile.sponsoredUsed >= sponsored.perAccount))
   const hasKey = profile?.keys.some((k) => !k.revoked_at && k.currency === p.currency)
   return (
     <Modal wide onClose={close} title={p.title} description={p.description}>
@@ -585,6 +616,13 @@ function TryApi({
         </div>
         <div className="space-y-1 text-sm leading-6 text-slate-600">
           <p>来源 · {p.attribution}</p>
+          {p.directoryId && <code className="block text-xs wrap-anywhere">{p.directoryId}</code>}
+          {p.parameter === 'input' && (
+            <p>
+              传入一个 JSON 对象。请按目标网站替换示例中的字段和值，网址限该域名或其子域名的 HTTPS
+              地址。每次最多返回一条记录。
+            </p>
+          )}
           {official && (
             <p>
               <a
@@ -604,11 +642,27 @@ function TryApi({
             数据位于 <code>{resultPath(p.field)}</code>。
           </p>
         </div>
+        {sponsored && (
+          <p className="rounded-lg bg-teal-50 p-3 text-sm leading-6 text-teal-950">
+            平台承担上游费用。全站剩余 {Math.max(0, sponsored.total - sponsored.used)} /{' '}
+            {sponsored.total} 次，
+            {profile
+              ? '本账号剩余 ' +
+                Math.max(0, sponsored.perAccount - profile.sponsoredUsed) +
+                ' / ' +
+                sponsored.perAccount +
+                ' 次'
+              : '每账号累计 ' + sponsored.perAccount + ' 次'}
+            。搜索与采集器共用额度，受理后失败也占次数，成功才扣测试点。同编号重试不重复占用。
+          </p>
+        )}
         <Snippet p={p} method={method} change={change} />
         {method === 'GET' && p.parameter && (
           <p className="guide">查询会出现在网址中。请用 POST 发送敏感参数。</p>
         )}
-        {hasKey ? (
+        {exhausted && !pending ? (
+          <p role="status">试用次数已用完，原请求仍可用原编号重取。</p>
+        ) : hasKey ? (
           <Form
             submit={submit}
             caption={pending ? '重试原请求' : '发送请求 · ' + amount(p.price, p.currency)}
@@ -626,7 +680,7 @@ function TryApi({
                 title={'参数 · ' + p.parameter}
                 maxLength={p.directoryId ? 4096 : 80}
                 hint={
-                  p.directoryId && ['input', 'filter'].includes(p.parameter)
+                  p.directoryId && p.parameter === 'input'
                     ? '按商品描述输入单个 JSON 对象，示例字段需替换。'
                     : undefined
                 }
@@ -687,7 +741,7 @@ export function Docs({ products, start, profile }: Actions) {
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">1. 准备密钥和余额</h2>
           <p className="guide">
-            登录后在控制台领取一次性测试点，创建测试密钥。正式接口须使用同币种的正式密钥。把密钥保存为服务端环境变量{' '}
+            登录后在控制台领取一次性测试点，创建测试密钥。搜索与采集器共享平台试用额度，受理后失败也占次数，成功才扣测试点。正式接口须使用同币种的正式密钥。把密钥保存为服务端环境变量{' '}
             <code>DATASITE_KEY</code>。登录密钥只用于登录。
           </p>
           <button className="btn btn-outline" onClick={start}>

@@ -4,7 +4,7 @@
 
 一个 Cloudflare Worker 托管 React 静态页面和 Hono API。一个 D1 保存账号、权限、配置、申请、流水、余额和调用。线上运行不依赖开发电脑或 Ubuntu。
 
-[全部商品](https://datasite.moneycome.workers.dev/#catalog)可按名称、域名或产品 ID 搜索，分类、页码和商品详情均可通过链接分享。[可调用 API](https://datasite.moneycome.workers.dev/#catalog/available) 单独列出已开放的接口。当前仅开放测试点（TST）调用。目录数据产品统一定价为每次成功调用 0.003 USD。信用卡收款尚未启用。请勿付款或提交银行卡信息。
+[全部商品](https://datasite.moneycome.workers.dev/#catalog)可按名称、域名或产品 ID 搜索，分类、页码和商品详情均可通过链接分享。[可调用 API](https://datasite.moneycome.workers.dev/#catalog/available) 单独列出已开放的接口。当前仅开放测试点（TST）调用。搜索与采集器共 1,931 个试用接口，每次成功扣 0.01 测试点。全站累计 1,000 次，每账号 10 次，受理后失败仍计次数。正式单价为每次成功调用 0.003 USD。信用卡收款尚未启用。请勿付款或提交银行卡信息。
 
 ## 网站信息
 
@@ -14,7 +14,7 @@
 
 1. 注册时先把邮箱和一次性显示的登录密钥存入密码管理器，再确认创建账号。确认后若断网，先用已保存的密钥登录。邮箱是登录标识，本站不验证邮箱归属，不提供邮件找回。
 2. 打开控制台，领取 1.00 测试点。也可选择「申请测试点」，由运营人员审核。测试点没有现金价值。
-3. 创建测试 API 密钥。密钥只显示一次。打开 API 目录，选择接口并输入密钥。也可在自己的服务端设置环境变量 `DATASITE_KEY`，用下面的命令调用。
+3. 创建测试 API 密钥。密钥只显示一次。打开「可调用 API」，选择接口并输入密钥。也可在自己的服务端设置环境变量 `DATASITE_KEY`，用下面的命令调用。
 4. 在控制台用请求编号或订单编号查扣款。密钥遗失时，撤销旧密钥并重新创建。
 
 ```sh
@@ -34,9 +34,9 @@ curl https://datasite.moneycome.workers.dev/v1/population \
 | `GET / POST /v1/population` | World Bank | 0.02 测试点 | `data[1]` |
 | `GET / POST /v1/weather-alerts` | NOAA / NWS | 0.01 测试点 | `data.total` |
 
-`GET /api/catalog` 的 `directoryOffer` 给出统一单价，`products` 返回当前可调用商品和价格。`directoryUrl` 指向[公开目录](https://datasite.moneycome.workers.dev/directory.json)，按产品标识区分同一数据源的不同操作。`products` 中的 `directoryId` 与公开目录的 `id` 对应。仅展示的条目没有调用路径。已开放的商品均支持 GET 和 POST，两种方式共用同一订单和扣费规则。都必须提供 Authorization 和 Idempotency-Key 请求头。请求编号长 8 至 96 个字符，建议使用 UUID。无参数时 GET 直接请求路径，POST 发送 `{}`。有参数时 GET 追加经过 URL 编码的 `?value=HK`，POST 发送 `{"value":"HK"}`。密钥只放请求头，敏感参数用 POST。普通参数支持中文，最长 80 个字符。请求体上限是 8 KiB。
+`GET /api/catalog` 的 `directoryOffer` 给出正式单价，`products` 返回当前可调用商品和价格。`directoryUrl` 指向[公开目录](https://datasite.moneycome.workers.dev/directory.json)，按产品标识区分同一数据源的不同操作。`products` 中的 `directoryId` 与公开目录的 `id` 对应。仅展示的条目没有调用路径。已开放的商品均支持 GET 和 POST，两种方式共用同一订单和扣费规则。都必须提供 Authorization 和 Idempotency-Key 请求头。请求编号长 8 至 96 个字符，建议使用 UUID。无参数时 GET 直接请求路径，POST 发送 `{}`。有参数时 GET 追加经过 URL 编码的 `?value=HK`，POST 发送 `{"value":"HK"}`。密钥只放请求头，敏感参数用 POST。普通参数支持中文，最长 80 个字符。请求体上限是 8 KiB。
 
-目录商品在运营后台按需添加，结果位于 `data.result`。搜索类传关键词或商品指定参数。采集器的 `value` 为单条输入的 JSON 字符串，如 `{"value":"{\"keyword\":\"咖啡\"}"}`。市场数据集的 `value` 为单条筛选条件的 JSON 字符串，如 `{"value":"{\"name\":\"name\",\"operator\":\"includes\",\"value\":\"Acme\"}"}`。输入字段随商品变化，详见[接入说明](docs/OPERATIONS.md#bright-data)。
+目录商品在运营后台按需添加，结果位于 `data.result`。搜索类传关键词或商品指定参数。采集器的 `value` 为单条输入的 JSON 字符串，如 `{"value":"{\"keyword\":\"咖啡\"}"}`。
 
 成功响应包含 `requestId`（订单编号）、`product`、`currency`、`charged`、`source` 和 `data`。金额使用整数，USD 按千分之一美元记账，其他币种和测试点按百分之一记账。按 `charged / unitsPerCurrency` 换算。比如 `charged: 3` 在 USD 下代表 0.003 美元， `charged: 2` 代表 0.02 测试点。重复返回的原收据仍显示原价，响应头 `Idempotency-Replayed: true` 表示重放。
 

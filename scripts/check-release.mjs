@@ -57,7 +57,19 @@ assert.deepEqual(catalog.directoryOffer, { currency: 'USD', price: 3, unitsPerCu
 assert.equal(catalog.directoryUrl, '/directory.json')
 const listings = JSON.parse(readFileSync(directory + catalog.directoryUrl.slice(1)))
 assert.equal(new Set(listings.map((i) => i.id)).size, listings.length)
-assert.ok(catalog.products.length >= 3 && catalog.products.every((p) => p.currency === 'TST'))
+assert.equal(listings.length, 1931)
+assert.equal(catalog.products.length, 1934)
+assert.deepEqual(
+  catalog.products
+    .filter((p) => p.directoryId)
+    .map((p) => p.directoryId)
+    .sort(),
+  listings.map((i) => i.id).sort(),
+)
+assert.ok(catalog.products.every((p) => p.currency === 'TST' && (!p.directoryId || p.price === 1)))
+assert.equal(catalog.sponsorship.total, 1000)
+assert.equal(catalog.sponsorship.perAccount, 10)
+assert.ok(catalog.sponsorship.used <= 1000)
 await anon.get('/api/ops', 401)
 const admin = await login('operator')
 try {
@@ -88,6 +100,7 @@ try {
         directoryOffer: catalog.directoryOffer,
         directoryListings: listings.length,
         configuredCurrency: settings.currency,
+        sponsorship: catalog.sponsorship,
         productCount: catalog.products.length,
         assets,
         health,

@@ -32,16 +32,19 @@
 
 ## Bright Data
 
-前台的 `/directory.json` 是目录快照，只包含产品标识、名称和参数。分别统计工具、采集方式和数据集操作，同一数据集可能有多种操作。更新时在已配置运营身份的本机运行 `node scripts/refresh-catalog.mjs`，核对目录差异后随站点发布。不要把运营凭据传给构建机。已开放的正式商品会替换同标识的展示卡片，暂停时恢复为仅展示。
+前台的 `/directory.json` 是目录快照，只包含产品标识、名称和参数。收录 18 个搜索接口和 1,913 项采集方式，不含固定网页和市场数据集。更新时在已配置运营身份的本机运行 `node scripts/refresh-catalog.mjs`，核对目录差异后随站点发布。不要把运营凭据传给构建机。已开放的商品会替换同标识的展示卡片，暂停时恢复为仅展示。
+
+平台承担限额试用的上游费用。先应用 0009 并部署新版，再在本机执行 `node scripts/sponsor.mjs publish`。脚本用运营账号对照实时目录，分批创建草稿，逐项核对后统一发布。`node scripts/sponsor.mjs pause` 可停止新试用，回退到旧版前先暂停。暂停、撤销密钥或重发版本均不清零次数。原订单仍可重取。
+
+搜索和采集器共享 1,000 次累计限额，每账号 10 次。以 D1 成功写入的 sponsored 订单计数，含失败和超时，提交前拦截的无效请求不计。每次成功扣 0.01 测试点。异步轮询、取回结果和同号重试不另占次数。次数不是美元成本上限。三条公开示例接口不占此额度。
 
 本次运营配置为 USD，站点所有者确认转售范围为全部产品。正式收款暂停，Workers Paid 由所有者开通。信用卡收款需接入持卡人使用的托管收银台，核实订单与客户、金额、币种的对应关系后才能入账。不得让客户在本站填写卡号或安全码。每次成功调用定价 0.003 USD。上线前逐项确认上游权限和可交付结果。
 
-在「数据源与商品 → Bright Data」浏览或按名称、ID 筛选。浏览只读取目录，添加前重新核对 ID。添加正式源需要已确定的正式币种。创建商品时注明输入字段、样例、结果类型及许可范围，核实上游费用、定价和转售权后再发布。禁止用测试点调用。
+在「数据源与商品 → 数据产品」浏览或按名称、ID 筛选。浏览只读取目录，添加前重新核对 ID。添加正式源需要已确定的正式币种。创建商品时注明输入字段、样例、结果类型及许可范围，核实上游费用、定价和转售权后再发布。正式商品不能使用测试密钥。
 
 - [搜索](https://docs.brightdata.com/products/serp-api/introduction)覆盖七个引擎。Google、Bing 请求解析结果，其余返回 HTML 字符串。趋势用两位大写地区代码，评论用 fid，其他搜索用关键词，最长 512 个字符。异步 Google 搜索由服务端提交和取回结果。
 - [Web Unlocker](https://docs.brightdata.com/api-reference/rest-api/unlocker/unlock-website) 仅请求运营人员指定的允许域名下的固定网页，返回 Markdown。Business Search 公司和人员搜索采用 Instant，需另有 Beta 权限。
 - [采集器目录](https://docs.brightdata.com/scrapers.json)按采集方式列出。打开采集器的输入字段说明，传入一个匹配该模式的对象。网址只接受对应域名或子域名的 HTTPS 地址。[同步采集](https://docs.brightdata.com/api-reference/scrapers/synchronous-requests)超时转入快照查询。
-- [市场数据集](https://docs.brightdata.com/api-reference/marketplace-dataset-api/overview)按当前账号目录提供 Filter，同时为支持 Search 的条目提供同步搜索。传入单个字段条件，包含 name、operator 和标量 value。采集输入和筛选条件均以 JSON 字符串放入 value，最多 4096 个字符，单次限制一条记录。
 - 仅服务端可用当前订单取得的任务编号轮询。最多等待 95 秒，响应及封装结果各限 512 KiB。失败或未交付时退回客户冻结额，上游仍可能收费。客户重试时必须沿用原请求编号。目录可见不代表获准调用或转售。Browser API 使用独立浏览器连接凭据，未接入。当前账号没有自定义 Scraper Studio 采集器。
 
 ## 账务和恢复

@@ -1,3 +1,4 @@
+import { sponsorship } from '../shared/sponsorship'
 import { directoryOffer } from '../shared/billing'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -23,16 +24,19 @@ export const customers = new Hono<Site>()
 export async function catalog(c: Ctx) {
   const [items, settings] = await c.env.DB.batch<Record<string, unknown>>([
     c.env.DB
-      .prepare(`SELECT p.slug,p.title,p.description,p.price,p.currency,s.name AS source,s.attribution,s.parameter,s.field,s.brightdata AS directoryId,
+      .prepare(`SELECT p.slug,p.title,p.description,p.price,p.currency,s.name AS source,s.attribution,s.parameter,s.field,coalesce(s.sponsored_id,s.brightdata) AS directoryId,
       (SELECT url FROM trial_products WHERE slug=p.slug) AS official
       FROM products p JOIN sources s ON s.id=p.source_id WHERE p.published=1
         AND (p.currency='TST' OR EXISTS (SELECT 1 FROM settings WHERE currency=p.currency AND active=1))
-      ORDER BY p.currency,p.created_at,p.slug`),
-    c.env.DB.prepare('SELECT currency FROM settings WHERE active=1'),
+      ORDER BY p.currency,s.sponsored_id IS NOT NULL,p.created_at,p.rowid`),
+    c.env.DB.prepare(
+      'SELECT (SELECT currency FROM settings WHERE active=1) AS currency, (SELECT count(*) FROM calls WHERE sponsored=1) AS used',
+    ),
   ])
   const enabled = c.env.LIVE_CAPABLE === 'yes'
   return c.json({
     directoryOffer,
+    sponsorship: { ...sponsorship, used: settings.results[0].used },
     directoryUrl: '/directory.json',
     products: items.results.filter((p) => enabled || p.currency === 'TST'),
     currency: enabled ? (settings.results[0]?.currency ?? null) : null,
@@ -59,6 +63,7 @@ customers.get('/', async (c) => {
     mine('SELECT * FROM ledger WHERE user_id=? ORDER BY seq DESC LIMIT 50'),
     db.prepare('SELECT currency,instructions FROM settings WHERE active=1'),
     mine(`SELECT EXISTS(SELECT 1 FROM payments p WHERE p.user_id=?1 AND p.nonce='TRIAL') AS claimed,
+      (SELECT count(*) FROM calls WHERE sponsored=1 AND user_id=?1) AS used,
       EXISTS(SELECT 1 FROM trial_eligible WHERE user_id=?1) AS eligible,
       EXISTS(SELECT 1 FROM operators WHERE user_id<>?1) AS reviewer`),
   ])
@@ -70,6 +75,7 @@ customers.get('/', async (c) => {
     calls: calls.results,
     ledger: ledger.results,
     canRequestTransfer: trial.results[0]?.reviewer === 1,
+    sponsoredUsed: trial.results[0]?.used,
     trialClaimed: trial.results[0]?.claimed === 1,
     trialFeedback: c.env.LIVE_CAPABLE === 'no' && trial.results[0]?.eligible === 1,
     settings: c.env.LIVE_CAPABLE === 'yes' ? (settings.results[0] ?? null) : null,

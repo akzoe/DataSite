@@ -1,3 +1,4 @@
+import { sponsorship } from '../../shared/sponsorship'
 import { operatorTabs } from '@/lib/navigation'
 import { directoryOffer } from '../../shared/billing'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -186,6 +187,17 @@ export function OperatorPanel({
       )}
       {tab === 1 && (
         <>
+          {account.sponsored.published > 0 && (
+            <Panel title="平台限额试用">
+              <p className="guide">
+                已开放 {account.sponsored.published} 个接口，全站累计已用 {account.sponsored.used} /{' '}
+                {sponsorship.total} 次，每账号限 {sponsorship.perAccount} 次。
+                <a href="#catalog/available" className="underline text-teal-800">
+                  查看接口
+                </a>
+              </p>
+            </Panel>
+          )}
           <Panel
             title="上游数据源"
             action={
@@ -752,12 +764,11 @@ function DirectorySources({
           >
             <option value="tools">搜索与网页</option>
             <option value="scrapers">预置采集器</option>
-            <option value="datasets">市场数据集</option>
           </select>
         </Field>
         <Field
           title="筛选产品"
-          placeholder="名称、采集方式或数据集 ID"
+          placeholder="名称、采集方式或产品 ID"
           value={query}
           onChange={(e) => search(e.target.value)}
           required={false}
@@ -792,9 +803,7 @@ function DirectorySources({
                 参数为 {item.parameter}。
                 {group === 'scrapers'
                   ? '传单条采集输入的 JSON 字符串，网址限采集器域名。'
-                  : group === 'datasets'
-                    ? '传包含 name、operator、value 的筛选条件 JSON 字符串。'
-                    : '请在商品描述中说明所需的搜索条件。'}
+                  : '请在商品描述中说明所需的搜索条件。'}
               </p>
             )}
           </>

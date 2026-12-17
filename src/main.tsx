@@ -4,10 +4,11 @@ import { ArrowRight, ChevronRight, Headphones, LogOut, Search, ShieldCheck } fro
 import { Feedback, Field, Form, Modal, Secret } from '@/components/shared'
 import { Catalog, Docs } from '@/pages/Catalog'
 import { pages, Trust } from '@/pages/Trust'
+import { Pricing } from '@/pages/Pricing'
 import { Dashboard } from '@/pages/Dashboard'
 import { OperatorPanel } from '@/pages/Operations'
 import { api, describe, ServerError, str, type Catalog as Data, type Profile } from '@/lib/api'
-import { categories, route, shopLink, accountTabs, operatorTabs } from '@/lib/navigation'
+import { categories, scraperTabs, route, shopLink, accountTabs, operatorTabs } from '@/lib/navigation'
 import './styles.css'
 
 type Prepared = { loginKey: string; proof: string }
@@ -20,13 +21,19 @@ function App() {
     [error, warn] = useState('')
   const [saved, save] = useState<{ name: string; email: string; step: Prepared } | null>(null)
   const info = pages.find((p) => p.id === current.path)
-  const category = categories.find((c) => c.path === current.path)
+  const category = [...categories, ...scraperTabs].find((c) => c.path === current.path)
   const tab = [...accountTabs, ...operatorTabs].find((t) => t.path === current.path)
   const title =
     info?.title ??
     category?.label ??
     (tab && (page === 'ops' ? '运营管理' : '控制台')) ??
-    (current.path === 'docs' ? '开发文档' : current.path === 'home' ? '' : undefined)
+    (current.path === 'pricing'
+      ? '价格与套餐'
+      : current.path === 'docs'
+        ? '开发文档'
+        : current.path === 'home'
+          ? ''
+          : undefined)
   useEffect(() => {
     document.title = title
       ? [tab?.label, title, info?.name, 'DataSite'].filter(Boolean).join(' · ')
@@ -111,10 +118,17 @@ function App() {
     ['home', '商城首页'],
     ['catalog', '全部商品'],
     ['catalog/available', '可调用 API'],
+    ['pricing', '价格'],
     ['docs', '开发文档'],
   ]
   if (profile?.member.operator) links.push(['ops', '运营管理'])
-  const common = { profile, products: catalog?.products ?? [], start, refresh }
+  const common = {
+    quota: catalog?.sponsorship,
+    profile,
+    products: catalog?.products ?? [],
+    start,
+    refresh,
+  }
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b bg-white">
@@ -193,7 +207,7 @@ function App() {
         </div>
         <nav
           aria-label="主导航"
-          className="shell flex flex-wrap items-center gap-x-4 text-[13px] sm:gap-x-7 sm:text-sm"
+          className="shell flex flex-wrap items-center gap-x-3 text-xs min-[370px]:text-[13px] sm:gap-x-6 sm:text-sm"
         >
           {links.map(([id, name]) => {
             const active =
@@ -235,6 +249,14 @@ function App() {
               <>
                 <a href="#catalog" className="hover:text-teal-800">
                   全部商品
+                </a>
+                <ChevronRight className="size-3.5" />
+              </>
+            )}
+            {current.path.startsWith('catalog/scrapers/') && (
+              <>
+                <a href={shopLink('catalog/scrapers', current.query)} className="hover:text-teal-800">
+                  采集器
                 </a>
                 <ChevronRight className="size-3.5" />
               </>
@@ -287,6 +309,8 @@ function App() {
           </section>
         ) : page === 'ops' && !profile?.member.operator ? (
           <p role="alert">此账号没有运营权限。</p>
+        ) : page === 'pricing' ? (
+          <Pricing {...common} />
         ) : page === 'docs' ? (
           <Docs {...common} />
         ) : page === 'ops' && profile?.member.operator ? (

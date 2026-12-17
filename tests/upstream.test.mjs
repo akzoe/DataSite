@@ -57,7 +57,6 @@ test('Provider catalog, fixed destinations, bounded jobs, live-only settlement a
           },
         ],
       })
-    if (path === '/datasets/list') return json([{ id: code, name: 'Companies' }])
     const body = req.method === 'POST' ? await req.json() : null
     calls.push({ u, body, method: req.method })
     if (path === '/request') {
@@ -81,12 +80,8 @@ test('Provider catalog, fixed destinations, bounded jobs, live-only settlement a
     }
     if (path === '/datasets/v3/scrape')
       return body.input[0].url ? json(records) : json({ snapshot_id: 'sd_1' }, 202)
-    if (path === '/datasets/v3/progress/sd_1' || path === '/datasets/snapshots/snap_1')
-      return json({ status: 'ready' })
-    if (path === '/datasets/v3/snapshot/sd_1' || path === '/datasets/snapshots/snap_1/download')
-      return json(records)
-    if (path === '/datasets/filter') return json({ snapshot_id: 'snap_1' })
-    if (path === '/datasets/search/' + code) return json({ hits: records })
+    if (path === '/datasets/v3/progress/sd_1') return json({ status: 'ready' })
+    if (path === '/datasets/v3/snapshot/sd_1') return json(records)
     if (path === '/search/company') return json({ documents: records })
     throw Error('unexpected endpoint')
   }
@@ -143,10 +138,9 @@ test('Provider catalog, fixed destinations, bounded jobs, live-only settlement a
   assert.deepEqual(Object.keys(scrapers[0]).sort(), ['id', 'name', 'parameter'])
   await add('collect', 'scrapers', scrapers[0].id)
   await add('discover', 'scrapers', scrapers[1].id)
-  for (const name of ['search', 'filter']) await add(name, 'datasets', name + ':' + code)
+  await admin.get('/api/ops/directory/datasets', 400)
   await client().call('google', trial, randomUUID(), { value: 'test' }, 404)
   await invoke('collect', JSON.stringify({ url: 'https://wrong.example.com/' }), 400)
-  await invoke('filter', '{"records_limit":500}', 400)
   await invoke('discover', '{"deliver":"x"}', 400)
   assert.equal(calls.length, 0)
   const q = '香港 &gl=de',
@@ -174,12 +168,8 @@ test('Provider catalog, fixed destinations, bounded jobs, live-only settlement a
   assert.equal(calls.at(-1).body.limit_per_input, 1)
   await invoke('discover', '{"keyword":"tea"}')
   assert.equal(calls.at(-3).u.searchParams.get('discover_by'), 'keyword')
-  const f = JSON.stringify({ name: 'name', operator: 'includes', value: 'Example' })
-  await invoke('search', f)
-  await invoke('filter', f)
-  assert.equal(calls.at(-3).body.records_limit, 1)
   for (const bad of ['invalid', 'oversize', 'echo', 'redirect', 'pending', 'empty'])
     assert.equal((await invoke('google', bad, 502)).charged, 0)
-  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 73, held: 0 })
+  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 79, held: 0 })
   assert.equal((await admin.get('/api/ops/reconcile')).ok, true)
 })

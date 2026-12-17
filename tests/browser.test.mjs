@@ -362,6 +362,25 @@ test('Chromium: browse the data directory without calling upstream and replace a
   await page.keyboard.press('Escape')
   const category = (name) =>
     page.getByRole('navigation', { name: '商品分类' }).getByRole('link', { name })
+  await page.getByRole('link', { name: '价格', exact: true }).click()
+  await page.getByRole('slider').press('Home')
+  await page.getByRole('slider').press('ArrowRight')
+  await page.locator('output').filter({ hasText: '$3.00' }).waitFor()
+  await page.getByRole('link', { name: '商城首页' }).first().click()
+  assert.equal(await page.locator('a[href="#catalog/datasets"]').count(), 0)
+  const methods = page.getByRole('navigation', { name: '采集方式' })
+  await methods.getByRole('link', { name: /站点地图/ }).click()
+  await page.getByRole('heading', { level: 1, name: /站点地图/ }).waitFor()
+  await page.reload()
+  await page.getByRole('heading', { level: 1, name: /站点地图/ }).waitFor()
+  await page.locator('article').first().waitFor()
+  assert.match(page.url(), /#catalog\/scrapers\/sitemap$/)
+  const counts = await methods.getByRole('link').allTextContents()
+  assert.equal(counts.length, 7)
+  assert.equal(
+    counts.slice(1).reduce((n, s) => n + Number(s.match(/\d+$/)[0]), 0),
+    1913,
+  )
   await category(/^采集器 /).click()
   await button('下一页').click()
   await page.getByRole('button', { name: '上一页', disabled: false }).waitFor()

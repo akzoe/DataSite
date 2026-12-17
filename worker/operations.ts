@@ -33,14 +33,14 @@ function audit(c: Ctx, action: string, id: string, details: string | null = null
 
 ops.get('/', async (c) => {
   const db = c.env.DB
-  const [settings, sources, products, payments, history, holds] = await db.batch<
+  const [settings, sources, products, payments, history, holds, sponsored] = await db.batch<
     Record<string, unknown>
   >([
     db.prepare('SELECT * FROM settings'),
     db.prepare(`SELECT id,name,CASE WHEN brightdata IS NULL OR brightdata='web' THEN url ELSE '' END AS url,
       method,brightdata AS directoryId,parameter,field,header,attribution,currency,created_at
-      FROM sources ORDER BY created_at DESC,rowid DESC`),
-    db.prepare(`SELECT p.*,s.name AS source,s.attribution,s.parameter,s.field FROM products p JOIN sources s ON s.id=p.source_id
+      FROM sources WHERE sponsored_id IS NULL ORDER BY created_at DESC,rowid DESC`),
+    db.prepare(`SELECT p.*,s.name AS source,s.attribution,s.parameter,s.field FROM products p JOIN sources s ON s.id=p.source_id WHERE s.sponsored_id IS NULL
       ORDER BY p.created_at DESC,p.rowid DESC`),
     db.prepare(`SELECT p.*,u.email FROM payments p JOIN user u ON p.user_id=u.id WHERE nonce<>'TRIAL'
       ORDER BY (state='pending') DESC,CASE WHEN state='pending' THEN currency='TST' END,
@@ -49,8 +49,11 @@ ops.get('/', async (c) => {
     db.prepare(
       `SELECT id,slug,currency,price,created_at,user_id FROM calls WHERE state='reserved' ORDER BY created_at LIMIT 50`,
     ),
+    db.prepare(`SELECT count(*) AS published,(SELECT count(*) FROM calls WHERE sponsored=1) AS used
+      FROM products p JOIN sources s ON s.id=p.source_id WHERE s.sponsored_id IS NOT NULL AND p.published=1`),
   ])
   return c.json({
+    sponsored: sponsored.results[0],
     settings: settings.results[0],
     canActivate: c.env.LIVE_CAPABLE === 'yes',
     hosts: c.env.UPSTREAM_HOSTS.split(','),
@@ -97,7 +100,8 @@ ops.post('/settings', async (c) => {
 })
 
 ops.get('/directory/:group', async (c) => {
-  const items = await brightCatalog(c.env, c.req.param('group'))
+  const group = z.enum(['tools', 'scrapers']).parse(c.req.param('group'))
+  const items = await brightCatalog(group)
   return c.json(items.map(({ id, name, parameter }) => ({ id, name, parameter })))
 })
 
@@ -117,7 +121,7 @@ const sourceSchema = z.strictObject({
     .optional(),
 })
 const brightSchema = z.strictObject({
-  group: z.enum(['tools', 'scrapers', 'datasets']),
+  group: z.enum(['tools', 'scrapers']),
   directoryId: z.string().min(1).max(400),
   currency: fiat,
   target: z.url().max(700).optional(),
@@ -126,7 +130,7 @@ const brightSchema = z.strictObject({
 async function sourceForm(c: Ctx) {
   const form = await body(c, z.union([sourceSchema, brightSchema]))
   if ('directoryId' in form) {
-    const item = (await brightCatalog(c.env, form.group)).find((i) => i.id === form.directoryId)
+    const item = (await brightCatalog(form.group)).find((i) => i.id === form.directoryId)
     if (!item || (item.id === 'web') !== !!form.target) fail(400, 'invalid_parameter')
     const url = form.target ? destination(c.env, form.target) : new URL(item.url)
     return {
@@ -198,7 +202,7 @@ ops.post('/products', async (c) => {
       c.env.DB,
       `INSERT INTO products(slug,source_id,title,description,price,currency)
       SELECT ?,s.id,?,?,?,s.currency FROM sources s LEFT JOIN trial_feeds f ON f.slug=?
-      WHERE s.id=? AND (s.brightdata IS NULL OR s.currency<>? OR ?=?) AND (f.slug IS NULL OR (s.currency='TST' AND s.method='GET' AND s.url=f.url AND s.field=f.field AND s.parameter IS NULL))
+      WHERE s.id=? AND s.sponsored_id IS NULL AND (s.brightdata IS NULL OR s.currency<>? OR ?=?) AND (f.slug IS NULL OR (s.currency='TST' AND s.method='GET' AND s.url=f.url AND s.field=f.field AND s.parameter IS NULL))
       ON CONFLICT(slug) DO NOTHING RETURNING slug`,
       form.slug,
       form.title,

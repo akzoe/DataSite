@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import { fail, readBounded } from './common'
 
 const api = 'https://api.brightdata.com'
@@ -21,7 +20,6 @@ const engines = new Map([
   ['naver', ['Naver', 'https://search.naver.com/search.naver?query=']],
 ])
 const html = new Set(['yahoo', 'duckduckgo', 'yandex', 'baidu', 'naver'])
-const searchable = new Set(['gd_l1viktl72bvl7bjuj0', 'gd_me5ppxjr2ge6icjuh0', 'gd_l1vikfnt1wgvvqz95w'])
 const dataset = /^gd_[a-zA-Z0-9_]+$/
 type Item = { id: string; name: string; parameter: string | null; url: string }
 
@@ -45,54 +43,33 @@ function tools(): Item[] {
 }
 
 // Only operator-selected IDs are stored. The customer never supplies a provider endpoint or job ID.
-export async function brightCatalog(env: Env, group: string): Promise<Item[]> {
+export async function brightCatalog(group: string): Promise<Item[]> {
   if (group === 'tools') return tools()
-  if (group !== 'scrapers' && group !== 'datasets') fail(400, 'invalid_parameter')
-  const publicList = group === 'scrapers'
-  if (!publicList && !env.BRIGHTDATA_KEY) fail(503, 'directory_unavailable')
+  if (group !== 'scrapers') fail(400, 'invalid_parameter')
   try {
-    const response = await fetch(
-      publicList ? 'https://docs.brightdata.com/scrapers.json' : api + '/datasets/list',
-      {
-        headers: publicList ? {} : { Authorization: 'Bearer ' + env.BRIGHTDATA_KEY },
-        redirect: 'manual',
-        signal: AbortSignal.timeout(10000),
-      },
-    )
+    const response = await fetch('https://docs.brightdata.com/scrapers.json', {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(10000),
+    })
     if (!response.ok) {
       await response.body?.cancel()
       throw Error()
     }
     const data = JSON.parse(await readBounded(response.body, 1048576))
     const items: Item[] = []
-    for (const row of publicList ? data.scrapers : data) {
-      const id = publicList ? row.dataset_id : row.id
+    for (const row of data.scrapers) {
+      const id = row.dataset_id
       if (typeof id !== 'string' || !dataset.test(id) || typeof row.name !== 'string') continue
-      if (publicList) {
-        if (typeof row.domain !== 'string' || !/^[a-z0-9.-]+$/i.test(row.domain)) continue
-        for (const mode of row.collection_methods) {
-          if (!/^(collect_by_url|discover_by_[a-z0-9_]+)$/.test(mode)) continue
-          items.push({
-            id: ['scrape', id, mode, row.domain].join(':'),
-            name: row.name + ' · ' + mode,
-            parameter: 'input',
-            url: api + '/datasets/v3/scrape',
-          })
-        }
-      } else {
+
+      if (typeof row.domain !== 'string' || !/^[a-z0-9.-]+$/i.test(row.domain)) continue
+      for (const mode of row.collection_methods) {
+        if (!/^(collect_by_url|discover_by_[a-z0-9_]+)$/.test(mode)) continue
         items.push({
-          id: 'filter:' + id,
-          name: row.name + ' · Filter',
-          parameter: 'filter',
-          url: api + '/datasets/filter',
+          id: ['scrape', id, mode, row.domain].join(':'),
+          name: row.name + ' · ' + mode,
+          parameter: 'input',
+          url: api + '/datasets/v3/scrape',
         })
-        if (searchable.has(id))
-          items.push({
-            id: 'search:' + id,
-            name: row.name + ' · Search',
-            parameter: 'filter',
-            url: api + '/datasets/search/' + id,
-          })
       }
     }
     if (!items.length) throw Error()
@@ -102,11 +79,6 @@ export async function brightCatalog(env: Env, group: string): Promise<Item[]> {
   }
 }
 
-const filter = z.strictObject({
-  name: z.string().regex(/^[\w. -]{1,100}$/),
-  operator: z.string().regex(/^[a-zA-Z_ =!<>-]{1,32}$/),
-  value: z.union([z.string().min(1), z.number(), z.boolean()]),
-})
 function objectInput(value: string) {
   try {
     const input = JSON.parse(value)
@@ -145,9 +117,9 @@ function checkInput(input: unknown, domain: string, depth = 0, urlField = false)
   }
 }
 
-type Job = 'async' | 'filter' | 'scrape'
+type Job = 'async' | 'scrape'
 type Output = 'json' | 'html' | 'markdown'
-type Plan = { path: string; body: unknown; job?: Job; output?: Output; rows?: 'documents' | 'hits' }
+type Plan = { path: string; body: unknown; job?: Job; output?: Output; rows?: 'documents' }
 function prepare(env: Env, id: string, value: string, target: string): Plan {
   const engine = engines.get(id)
   if (engine) {
@@ -187,6 +159,7 @@ function prepare(env: Env, id: string, value: string, target: string): Plan {
   if (!dataset.test(code)) fail(400, 'invalid_parameter')
   const input = objectInput(value)
   if (kind === 'scrape') {
+    if (mode === 'collect_by_url' && typeof input.url !== 'string') fail(400, 'invalid_parameter')
     checkInput(input, domain)
     const params = new URLSearchParams({ dataset_id: code, format: 'json', include_errors: 'true' })
     if (mode !== 'collect_by_url') {
@@ -199,15 +172,6 @@ function prepare(env: Env, id: string, value: string, target: string): Plan {
       job: 'scrape',
     }
   }
-  const condition = filter.parse(input)
-  if (kind === 'search' && searchable.has(code))
-    return { path: api + '/datasets/search/' + code, body: { size: 1, filter: condition }, rows: 'hits' }
-  if (kind === 'filter')
-    return {
-      path: api + '/datasets/filter',
-      body: { dataset_id: code, records_limit: 1, filter: condition },
-      job: 'filter',
-    }
   fail(400, 'invalid_parameter')
 }
 
@@ -260,16 +224,14 @@ async function run(key: string, plan: Plan, zone: string) {
   const first = await call(plan.path, plan.body, plan.output)
   let data = first.data
   const job = plan.job
-  if (first.pending || job === 'async' || job === 'filter') {
+  if (first.pending || job === 'async') {
     if (!job || !valid(data)) throw Error('job')
     const id = job === 'async' ? data.response_id : data.snapshot_id
     if (typeof id !== 'string' || !/^[\w-]{1,128}$/.test(id)) throw Error('job')
     const path =
       job === 'async'
         ? '/serp/get_result?zone=' + encodeURIComponent(zone) + '&response_id=' + id
-        : job === 'filter'
-          ? '/datasets/snapshots/' + id
-          : '/datasets/v3/progress/' + id
+        : '/datasets/v3/progress/' + id
     for (let i = 0; ; i++) {
       if (i >= 14 || signal.aborted) throw new DOMException('timeout', 'TimeoutError')
       const next = await call(api + path)
@@ -280,7 +242,7 @@ async function run(key: string, plan: Plan, zone: string) {
           break
         }
         if (next.data.status === 'ready') {
-          const download = job === 'filter' ? path + '/download' : '/datasets/v3/snapshot/' + id
+          const download = '/datasets/v3/snapshot/' + id
           data = (await call(api + download + '?format=json')).data
           break
         }
@@ -290,7 +252,7 @@ async function run(key: string, plan: Plan, zone: string) {
       await scheduler.wait(Math.min(8000, 1000 * 2 ** i), { signal })
     }
   }
-  if (job === 'scrape' || job === 'filter' || plan.rows) {
+  if (job === 'scrape' || plan.rows) {
     const rows = plan.rows && valid(data) ? data[plan.rows] : data
     if (!Array.isArray(rows) || rows.length !== 1 || !valid(rows[0])) throw Error('records')
     data = rows

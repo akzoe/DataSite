@@ -1,3 +1,4 @@
+import { sponsorship } from '../shared/sponsorship'
 import { scale } from '../shared/billing'
 import { z } from 'zod'
 import { prepareBright } from './brightdata'
@@ -21,6 +22,7 @@ type Source = {
   id: string
   method: 'GET' | 'POST'
   brightdata: string | null
+  sponsored_id: string | null
   url: string
   parameter: string | null
   field: string
@@ -182,32 +184,44 @@ export async function consume(c: Ctx) {
   ).first<Source & { price: number }>()
   if (!source) fail(404, 'product_unavailable')
   if (!!source.parameter !== !!input.value) fail(400, 'invalid_parameter')
-  if (!source.brightdata && input.value && input.value.length > 80) fail(400, 'invalid_parameter')
+  const sponsored = source.sponsored_id !== null
+  const directoryId = source.sponsored_id ?? source.brightdata
+  if (!directoryId && input.value && input.value.length > 80) fail(400, 'invalid_parameter')
   if (source.brightdata && unit === 'TST') fail(403, 'test_source_public_only')
   if (source.brightdata === 'web') destination(c.env, source.url)
-  const deliver = source.brightdata
-    ? prepareBright(c.env, source.brightdata, input.value, source.url)
+  if (sponsored && (unit !== 'TST' || source.price !== sponsorship.points || source.id !== product))
+    fail(409, 'configuration_changed')
+  const deliver = directoryId
+    ? prepareBright(c.env, directoryId, input.value, source.url)
     : () => upstream(c.env, source, input.value)
   const id = uuid()
   // The insert, balance guard and ledger trigger run inside one SQLite write transaction.
   const reserved = await sql(
     db,
-    `INSERT INTO calls(id,user_id,key_id,currency,slug,price,nonce,fingerprint)
-    SELECT ?,k.user_id,k.id,p.currency,p.slug,p.price,?,? FROM products p
+    `INSERT INTO calls(id,user_id,key_id,currency,slug,price,nonce,fingerprint,sponsored)
+    SELECT ?,k.user_id,k.id,p.currency,p.slug,p.price,?,?,? FROM products p
       JOIN api_keys k ON k.id=? AND k.currency=p.currency
       JOIN wallets w ON w.currency=p.currency AND w.user_id=k.user_id
     WHERE p.slug=? AND p.source_id=? AND p.price=? AND p.published=1 AND k.revoked_at IS NULL
       AND w.available>=p.price AND k.user_id=? AND (p.currency='TST' OR
         EXISTS(SELECT 1 FROM settings WHERE currency=p.currency AND active=1))
+      AND (?=0 OR (
+        (SELECT count(*) FROM calls WHERE sponsored=1) < ? AND
+        (SELECT count(*) FROM calls WHERE sponsored=1 AND user_id=k.user_id) < ?
+      ))
     ON CONFLICT(user_id,currency,nonce) DO NOTHING RETURNING id`,
     id,
     idempotency,
     fingerprint,
+    Number(sponsored),
     kid,
     product,
     source.id,
     source.price,
     uid,
+    Number(sponsored),
+    sponsorship.total,
+    sponsorship.perAccount,
   ).first()
   if (!reserved) {
     const winner = await existing()
@@ -219,6 +233,15 @@ export async function consume(c: Ctx) {
       unit,
     ).first<number>('available')
     if ((funds ?? 0) < source.price) fail(402, 'insufficient_funds')
+    if (sponsored) {
+      const quota = await sql(
+        db,
+        'SELECT count(*) AS used, count(*) FILTER (WHERE user_id=?) AS mine FROM calls WHERE sponsored=1',
+        uid,
+      ).first<{ used: number; mine: number }>()
+      if (quota && quota.used >= sponsorship.total) fail(403, 'sponsorship_exhausted')
+      if (quota && quota.mine >= sponsorship.perAccount) fail(403, 'trial_limit')
+    }
     fail(409, 'configuration_changed')
   }
   let sealed: string | null = null
