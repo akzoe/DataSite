@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 
-export async function setup(t, { live = true, browser = false } = {}) {
+export async function setup(t, { live = true, browser = false, feeds = new Map() } = {}) {
   const out = resolve('.cloudflare/output/v1/workers/default')
   const observed = []
   const cost = { limit: 4000, period: 60 }
@@ -18,7 +18,10 @@ export async function setup(t, { live = true, browser = false } = {}) {
     DB: { type: 'd1', id: 'DB' },
     AUTH_SECRET: { type: 'text', value: randomBytes(32).toString('base64url') },
     DATA_KEY: { type: 'text', value: randomBytes(32).toString('base64url') },
-    UPSTREAM_HOSTS: { type: 'text', value: 'api.example.org' },
+    UPSTREAM_HOSTS: {
+      type: 'text',
+      value: ['api.example.org', ...Array.from(feeds.keys(), (url) => new URL(url).hostname)].join(','),
+    },
     LIVE_CAPABLE: { type: 'text', value: live ? 'yes' : 'no' },
     AUTH_LIMIT: { type: 'rate-limit', namespace: '93625', simple: cost },
     API_LIMIT: { type: 'rate-limit', namespace: '93626', simple: cost },
@@ -32,6 +35,7 @@ export async function setup(t, { live = true, browser = false } = {}) {
     })
     const value = u.searchParams.get('q') ?? 'data'
     const json = (v, init) => WorkerResponse.json(v, init)
+    if (feeds.has(u.href)) return json(feeds.get(u.href))
     if (value === 'slow') await new Promise((r) => setTimeout(r, 220))
     if (value === 'timeout') await new Promise((r) => setTimeout(r, 8500))
     if (value === 'fail') return json({ data: 1 }, { status: 503 })
