@@ -1,30 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowRight, LogOut, ShieldCheck } from 'lucide-react'
+import { ArrowRight, ChevronRight, Headphones, LogOut, Search, ShieldCheck } from 'lucide-react'
 import { Feedback, Field, Form, Modal, Secret } from '@/components/shared'
 import { Catalog, Docs } from '@/pages/Catalog'
 import { pages, Trust } from '@/pages/Trust'
 import { Dashboard } from '@/pages/Dashboard'
 import { OperatorPanel } from '@/pages/Operations'
 import { api, describe, ServerError, str, type Catalog as Data, type Profile } from '@/lib/api'
+import { categories, route, shopLink, accountTabs, operatorTabs } from '@/lib/navigation'
 import './styles.css'
-
-function route() {
-  return location.hash.slice(1) || 'catalog'
-}
 
 type Prepared = { loginKey: string; proof: string }
 function App() {
-  const [page, navigate] = useState(route)
+  const [current, navigate] = useState(route)
+  const page = current.section
   const [profile, who] = useState<Profile | null>(null),
     [catalog, list] = useState<Data | null>(null)
   const [signIn, open] = useState<'login' | 'register' | null>(null),
     [error, warn] = useState('')
   const [saved, save] = useState<{ name: string; email: string; step: Prepared } | null>(null)
-  const info = pages.find((p) => p.id === page)
+  const info = pages.find((p) => p.id === current.path)
+  const category = categories.find((c) => c.path === current.path)
+  const tab = [...accountTabs, ...operatorTabs].find((t) => t.path === current.path)
+  const title =
+    info?.title ??
+    category?.label ??
+    (tab && (page === 'ops' ? '运营管理' : '控制台')) ??
+    (current.path === 'docs' ? '开发文档' : current.path === 'home' ? '' : undefined)
   useEffect(() => {
-    document.title = info ? info.title + ' · ' + info.name + ' | DataSite' : 'DataSite · 数据 API'
-  }, [info])
+    document.title = title
+      ? [tab?.label, title, info?.name, 'DataSite'].filter(Boolean).join(' · ')
+      : 'DataSite · 数据商城'
+  }, [info, title, tab])
   const generation = useRef(0)
   const refresh = useCallback(async () => {
     const id = ++generation.current
@@ -46,11 +53,19 @@ function App() {
     }
   }, [])
   useEffect(() => {
-    const go = () => {
+    const go = (e: HashChangeEvent) => {
+      const previous = route(new URL(e.oldURL).hash)
+      const next = route()
+      navigate(next)
+      const sameList =
+        previous.path === next.path && previous.query === next.query && previous.page === next.page
+      if (sameList && (previous.item || next.item)) {
+        if (next.item && !previous.item) history.replaceState({ fromList: true }, '')
+        return
+      }
       open(null)
-      navigate(route())
-      window.scrollTo(0, 0)
-      void refresh()
+      if (previous.section !== next.section || next.section === 'catalog') window.scrollTo(0, 0)
+      if (previous.section !== next.section) void refresh()
     }
     window.addEventListener('hashchange', go)
     void refresh()
@@ -62,13 +77,13 @@ function App() {
   }
   async function goTo(target: string) {
     // Hash changes already refresh the catalog and profile.
-    if (route() === target) await refresh()
+    if (route().section === target) await refresh()
     else location.hash = target
   }
   async function enter() {
     open(null)
     save(null)
-    await goTo('dashboard')
+    await goTo(page === 'ops' ? 'ops' : 'dashboard')
   }
   async function login(form: FormData) {
     const email = str(form, 'email')
@@ -87,53 +102,73 @@ function App() {
       await api('/api/auth/logout', {})
       generation.current++
       who(null)
-      await goTo('catalog')
+      await goTo('home')
     } catch (e) {
       warn(describe(e))
     }
   }
   const links = [
-    ['catalog', 'API 目录'],
+    ['home', '商城首页'],
+    ['catalog', '全部商品'],
+    ['catalog/available', '可调用 API'],
     ['docs', '开发文档'],
   ]
-  if (profile) links.push(['dashboard', '控制台'])
   if (profile?.member.operator) links.push(['ops', '运营管理'])
   const common = { profile, products: catalog?.products ?? [], start, refresh }
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b bg-white">
-        <div className="shell flex flex-wrap items-center gap-x-6 lg:gap-x-12">
-          <a href="#catalog" className="flex h-16 items-center gap-2 text-xl font-bold sm:h-18">
-            <img src="/icon.svg" alt="" className="size-8" />
-            DataSite
-          </a>
-          <nav
-            aria-label="主导航"
-            className="order-3 flex w-full items-stretch gap-5 overflow-x-auto sm:order-none sm:w-auto sm:gap-6 lg:gap-8"
+        <div className="shell flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 py-3 sm:py-4">
+          <a
+            href="#home"
+            className="flex shrink-0 items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl"
           >
-            {links.map(([id, name]) => (
-              <a
-                key={id}
-                href={'#' + id}
-                aria-current={page === id ? 'page' : undefined}
-                className="flex h-11 shrink-0 items-center border-b-2 border-transparent text-sm font-medium text-slate-600 hover:text-teal-800 aria-[current=page]:border-teal-700 aria-[current=page]:text-teal-800 sm:h-18"
-              >
-                {name}
-              </a>
-            ))}
-          </nav>
-          <div className="ml-auto flex items-center gap-2">
+            <img src="/icon.svg" alt="" className="size-8 sm:size-9" />
+            DataSite
+            <span className="ml-1 hidden border-l pl-3 text-base font-semibold tracking-wider text-teal-800 lg:inline">
+              数据商城
+            </span>
+          </a>
+          <form
+            role="search"
+            className="order-last flex h-10 w-full overflow-hidden rounded-lg border border-teal-700 bg-white focus-within:ring-2 focus-within:ring-teal-700/25 sm:order-none sm:h-11 sm:max-w-xl sm:flex-1"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const q = str(new FormData(e.currentTarget), 'q')
+              location.hash = shopLink('catalog', q)
+            }}
+          >
+            <Search className="my-auto ml-3 size-4 shrink-0 text-slate-500" />
+            <input
+              key={current.path + '?' + current.query}
+              defaultValue={current.query}
+              type="search"
+              name="q"
+              maxLength={400}
+              aria-label="搜索数据商品"
+              placeholder="搜索商品、网站或 ID"
+              className="min-w-0 flex-1 px-2.5 text-base focus:outline-none md:text-sm"
+            />
+            <button className="bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900 md:px-6">
+              搜索
+            </button>
+          </form>
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {profile ? (
               <>
-                <button
-                  className="flex items-center gap-2 rounded-lg text-sm font-medium"
-                  onClick={start}
+                <a
+                  href="#dashboard"
+                  className="flex items-center gap-2 rounded-lg text-sm font-medium hover:text-teal-800"
+                  aria-current={page === 'dashboard' ? 'page' : undefined}
                 >
-                  <span className="grid size-8 place-items-center rounded-full bg-teal-100 font-semibold text-teal-900">
+                  <span
+                    aria-hidden="true"
+                    className="grid size-8 place-items-center rounded-full bg-teal-100 font-semibold text-teal-900"
+                  >
                     {profile.member.name.slice(0, 1).toUpperCase()}
                   </span>
-                  <span className="hidden max-w-32 truncate lg:block">{profile.member.name}</span>
-                </button>
+                  控制台
+                </a>
                 <button
                   className="btn btn-ghost btn-icon"
                   aria-label="退出登录"
@@ -145,19 +180,76 @@ function App() {
               </>
             ) : (
               <>
-                <button className="btn btn-ghost" onClick={() => open('login')}>
+                <button className="btn btn-ghost px-2 sm:px-4" onClick={() => open('login')}>
                   登录
                 </button>
-                <button className="btn btn-primary" onClick={() => open('register')}>
+                <button className="btn btn-primary px-3" onClick={() => open('register')}>
                   免费注册
-                  <ArrowRight />
+                  <ArrowRight className="hidden sm:block" />
                 </button>
               </>
             )}
           </div>
         </div>
+        <nav
+          aria-label="主导航"
+          className="shell flex flex-wrap items-center gap-x-4 text-[13px] sm:gap-x-7 sm:text-sm"
+        >
+          {links.map(([id, name]) => {
+            const active =
+              id === 'catalog'
+                ? page === 'catalog' && current.path !== 'catalog/available'
+                : id === current.path || id === page
+            return (
+              <a
+                key={id}
+                href={'#' + id}
+                aria-current={active ? 'page' : undefined}
+                className="inline-flex h-11 items-center gap-1.5 border-b-2 border-transparent font-medium whitespace-nowrap text-slate-600 hover:text-teal-800 aria-[current=page]:border-teal-700 aria-[current=page]:text-teal-800"
+              >
+                {name}
+              </a>
+            )
+          })}
+          <a
+            href="#contact"
+            className="ml-auto hidden items-center gap-1.5 text-slate-600 hover:text-teal-800 sm:inline-flex"
+            aria-current={page === 'contact' ? 'page' : undefined}
+          >
+            <Headphones className="size-4" />
+            联系我们
+          </a>
+        </nav>
       </header>
-      <main className="shell grow py-6 sm:py-9">
+      <main className="shell grow py-5 sm:py-7">
+        {title && (
+          <nav
+            aria-label="面包屑"
+            className="mb-5 flex flex-wrap items-center gap-2 text-sm text-slate-500"
+          >
+            <a href="#home" className="hover:text-teal-800">
+              商城首页
+            </a>
+            <ChevronRight className="size-3.5" />
+            {category && category.path !== 'catalog' && (
+              <>
+                <a href="#catalog" className="hover:text-teal-800">
+                  全部商品
+                </a>
+                <ChevronRight className="size-3.5" />
+              </>
+            )}
+            <span className="text-slate-800">{title}</span>
+            {(tab || current.query) && (
+              <>
+                <ChevronRight className="size-3.5" />
+                <span className="min-w-0 wrap-anywhere">
+                  {tab?.label ?? '搜索「' + current.query + '」'}
+                </span>
+              </>
+            )}
+          </nav>
+        )}
         {error && !info && (
           <div className="mb-5 flex flex-wrap items-center gap-2">
             <Feedback error={error} />
@@ -179,14 +271,35 @@ function App() {
               </div>
             </div>
           )
+        ) : title === undefined ? (
+          <section>
+            <h1 className="mb-4 text-xl font-semibold">页面不存在</h1>
+            <a href="#catalog" className="btn btn-primary">
+              浏览全部商品
+            </a>
+          </section>
+        ) : tab && !profile ? (
+          <section className="rounded-xl border bg-white p-8 text-center">
+            <h1 className="mb-4 text-xl font-semibold">请先登录以查看{tab.label}</h1>
+            <button className="btn btn-primary" onClick={() => open('login')}>
+              登录 DataSite
+            </button>
+          </section>
+        ) : page === 'ops' && !profile?.member.operator ? (
+          <p role="alert">此账号没有运营权限。</p>
         ) : page === 'docs' ? (
           <Docs {...common} />
         ) : page === 'ops' && profile?.member.operator ? (
-          <OperatorPanel key={profile.member.id} memberId={profile.member.id} refresh={refresh} />
+          <OperatorPanel
+            path={current.path}
+            key={profile.member.id}
+            memberId={profile.member.id}
+            refresh={refresh}
+          />
         ) : page === 'dashboard' && profile ? (
-          <Dashboard key={profile.member.id} profile={profile} refresh={refresh} />
+          <Dashboard path={current.path} key={profile.member.id} profile={profile} refresh={refresh} />
         ) : (
-          <Catalog {...common} />
+          <Catalog {...common} current={current} />
         )}
       </main>
       <footer className="mt-6 border-t bg-white">

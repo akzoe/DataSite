@@ -1,3 +1,4 @@
+import { accountTabs } from '@/lib/navigation'
 import { useRef, useState } from 'react'
 import { ArrowRight, Gift, Plus, RefreshCw, Wallet } from 'lucide-react'
 import { TrialFeedback } from '@/components/TrialFeedback'
@@ -27,11 +28,22 @@ import {
   type Profile,
 } from '@/lib/api'
 
-export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () => Promise<void> }) {
+export function Dashboard({
+  profile,
+  refresh,
+  path,
+}: {
+  path: string
+  profile: Profile
+  refresh: () => Promise<void>
+}) {
   const [modal, set] = useState<'key' | 'deposit' | 'test-credit' | Credential | null>(null)
   const [secret, setSecret] = useState('')
   const [notice, tell] = useState('')
-  const [tab, show] = useState('调用记录')
+  const tab = accountTabs.find((t) => t.path === path)?.label ?? accountTabs[0].label
+  const paymentsTab = () => {
+    location.hash = 'dashboard/payments'
+  }
   const id = useRef('')
   const { member, wallets, keys, payments, calls, ledger, settings } = profile
   const currencies = units(settings?.currency)
@@ -53,7 +65,7 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
       nonce: id.current,
       instructions: settings?.instructions,
     })
-    show('充值申请')
+    paymentsTab()
     if (result.state === 'approved') return done('这笔申请已入账，请勿重复转账。')
     if (result.state === 'rejected') return done('这笔申请已驳回，请勿转账。请在下方核对原因。')
     await done(
@@ -126,7 +138,7 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
                   申请充值
                 </button>
               ) : testing ? (
-                <a href="#catalog" className="btn btn-secondary">
+                <a href="#catalog/available" className="btn btn-secondary">
                   试用接口
                   <ArrowRight />
                 </a>
@@ -142,7 +154,7 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
           <Gift className="size-4 shrink-0" />
           当前开放测试。正式收款尚未启用，请勿转账。
           {payments.some((p) => p.state === 'pending' && p.currency === 'TST') ? (
-            <button className="btn btn-link" onClick={() => show('充值申请')}>
+            <button className="btn btn-link" onClick={paymentsTab}>
               查看待审测试申请
             </button>
           ) : (
@@ -158,7 +170,7 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
           <p className="mt-2 text-sm leading-6 break-words whitespace-pre-line text-slate-600">
             {settings.instructions}
           </p>
-          <button className="btn btn-link px-0" onClick={() => show('充值申请')}>
+          <button className="btn btn-link px-0" onClick={paymentsTab}>
             查看充值申请和转账附言
           </button>
         </section>
@@ -201,12 +213,14 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
       <section className="overflow-hidden rounded-xl border bg-white">
         <h2 className="sr-only">交易明细</h2>
         <div className="flex flex-wrap items-center gap-1 px-4 py-3">
-          {['调用记录', '账本流水', '充值申请'].map((name) => (
+          {accountTabs.map(({ path, label: name }) => (
             <button
               key={name}
               className={tab === name ? 'btn btn-sm btn-secondary' : 'btn btn-sm btn-ghost'}
               aria-pressed={tab === name}
-              onClick={() => show(name)}
+              onClick={() => {
+                location.hash = path
+              }}
             >
               {name}
             </button>
@@ -241,8 +255,8 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
           ) : (
             <Empty>
               还没有调用记录
-              <a href="#catalog" className="text-teal-700 underline">
-                浏览 API 目录
+              <a href="#catalog/available" className="text-teal-700 underline">
+                浏览可调用 API
               </a>
             </Empty>
           ))}
@@ -329,7 +343,7 @@ export function Dashboard({ profile, refresh }: { profile: Profile; refresh: () 
           value={secret}
           onDone={() => {
             setSecret('')
-            tell('密钥已创建。打开 API 目录，选择接口即可试用。')
+            tell('密钥已创建。打开「可调用 API」，选择接口即可试用。')
           }}
         />
       )}

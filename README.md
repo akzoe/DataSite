@@ -1,10 +1,10 @@
 # DataSite
 
-[打开测试站](https://datasite.moneycome.workers.dev) · [开发文档](https://datasite.moneycome.workers.dev/#docs) · [运维手册](docs/OPERATIONS.md) · [验收记录](docs/CHECKPOINT.md)
+[数据商城](https://datasite.moneycome.workers.dev) · [开发文档](https://datasite.moneycome.workers.dev/#docs) · [运维手册](docs/OPERATIONS.md) · [验收记录](docs/CHECKPOINT.md)
 
 一个 Cloudflare Worker 托管 React 静态页面和 Hono API。一个 D1 保存账号、权限、配置、申请、流水、余额和调用。线上运行不依赖开发电脑或 Ubuntu。
 
-前台公开展示搜索与网页工具、采集器和市场数据集。当前仅开放测试点（TST）调用。目录数据产品统一定价为每次成功调用 0.003 USD。信用卡收款尚未启用。请勿付款或提交银行卡信息。
+[全部商品](https://datasite.moneycome.workers.dev/#catalog)可按名称、域名或产品 ID 搜索，分类、页码和商品详情均可通过链接分享。[可调用 API](https://datasite.moneycome.workers.dev/#catalog/available) 单独列出已开放的接口。当前仅开放测试点（TST）调用。目录数据产品统一定价为每次成功调用 0.003 USD。信用卡收款尚未启用。请勿付款或提交银行卡信息。
 
 ## 网站信息
 

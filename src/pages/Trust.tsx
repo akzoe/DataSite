@@ -9,7 +9,7 @@ export const pages = [
     id: 'about',
     title: '关于我们',
     name: 'About',
-    intro: 'DataSite 为开发者提供数据 API 目录、在线试用和调用记录。网站与 API 服务由 DataSite 运营。',
+    intro: 'DataSite 为开发者提供数据商城、在线试用和调用记录。网站与 API 服务由 DataSite 运营。',
     sections: [
       [
         '从目录找到数据',
@@ -247,7 +247,7 @@ export function Trust({ page }: { page: (typeof pages)[number] }) {
               联系 DataSite <ArrowRight className="size-4" />
             </a>
             <a href={page.id === 'cookies' ? '#privacy' : '#catalog'} className="hover:underline">
-              {page.id === 'cookies' ? '隐私政策' : '浏览 API 目录'}
+              {page.id === 'cookies' ? '隐私政策' : '浏览全部商品'}
             </a>
           </div>
         )}

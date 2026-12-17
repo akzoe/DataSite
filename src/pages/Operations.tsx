@@ -1,3 +1,4 @@
+import { operatorTabs } from '@/lib/navigation'
 import { directoryOffer } from '../../shared/billing'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react'
@@ -29,19 +30,23 @@ import {
   type Reconciliation,
 } from '@/lib/api'
 
-const sections = ['充值审核', '数据源与商品', '运营对账', '收款设置', '联系留言']
 type Message = { id: string; email: string; topic: string; message: string; created_at: number }
 type Overlay =
   'directory' | 'source' | 'product' | { p: Product } | { d: Deposit; approve: boolean } | null
 export function OperatorPanel({
+  path,
   memberId,
   refresh,
 }: {
+  path: string
   memberId: string
   refresh: () => Promise<void>
 }) {
-  const [tab, change] = useState(0),
-    [modal, set] = useState<Overlay>(null)
+  const tab = Math.max(
+    0,
+    operatorTabs.findIndex((t) => t.path === path),
+  )
+  const [modal, set] = useState<Overlay>(null)
   const [account, load] = useState<Operations>(),
     [audit, report] = useState<Reconciliation>()
   const [messages, setMessages] = useState<Message[]>()
@@ -69,8 +74,10 @@ export function OperatorPanel({
     }
   }, [])
   useEffect(() => {
-    void reload()
-  }, [reload])
+    set(null)
+    tell('')
+    void reload(tab)
+  }, [reload, tab])
   async function done(message: string) {
     set(null)
     tell(message)
@@ -82,7 +89,7 @@ export function OperatorPanel({
       <div>
         <Feedback error={error} />
         {error ? (
-          <button className="btn btn-primary" onClick={() => void reload()}>
+          <button className="btn btn-primary" onClick={() => void reload(tab)}>
             重新加载
           </button>
         ) : (
@@ -108,15 +115,13 @@ export function OperatorPanel({
         }
       />
       <div className="flex flex-wrap gap-1">
-        {sections.map((s, i) => (
+        {operatorTabs.map(({ path, label: s }, i) => (
           <button
             key={s}
             aria-pressed={i === tab}
             className={tab === i ? 'btn btn-primary' : 'btn btn-ghost'}
             onClick={() => {
-              if (i !== tab && (i === 2 || i === 4)) void reload(i)
-              change(i)
-              tell('')
+              location.hash = path
             }}
           >
             {s}
