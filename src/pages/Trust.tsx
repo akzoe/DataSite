@@ -165,8 +165,8 @@ function Contact() {
   const [receipt, setReceipt] = useState('')
   if (receipt)
     return (
-      <div role="status" className="space-y-3 rounded-xl bg-teal-50 p-5 text-teal-950">
-        <p className="flex items-center gap-2 font-semibold">
+      <div role="status" className="space-y-3 rounded-lg bg-subtle p-5 text-ink">
+        <p className="flex items-center gap-2 font-medium">
           <CheckCircle2 className="size-5" />
           留言已提交给 DataSite
         </p>
@@ -223,41 +223,39 @@ export function Trust({ page }: { page: (typeof pages)[number] }) {
   return (
     <div className="mx-auto grid max-w-5xl gap-8 md:grid-cols-[13rem_1fr] lg:gap-14">
       <nav aria-label="信任中心" className="hidden self-start md:sticky md:top-6 md:grid md:gap-1">
-        <p className="mb-3 px-3 text-xs font-semibold tracking-widest text-slate-500">
-          DataSite · 信任中心
-        </p>
+        <p className="mb-3 px-3 text-xs font-medium text-muted">DataSite · 信任中心</p>
         {pages.map((p) => (
           <a
             key={p.id}
             href={'#' + p.id}
             aria-current={page === p ? 'page' : undefined}
-            className="rounded-lg px-3 py-2.5 text-sm text-slate-600 hover:bg-slate-100 aria-[current=page]:bg-teal-50 aria-[current=page]:font-semibold aria-[current=page]:text-teal-900"
+            className="rounded-lg px-3 py-2.5 text-sm text-muted hover:bg-subtle aria-[current=page]:bg-subtle aria-[current=page]:font-medium aria-[current=page]:text-ink"
           >
             {p.title}
           </a>
         ))}
       </nav>
-      <article className="min-w-0 space-y-7 wrap-anywhere rounded-2xl border bg-white p-5 sm:p-9">
+      <article className="min-w-0 space-y-8 wrap-anywhere">
         <header className="space-y-3 border-b pb-6">
-          <p lang="en" className="font-mono text-sm text-teal-700">
+          <p lang="en" className="text-sm text-muted">
             {page.name}
           </p>
-          <h1 className="text-3xl font-semibold">{page.title}</h1>
+          <h1 className="vbg-custom-title">{page.title}</h1>
           {page.sections.length > 0 && (
-            <p className="text-xs text-slate-500">DataSite · 更新于 2026 年 12 月 17 日</p>
+            <p className="text-xs text-muted">DataSite · 更新于 2026 年 12 月 17 日</p>
           )}
-          <p className="pt-2 leading-7 text-slate-700">{page.intro}</p>
+          <p className="pt-2 leading-7 text-ink">{page.intro}</p>
         </header>
         {page.sections.map(([title, content]) => (
           <section key={title}>
-            <h2 className="mb-2 text-lg font-semibold">{title}</h2>
-            <p className="text-[0.95rem] leading-7 text-slate-700">{content}</p>
+            <h2 className="mb-2 text-xl font-medium">{title}</h2>
+            <p className="text-base leading-7 text-ink">{content}</p>
           </section>
         ))}
         {page.id === 'contact' ? (
           <Contact />
         ) : (
-          <div className="flex flex-wrap gap-5 border-t pt-5 text-sm font-medium text-teal-800">
+          <div className="flex flex-wrap gap-5 border-t pt-5 text-sm font-medium text-ink">
             <a href="#contact" className="inline-flex items-center gap-1 hover:underline">
               联系 DataSite <ArrowRight className="size-4" />
             </a>

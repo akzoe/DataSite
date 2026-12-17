@@ -79,34 +79,32 @@ function OrderRows({ rows, operator }: { rows: Call[]; operator: boolean }) {
       {rows.map((row) => (
         <li
           key={row.id}
-          className="relative flex flex-wrap justify-between gap-3 px-5 py-4 text-sm hover:bg-teal-50/40"
+          className="relative flex flex-wrap justify-between gap-3 px-5 py-4 text-sm hover:bg-subtle"
         >
           <div className="min-w-0 space-y-2 wrap-anywhere">
             <div className="flex flex-wrap items-center gap-2">
               <a
-                className="font-medium text-teal-800 after:absolute after:inset-0 hover:underline"
+                className="font-medium text-ink after:absolute after:inset-0 hover:underline"
                 href={orderUrl(row.id, operator)}
               >
                 {row.title}
               </a>
               <State state={row.state} />
-              <span className="text-xs text-slate-500">{when(row.created_at)}</span>
+              <span className="text-xs text-muted">{when(row.created_at)}</span>
             </div>
             {operator && (
               <p>
                 {row.email} · {row.key_prefix}
               </p>
             )}
-            <p className="text-xs leading-5 text-slate-600">
+            <p className="text-xs leading-5 text-muted">
               订单 <code>{row.id}</code>
             </p>
-            <p className="text-xs leading-5 text-slate-600">
+            <p className="text-xs leading-5 text-muted">
               请求 <code>{row.nonce}</code>
             </p>
             {row.failure && (
-              <p className="text-xs text-amber-900">
-                {messages[row.failure] ?? messages.upstream_failed}
-              </p>
+              <p className="text-xs text-warning">{messages[row.failure] ?? messages.upstream_failed}</p>
             )}
           </div>
           <div className="space-y-2 sm:text-right">
@@ -115,7 +113,7 @@ function OrderRows({ rows, operator }: { rows: Call[]; operator: boolean }) {
                 ? '冻结 ' + amount(row.price, row.currency)
                 : '实扣 ' + amount(row.charged, row.currency)}
             </p>
-            <p className="text-xs text-teal-800">订单详情 →</p>
+            <p className="text-xs text-ink">订单详情 →</p>
           </div>
         </li>
       ))}
@@ -239,7 +237,7 @@ export function OrderSearch({
           </button>
         )}
         {operator && (
-          <p className="w-full text-xs leading-5 text-slate-600">
+          <p className="w-full text-xs leading-5 text-muted">
             也可输入完整客户邮箱、客户 ID 或密钥前缀。请勿输入完整密钥。
           </p>
         )}
@@ -254,7 +252,7 @@ export function OrderSearch({
         <Empty>
           {filtered ? '没有匹配的订单' : '还没有调用记录'}
           {!operator && !search && (
-            <a href="/#catalog" className="text-teal-800 underline">
+            <a href="/#catalog" className="text-ink underline">
               浏览 API
             </a>
           )}
@@ -319,7 +317,7 @@ export function Ledger({
               {row.kind === 'credit' ? (
                 <code>{row.event_id}</code>
               ) : (
-                <a className="text-teal-800 underline" href={orderUrl(row.event_id)}>
+                <a className="text-ink underline" href={orderUrl(row.event_id)}>
                   <code>{row.event_id}</code>
                 </a>
               )}
@@ -381,21 +379,20 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
         <p role="status">加载订单…</p>
       ) : (
         <>
-          <section className="space-y-4 rounded-xl border bg-white p-5 wrap-anywhere">
+          <section className="space-y-4 rounded-lg border bg-canvas p-5 wrap-anywhere">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="font-semibold">{o.title}</h2>
-              <State state={o.state} />{' '}
-              <code className="text-xs text-slate-500">接口版本 {o.contract}</code>
+              <h2 className="font-medium">{o.title}</h2>
+              <State state={o.state} /> <code className="text-xs text-muted">接口版本 {o.contract}</code>
             </div>
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-slate-500">订单编号</dt>
+                <dt className="text-muted">订单编号</dt>
                 <dd>
                   <code className="text-xs">{o.id}</code> <CopyValue value={o.id} label="复制订单号" />
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500">请求编号 · Idempotency-Key</dt>
+                <dt className="text-muted">请求编号 · Idempotency-Key</dt>
                 <dd>
                   <code className="text-xs">{o.nonce}</code>{' '}
                   <CopyValue value={o.nonce} label="复制请求编号" />
@@ -403,7 +400,7 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
               </div>
               {operator && (
                 <div>
-                  <dt className="text-slate-500">首次上游请求</dt>
+                  <dt className="text-muted">首次上游请求</dt>
                   <dd>
                     {o.sent_at
                       ? when(o.sent_at) +
@@ -415,34 +412,34 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
               )}
               {operator && (
                 <div>
-                  <dt className="text-slate-500">客户</dt>
+                  <dt className="text-muted">客户</dt>
                   <dd>
                     {o.email} · {o.user_id}
                   </dd>
                 </div>
               )}
               <div>
-                <dt className="text-slate-500">API 密钥</dt>
+                <dt className="text-muted">API 密钥</dt>
                 <dd>
                   {o.key_label} · <code>{o.key_prefix}</code>
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500">接口</dt>
+                <dt className="text-muted">接口</dt>
                 <dd>
                   <code>/v1/{o.slug}</code>
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500">受理时间</dt>
+                <dt className="text-muted">受理时间</dt>
                 <dd>{when(o.created_at)}</dd>
               </div>
               <div>
-                <dt className="text-slate-500">结算时间</dt>
+                <dt className="text-muted">结算时间</dt>
                 <dd>{o.finished_at ? when(o.finished_at) : '仍在处理'}</dd>
               </div>
               <div>
-                <dt className="text-slate-500">费用</dt>
+                <dt className="text-muted">费用</dt>
                 <dd>
                   {o.state === 'reserved'
                     ? '冻结 ' + amount(o.price, o.currency)
@@ -451,12 +448,12 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500">限额试用</dt>
+                <dt className="text-muted">限额试用</dt>
                 <dd>{o.sponsored ? '占用 1 次' : '不占次数'}</dd>
               </div>
             </dl>
             {o.failure && (
-              <div className="rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-950">
+              <div className="rounded-lg bg-warning p-3 text-sm leading-6 text-warning">
                 <p>{messages[o.failure] ?? messages.upstream_failed}</p>
                 <code className="text-xs">{o.failure}</code>
               </div>
@@ -481,7 +478,7 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
                   ) : (
                     <>
                       <CopyValue value={result} label="复制结果" />
-                      <pre className="max-h-96 rounded-lg bg-slate-100 p-4" data-testid="saved-result">
+                      <pre className="max-h-96 rounded-lg bg-subtle p-4" data-testid="saved-result">
                         {result}
                       </pre>
                     </>

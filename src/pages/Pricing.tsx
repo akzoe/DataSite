@@ -52,41 +52,28 @@ export function Pricing({ quota, profile, start }: Actions) {
     },
   ]
   return (
-    <section className="space-y-6">
+    <section className="space-y-8">
       <div>
-        <h1 className="text-3xl font-semibold">价格与套餐</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
+        <h1 className="vbg-custom-title">价格与套餐</h1>
+        <p className="mt-3 text-base text-muted">
           搜索与采集器共享试用次数。按量价格供估算，当前仅开放试用。
         </p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="vbg-custom-plans grid sm:grid-cols-2 lg:grid-cols-4">
         {plans.map((plan, i) => (
-          <article
-            key={plan.name}
-            className={
-              'flex min-w-0 flex-col rounded-xl border p-5 ' +
-              (i === 0 ? 'border-teal-800 bg-teal-950 text-white' : 'bg-white')
-            }
-          >
-            <div className="flex items-center justify-between gap-1">
-              <h2 className="text-xl font-semibold">{plan.name}</h2>
-              <span
-                className={
-                  'rounded-md px-2 py-1 text-xs ' +
-                  (i === 0 ? 'bg-teal-200 text-teal-950' : 'bg-slate-100 text-slate-600')
-                }
-              >
+          <article key={plan.name} className="flex min-w-0 flex-col">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-medium">{plan.name}</h2>
+              <span className="text-xs text-muted">
                 {i === 0 ? (trial.exhausted ? '次数已用完' : '试用中') : i === 1 ? '费用估算' : '可咨询'}
               </span>
             </div>
-            <p className="mt-6 text-3xl font-semibold">{plan.price}</p>
-            <p className="mt-1 text-sm opacity-80">{plan.unit}</p>
-            <ul className="my-6 grow space-y-3 border-t border-current/15 pt-5 text-sm leading-5">
+            <p className="mt-8 text-[2rem] leading-10 font-medium tracking-tight">{plan.price}</p>
+            <p className="mt-1 text-sm text-muted">{plan.unit}</p>
+            <ul className="my-6 grow space-y-3 text-sm leading-5">
               {plan.details.map((detail) => (
                 <li key={detail} className="flex items-start gap-2">
-                  <Check
-                    className={'mt-0.5 size-4 shrink-0 ' + (i === 0 ? 'text-teal-200' : 'text-teal-700')}
-                  />
+                  <Check className="mt-0.5 size-4 shrink-0 text-muted" />
                   {detail}
                 </li>
               ))}
@@ -100,17 +87,12 @@ export function Pricing({ quota, profile, start }: Actions) {
                 <Calculator />
               </button>
             ) : plan.href ? (
-              <a
-                className={
-                  'btn ' + (i === 0 ? 'bg-teal-200 text-teal-950 hover:bg-teal-100' : 'btn-outline')
-                }
-                href={plan.href}
-              >
+              <a className={i === 0 ? 'btn btn-primary' : 'btn btn-outline'} href={plan.href}>
                 {plan.action}
                 <ArrowRight />
               </a>
             ) : (
-              <button className="btn bg-teal-200 text-teal-950 hover:bg-teal-100" onClick={start}>
+              <button className="btn btn-primary" onClick={start}>
                 {plan.action}
                 <ArrowRight />
               </button>
@@ -118,10 +100,13 @@ export function Pricing({ quota, profile, start }: Actions) {
           </article>
         ))}
       </div>
-      <section className="rounded-xl border bg-white p-5 sm:p-7">
+      <section className="py-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold">按量费用估算</h2>
-          <output htmlFor="volume" className="text-2xl font-semibold text-teal-800">
+          <h2 className="text-xl font-medium">按量费用估算</h2>
+          <output
+            htmlFor="volume"
+            className="text-[2rem] leading-10 font-medium tracking-tight tabular-nums"
+          >
             ${usd(requests)} <span className="text-sm font-normal">USD / 月</span>
           </output>
         </div>
@@ -130,7 +115,7 @@ export function Pricing({ quota, profile, start }: Actions) {
         </label>
         <input
           id="volume"
-          className="mt-2 h-6 w-full cursor-pointer accent-teal-700"
+          className="mt-2 h-6 w-full cursor-pointer accent-current"
           type="range"
           min="0"
           max="1000000"
@@ -138,7 +123,7 @@ export function Pricing({ quota, profile, start }: Actions) {
           value={requests}
           onChange={(e) => setRequests(Number(e.target.value))}
         />
-        <div className="flex justify-between text-xs text-slate-500">
+        <div className="flex justify-between text-xs text-muted">
           <span>0</span>
           <span>1,000,000 次</span>
         </div>

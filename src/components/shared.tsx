@@ -39,7 +39,7 @@ export function Modal({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-slate-950/45" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
         <Dialog.Content
           role={confirm ? 'alertdialog' : 'dialog'}
           onOpenAutoFocus={(e) => {
@@ -61,12 +61,12 @@ export function Modal({
             if (locked) e.preventDefault()
           }}
           className={
-            'fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] -translate-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl sm:p-7 ' +
+            'fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] -translate-1/2 overflow-y-auto rounded-lg border bg-canvas p-6 sm:p-8 ' +
             (wide ? 'max-w-2xl' : 'max-w-md')
           }
         >
-          <Dialog.Title className="pr-7 text-xl font-semibold">{title}</Dialog.Title>
-          <Dialog.Description className="mt-2 mb-5 text-sm leading-6 text-slate-600">
+          <Dialog.Title className="pr-7 text-xl font-medium">{title}</Dialog.Title>
+          <Dialog.Description className="mt-2 mb-5 text-sm leading-6 text-muted">
             {description}
           </Dialog.Description>
           {!locked && (
@@ -86,7 +86,7 @@ export function Modal({
 }
 export function Feedback({ error }: { error: string }) {
   return error ? (
-    <p role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+    <p role="alert" className="flex items-start gap-2 rounded-lg bg-error p-3 text-sm text-error">
       <AlertCircle className="mt-0.5 size-4 shrink-0" />
       {error}
     </p>
@@ -172,7 +172,7 @@ export function Field({
         />
       )}
       {hint && (
-        <div id={id + '-hint'} className="text-xs leading-5 text-slate-600">
+        <div id={id + '-hint'} className="text-xs leading-5 text-muted">
           {hint}
         </div>
       )}
@@ -243,7 +243,7 @@ export function Secret({
     >
       {account && <p className="mb-3 break-all text-sm">{account}</p>}
       <code
-        className="block select-all rounded-lg bg-slate-100 p-4 text-sm break-all"
+        className="block select-all rounded-lg bg-subtle p-4 text-sm break-all"
         data-testid="one-time-key"
       >
         {value}
@@ -280,7 +280,7 @@ export function Secret({
             </button>
           }
         >
-          <p className="text-sm text-slate-600">如果创建时断网，请用已保存的密钥尝试登录。</p>
+          <p className="text-sm text-muted">如果创建时断网，请用已保存的密钥尝试登录。</p>
         </Form>
       ) : (
         <button className="btn btn-primary w-full" onClick={onDone}>
@@ -292,7 +292,7 @@ export function Secret({
 }
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
-    <div className="overflow-auto">
+    <div className="max-w-full overflow-auto">
       <table>
         <thead>
           <tr>
@@ -310,8 +310,8 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
 }
 export function Empty({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center text-sm text-slate-600">
-      <Inbox className="size-6 text-slate-400" />
+    <div className="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center text-sm text-muted">
+      <Inbox className="size-6 text-muted" />
       {children}
     </div>
   )
@@ -322,10 +322,10 @@ export function State({ state }: { state: string }) {
       className={
         'rounded-md px-2 py-1 text-xs font-medium ' +
         (['approved', 'succeeded', 'credit'].includes(state)
-          ? 'bg-emerald-50 text-emerald-800'
+          ? 'bg-success text-success'
           : ['pending', 'reserved', 'hold'].includes(state)
-            ? 'bg-amber-50 text-amber-900'
-            : 'bg-slate-100 text-slate-700')
+            ? 'bg-warning text-warning'
+            : 'bg-subtle text-ink')
       }
     >
       {stateName[state] ?? state}
@@ -336,8 +336,8 @@ export function Title({ title, text, action }: { title: string; text?: ReactNode
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold sm:text-3xl">{title}</h1>
-        {text && <div className="mt-2 text-sm leading-6 text-slate-600">{text}</div>}
+        <h1 className="vbg-custom-title">{title}</h1>
+        {text && <div className="mt-2 text-sm leading-6 text-muted">{text}</div>}
       </div>
       {action}
     </div>
@@ -353,9 +353,9 @@ export function Panel({
   children: ReactNode
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border bg-white">
+    <section className="min-w-0 rounded-lg border">
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="text-base font-medium">{title}</h2>
         {action}
       </div>
       {children}

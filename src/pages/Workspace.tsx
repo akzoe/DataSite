@@ -56,8 +56,8 @@ export default function Workspace(props: Props) {
   if (scrape && !ref)
     return (
       <div role="status" className="space-y-4">
-        <h1 className="text-2xl font-semibold">{props.op.title}</h1>
-        <div className="h-80 rounded-xl bg-slate-100" />
+        <h1 className="text-2xl font-medium">{props.op.title}</h1>
+        <div className="h-80 rounded-lg bg-subtle" />
       </div>
     )
   return <Workbench {...props} spec={contract(props.op, ref)} />
@@ -149,21 +149,21 @@ function Code({
   const command = requestExample(location.origin + '/v1/' + op.product.slug, method, language, value)
   return (
     <section aria-label="代码示例" className="min-w-0">
-      <div className="overflow-hidden rounded-xl bg-slate-950 text-slate-100">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 px-4 py-3">
-          <h2 className="flex items-center gap-2 font-semibold">
-            <Terminal className="size-4 text-teal-200" />
+      <div className="vbg-custom-code min-w-0 rounded-lg border">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+          <h2 className="flex items-center gap-2 font-medium">
+            <Terminal className="size-4" />
             代码示例
           </h2>
           {!invalid && <CopyValue value={command} label="复制代码" />}
         </div>
-        <div className="flex flex-wrap items-center gap-1 border-b border-slate-800 px-2 py-1.5">
+        <div className="flex flex-wrap items-center gap-x-4 border-b px-4">
           {(['cURL', 'Python', 'JavaScript'] as const).map((name) => (
             <button
               key={name}
               type="button"
               aria-pressed={language === name}
-              className="rounded-md px-2.5 py-2 text-sm text-slate-300 hover:text-white aria-pressed:bg-slate-800 aria-pressed:text-teal-200"
+              className="vbg-custom-tab"
               onClick={() => choose(name)}
             >
               {name}
@@ -171,20 +171,16 @@ function Code({
           ))}
         </div>
         {invalid ? (
-          <p className="p-5 text-sm leading-6 text-slate-200">
+          <p className="p-5 text-sm leading-6 text-muted">
             补齐有效参数后，这里会生成可复制的 {method} 请求。
           </p>
         ) : (
-          <pre
-            className="max-h-[32rem] p-4 whitespace-pre-wrap break-all text-teal-100"
-            data-testid="snippet"
-            tabIndex={0}
-          >
+          <pre className="max-h-[32rem] rounded-b-lg bg-subtle p-4" data-testid="snippet" tabIndex={0}>
             {command}
           </pre>
         )}
       </div>
-      <div className="mt-3 space-y-1.5 text-xs leading-5 wrap-anywhere text-slate-600">
+      <div className="mt-3 space-y-1.5 text-xs leading-5 wrap-anywhere text-muted">
         <p>
           {language === 'Python'
             ? 'Python 3 · 无需安装额外依赖。'
@@ -192,7 +188,7 @@ function Code({
               ? '在 Node.js 22 或更新版本运行。'
               : '在 Bash 或 zsh 中运行。'}{' '}
           先设置环境变量 <code>DATASITE_KEY</code>。
-          <a href="/#docs" className="text-teal-800 underline">
+          <a href="/#docs" className="text-ink underline">
             密钥设置
           </a>
         </p>
@@ -211,9 +207,9 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
   const fields = all ? output : output.slice(0, 8)
   return (
     <section className="min-w-0 space-y-3 border-t pt-5">
-      <h2 className="text-lg font-semibold">返回结果</h2>
-      <p className="text-sm leading-6 wrap-anywhere text-slate-600">
-        <code className="text-teal-800">{path}</code> · {type}
+      <h2 className="text-xl font-medium">返回结果</h2>
+      <p className="text-sm leading-6 wrap-anywhere text-muted">
+        <code className="text-ink">{path}</code> · {type}
       </p>
       {!sample && spec.scrape && (
         <p className="guide">字段来自接口定义。下面列出可能返回的字段，具体内容随目标页面变化。</p>
@@ -221,17 +217,17 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
       {sample && (
         <div className="space-y-2">
           <h3 className="text-sm font-medium">实测样本 · 2026-12-17</h3>
-          <p className="text-xs leading-5 wrap-anywhere text-slate-600">
+          <p className="text-xs leading-5 wrap-anywhere text-muted">
             输入 {Object.values(sample.input).join(' ')}，仅列出部分响应字段。
           </p>
-          <pre className="rounded-lg bg-slate-100 p-4 whitespace-pre-wrap break-all">
+          <pre className="rounded-lg bg-subtle p-4 whitespace-pre">
             {JSON.stringify({ data: sample.data }, null, 2)}
           </pre>
         </div>
       )}
       {fields.length > 0 && (
         <>
-          <p className="text-sm leading-6 wrap-anywhere text-slate-600">
+          <p className="text-sm leading-6 wrap-anywhere text-muted">
             <code>{row}</code> 的字段参考。具体记录可能缺少部分字段或返回 null。
           </p>
           <dl className="divide-y text-sm">
@@ -243,10 +239,10 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
                 <dt className="min-w-0 wrap-anywhere">
                   <code className="text-xs">{name}</code>
                   {descriptions[name] && (
-                    <span className="ml-2 text-xs text-slate-600">{descriptions[name]}</span>
+                    <span className="ml-2 text-xs text-muted">{descriptions[name]}</span>
                   )}
                 </dt>
-                <dd className="text-xs text-slate-600">{kinds[kind] ?? kind}</dd>
+                <dd className="text-xs text-muted">{kinds[kind] ?? kind}</dd>
               </div>
             ))}
           </dl>
@@ -257,8 +253,8 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
           )}
         </>
       )}
-      <details className="border-t pt-3 text-sm leading-6 text-slate-700">
-        <summary className="cursor-pointer font-medium text-slate-900">响应与费用字段</summary>
+      <details className="border-t pt-3 text-sm leading-6 text-ink">
+        <summary className="cursor-pointer font-medium text-ink">响应与费用字段</summary>
         <div className="mt-2 space-y-2">
           <p>
             <code>requestId</code> 是订单号，<code>product</code> 是接口路径末段，<code>source</code>{' '}
@@ -277,14 +273,14 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
           </p>
         </div>
       </details>
-      <details className="border-t pt-3 text-sm leading-6 text-slate-700">
-        <summary className="cursor-pointer font-medium text-slate-900">失败原因、退费与重试</summary>
+      <details className="border-t pt-3 text-sm leading-6 text-ink">
+        <summary className="cursor-pointer font-medium text-ink">失败原因、退费与重试</summary>
         <p className="mt-2">
           400 表示输入有误，按 <code>field</code> 和 <code>reason</code> 修改。401 检查密钥，402
           检查余额，403 检查额度。请求未受理时不扣费。
         </p>
         {op.product.parameter && (
-          <pre className="mt-2 rounded-lg bg-slate-100 p-3 whitespace-pre-wrap break-all">
+          <pre className="mt-2 rounded-lg bg-subtle p-3 whitespace-pre">
             {JSON.stringify(
               {
                 error: 'invalid_parameter',
@@ -302,7 +298,7 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
           502 表示本次未取到有效结果，已退回冻结额。
           {sponsored(op.product) && '已受理的请求仍占 1 次试用。'}以下为 502 失败示例的部分字段。
         </p>
-        <pre className="my-2 rounded-lg bg-slate-100 p-3 whitespace-pre-wrap break-all">
+        <pre className="my-2 rounded-lg bg-subtle p-3 whitespace-pre">
           {JSON.stringify(
             {
               error: 'upstream_failed',
@@ -372,10 +368,10 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
   const target = op.site && site ? site.name : '公开数据'
   return (
     <div className="min-w-0 space-y-5">
-      <nav aria-label="接口路径" className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+      <nav aria-label="接口路径" className="flex flex-wrap items-center gap-2 text-sm text-muted">
         <ReturnLink />
         <ChevronRight className="size-4" />
-        <a href={site ? siteUrl(site.key) : '/#catalog/public'} className="hover:text-teal-800">
+        <a href={site ? siteUrl(site.key) : '/#catalog/public'} className="hover:text-ink">
           {target}
         </a>
         {op.site.includes('.') && (
@@ -387,7 +383,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
       </nav>
       <header className="flex flex-wrap items-start justify-between gap-2 border-b pb-4 sm:gap-4">
         <div className="min-w-0 space-y-2">
-          <h1 className="text-xl font-semibold wrap-anywhere sm:text-3xl">{op.title}</h1>
+          <h1 className="vbg-custom-title wrap-anywhere">{op.title}</h1>
           <p className="guide wrap-anywhere">{op.description}</p>
           {op.offers.length > 1 && (
             <nav aria-label="选择报价" className="flex flex-wrap gap-2">
@@ -406,25 +402,25 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
           )}
           {p.slug && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="rounded-md bg-teal-50 px-2 py-1 font-mono text-xs font-medium text-teal-800">
+              <span className="rounded-md bg-subtle px-2 py-1 font-mono text-xs font-medium text-ink">
                 GET / POST
               </span>
               <code className="break-all">/v1/{p.slug}</code>
-              {p.contract && <span className="text-xs text-slate-500">版本 {p.contract}</span>}
+              {p.contract && <span className="text-xs text-muted">版本 {p.contract}</span>}
               <CopyValue value={location.origin + '/v1/' + p.slug} label="复制地址" />
             </div>
           )}
           {p.official && (
             <p className="guide">
-              <a href={p.official} target="_blank" rel="noreferrer" className="text-teal-800 underline">
-                免费查看官方 JSON（新窗口）
+              <a href={p.official} target="_blank" rel="noreferrer" className="text-ink underline">
+                免费查看官方 JSON（新窗口）↗
               </a>
               {p.slug === 'weather-alerts' ? ' · 仅供统计分析，请以官方预警为准。' : ''}
             </p>
           )}
         </div>
         <div className="space-y-1 text-sm leading-6">
-          <p className="font-semibold text-teal-900">
+          <p className="font-medium text-ink">
             {p.unavailable
               ? p.slug
                 ? '已暂停'
@@ -436,18 +432,18 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
               {trial.summary} · 全站剩余 {trial.shared} 次
             </p>
           )}
-          <p className="text-xs text-slate-500">{p.attribution}</p>
+          <p className="text-xs text-muted">{p.attribution}</p>
         </div>
       </header>
-      <div className="grid min-w-0 gap-5 lg:grid-cols-12">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-12">
         {related && (
-          <aside className="hidden min-w-0 self-start rounded-xl border bg-white p-4 xl:col-span-3 xl:block">
-            <h2 className="mb-4 border-b pb-3 font-semibold wrap-anywhere">{site.name} 接口</h2>
+          <aside className="hidden min-w-0 self-start border-r pr-6 xl:col-span-3 xl:block">
+            <h2 className="mb-4 border-b pb-3 font-medium wrap-anywhere">{site.name} 接口</h2>
             <OperationList site={site} active={op} />
           </aside>
         )}
         {related && (
-          <details className="min-w-0 rounded-xl border bg-white p-4 lg:col-span-12 xl:hidden">
+          <details className="min-w-0 rounded-lg border bg-canvas p-4 lg:col-span-12 xl:hidden">
             <summary className="cursor-pointer text-sm font-medium">
               切换接口 · {site.items.length} 个操作
             </summary>
@@ -460,17 +456,17 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
           data-nav={!!related}
           className="min-w-0 space-y-5 self-start lg:col-span-6 xl:data-[nav=true]:col-span-4"
         >
-          <section className="space-y-4 rounded-xl border bg-white p-4 sm:p-5">
+          <section className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold">请求参数</h2>
-              <div className="inline-flex rounded-lg bg-slate-100 p-1">
+              <h2 className="text-xl font-medium">请求参数</h2>
+              <div className="inline-flex rounded-lg bg-subtle p-1">
                 {(['GET', 'POST'] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     aria-pressed={method === m}
                     onClick={() => choose(m)}
-                    className="rounded-md px-3 py-1.5 font-mono text-xs font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm"
+                    className="rounded-md px-3 py-1.5 font-mono text-xs font-medium text-muted aria-pressed:bg-canvas aria-pressed:text-ink aria-pressed:shadow-sm"
                   >
                     {m}
                   </button>
@@ -479,7 +475,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
             </div>
             {p.parameter ? (
               <>
-                <p className="text-sm leading-6 text-slate-600">
+                <p className="text-sm leading-6 text-muted">
                   {spec.scrape
                     ? '传入一条记录，页面会将参数编码为 value 字符串。'
                     : method === 'POST'
@@ -490,7 +486,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
                     : ''}
                 </p>
                 {spec.scrape && !spec.sample && Object.keys(spec.initial).length > 0 && (
-                  <p className="text-xs leading-5 text-slate-500">
+                  <p className="text-xs leading-5 text-muted">
                     预填内容为格式示例，请换成需要查询的目标。
                   </p>
                 )}
@@ -499,7 +495,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
                     {required.map(field)}
                     {optional.length > 0 && (
                       <details open={!required.length}>
-                        <summary className="cursor-pointer text-sm font-medium text-teal-800">
+                        <summary className="cursor-pointer text-sm font-medium text-ink">
                           {required.length ? '可选参数' : '筛选条件，至少填写一项'}（{optional.length}）
                         </summary>
                         <div className="mt-4 space-y-4">{optional.map(field)}</div>
@@ -528,13 +524,13 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
                   </Field>
                 )}
                 {spec.scrape && spec.fields.length > 0 && (
-                  <button className="text-sm text-teal-800 underline" onClick={flip}>
+                  <button className="text-sm text-ink underline" onClick={flip}>
                     {json === null ? '编辑 JSON' : '返回表单'}
                   </button>
                 )}
                 {Object.keys(spec.initial).length > 0 && (
                   <button
-                    className="ml-3 text-sm text-teal-800 underline"
+                    className="ml-3 text-sm text-ink underline"
                     onClick={() => {
                       change(spec.initial)
                       raw(null)
@@ -545,15 +541,12 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
                   </button>
                 )}
                 {notice && (
-                  <p role="alert" className="text-sm text-amber-900">
+                  <p role="alert" className="text-sm text-warning">
                     {notice}
                   </p>
                 )}
                 {issue && (
-                  <p
-                    role="alert"
-                    className="rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-950"
-                  >
+                  <p role="alert" className="rounded-lg bg-warning p-3 text-sm leading-6 text-warning">
                     {issueText(op, spec, issue)} 未提交，不占额度。
                   </p>
                 )}
@@ -575,12 +568,12 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
             </div>
           </section>
           {op.id && (
-            <details className="rounded-xl border bg-white p-4 text-sm">
+            <details className="border-t pt-4 text-sm">
               <summary className="cursor-pointer font-medium">接口标识与输入格式</summary>
               <p className="mt-3 text-xs leading-6 wrap-anywhere">
                 <code>{op.id}</code>
               </p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">
+              <p className="mt-2 text-sm leading-6 text-muted">
                 {spec.scrape
                   ? 'value 上限 4,096 字符。网址仅限 ' + op.site + ' 及其子域名的 HTTPS 地址。'
                   : 'value 上限 512 字符。'}{' '}

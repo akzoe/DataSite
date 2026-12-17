@@ -1,2 +1,4 @@
 shared/inputs.json
 src/lib/output-fields.json
+
+src/vercel-brand.css

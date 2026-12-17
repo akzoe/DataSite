@@ -72,15 +72,15 @@ export function Inbox({ memberId }: { memberId: string }) {
                 </p>
                 {rows.map((m) => (
                   <section className="space-y-3 p-5 wrap-anywhere" key={m.id}>
-                    <h3 className="font-semibold">
+                    <h3 className="font-medium">
                       {m.topic} · {m.email}
                     </h3>
-                    <p className="text-xs leading-5 text-slate-600">
+                    <p className="text-xs leading-5 text-muted">
                       {when(m.created_at)} · {m.id} · {m.handled_at ? '已解决' : '待回复'} ·{' '}
                       {m.assigned ? '负责人 ' + m.assigned : '未分配'}
                     </p>
                     {m.order_id && (
-                      <a className="text-sm text-teal-800 underline" href={orderUrl(m.order_id, true)}>
+                      <a className="text-sm text-ink underline" href={orderUrl(m.order_id, true)}>
                         关联订单 {m.order_id}
                       </a>
                     )}
@@ -206,7 +206,7 @@ export function TeamPanel({ memberId }: { memberId: string }) {
         >
           <div className="space-y-4 wrap-anywhere">
             <p>收件人 {mail.email}</p>
-            <code className="block rounded-lg bg-slate-100 p-3 text-sm">{mail.code}</code>
+            <code className="block rounded-lg bg-subtle p-3 text-sm">{mail.code}</code>
             <CopyValue
               label="复制邮件正文"
               value={
@@ -333,7 +333,7 @@ export function Metrics() {
                       {site ? (
                         r.site
                       ) : (
-                        <a className="text-teal-800 underline" href={'/#ops/products?slug=' + r.slug}>
+                        <a className="text-ink underline" href={'/#ops/products?slug=' + r.slug}>
                           {r.slug}
                         </a>
                       )}

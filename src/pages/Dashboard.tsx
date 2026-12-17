@@ -100,7 +100,7 @@ export function Dashboard({
         }
       />
       {profile.restricted && (
-        <p role="alert" className="text-sm text-amber-900">
+        <p role="alert" className="text-sm text-warning">
           账号已暂停新调用。已有订单仍可查询。
           <a className="underline" href="/#contact">
             联系支持
@@ -110,7 +110,7 @@ export function Dashboard({
       {notice && (
         <div
           role="status"
-          className="flex flex-wrap items-center gap-3 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm break-all text-teal-900"
+          className="flex flex-wrap items-center gap-3 rounded-lg border bg-subtle px-4 py-3 text-sm break-all text-ink"
         >
           {notice}
           <button className="ml-auto underline" onClick={() => tell('')}>
@@ -125,20 +125,22 @@ export function Dashboard({
           return (
             <section
               key={cur}
-              className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-teal-950 p-6 text-white"
+              className="flex flex-wrap items-center justify-between gap-6 border-y py-6"
             >
               <div>
-                <h2 className="flex items-center gap-2 text-sm text-teal-100">
+                <h2 className="flex items-center gap-2 text-sm text-muted">
                   <Wallet className="size-4" /> {testing ? '测试余额' : '可用余额'}
                 </h2>
-                <div className="my-2 text-2xl font-semibold">{amount(w?.available ?? 0, cur)}</div>
-                <p className="text-sm text-teal-100">冻结 {amount(w?.held ?? 0, cur)}</p>
+                <div className="my-2 text-[2rem] leading-10 font-medium tracking-tight">
+                  {amount(w?.available ?? 0, cur)}
+                </div>
+                <p className="text-sm text-muted">冻结 {amount(w?.held ?? 0, cur)}</p>
                 {testing && (
                   <div className="mt-3 space-y-1 text-sm">
                     <p>
                       搜索与采集器 · 个人剩余 {trial.personal} / {quota.perAccount} 次
                     </p>
-                    <p className="text-teal-100">
+                    <p className="text-muted">
                       全站剩余 {trial.shared} / {quota.total} 次
                     </p>
                     {trial.exhausted && <p>{trial.exhausted}。仍可查看历史订单或使用公开数据。</p>}
@@ -152,7 +154,6 @@ export function Dashboard({
                     await done('已领取 1.00 测试点。创建密钥后即可调用。')
                   }}
                   caption="领取 1.00 测试点"
-                  className="[&_button]:bg-teal-200 [&_button]:text-teal-950"
                 />
               ) : !testing && settings && !profile.canRequestTransfer ? (
                 <span>暂无其他运营人员可审核充值</span>
@@ -174,7 +175,7 @@ export function Dashboard({
         })}
       </div>
       {!settings && (
-        <div className="flex flex-wrap items-center gap-x-2 text-sm leading-6 text-slate-600">
+        <div className="flex flex-wrap items-center gap-x-2 text-sm leading-6 text-muted">
           <Gift className="size-4 shrink-0" />
           {trial.exhausted ? '申请测试点只增加余额，不增加试用次数。' : '需要更多测试点？'}
           {payments.some((p) => p.state === 'pending' && p.currency === 'TST') ? (
@@ -189,9 +190,9 @@ export function Dashboard({
         </div>
       )}
       {settings && payments.some((p) => p.state === 'pending' && p.currency === settings.currency) && (
-        <section className="rounded-xl border bg-white p-5">
+        <section className="rounded-lg border bg-canvas p-5">
           <h2 className="font-medium">转账说明 · {settings.currency}</h2>
-          <p className="mt-2 text-sm leading-6 break-words whitespace-pre-line text-slate-600">
+          <p className="mt-2 text-sm leading-6 break-words whitespace-pre-line text-muted">
             {settings.instructions}
           </p>
           <button className="btn btn-link px-0" onClick={paymentsTab}>
@@ -235,7 +236,7 @@ export function Dashboard({
                           <button className="btn btn-link btn-sm" onClick={() => rotate(k)}>
                             轮换
                           </button>
-                          <button className="btn btn-ghost btn-sm text-red-700" onClick={() => set(k)}>
+                          <button className="btn btn-ghost btn-sm text-error" onClick={() => set(k)}>
                             撤销
                           </button>
                         </>
@@ -254,13 +255,13 @@ export function Dashboard({
         <TrialFeedback directory key={'directory-' + member.id} account={member.id} />
       )}
       {profile.trialFeedback && <TrialFeedback key={member.id} account={member.id} />}
-      <section className="overflow-hidden rounded-xl border bg-white">
+      <section className="min-w-0 border-b">
         <h2 className="sr-only">交易明细</h2>
-        <div className="flex flex-wrap items-center gap-1 px-4 py-3">
+        <nav aria-label="控制台栏目" className="mb-4 flex flex-wrap gap-x-5 border-b">
           {accountTabs.map(({ path, label: name }) => (
             <button
               key={name}
-              className={tab === name ? 'btn btn-sm btn-secondary' : 'btn btn-sm btn-ghost'}
+              className="vbg-custom-tab"
               aria-pressed={tab === name}
               onClick={() => {
                 location.hash = path
@@ -269,7 +270,7 @@ export function Dashboard({
               {name}
             </button>
           ))}
-        </div>
+        </nav>
         {tab === '用量与账单' && (
           <Statement
             key={ledger[0]?.seq}
@@ -406,7 +407,7 @@ export function Dashboard({
           onClose={() => set(null)}
         >
           {settings && (
-            <p className="mb-4 rounded-lg bg-slate-50 p-4 text-sm leading-6 break-words whitespace-pre-line">
+            <p className="mb-4 rounded-lg bg-subtle p-4 text-sm leading-6 break-words whitespace-pre-line">
               {settings.instructions}
             </p>
           )}

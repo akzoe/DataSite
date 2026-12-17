@@ -70,7 +70,7 @@ export function Customers({ admin }: { admin: boolean }) {
                     <div className="min-w-0 space-y-1 wrap-anywhere">
                       <p className="font-medium">
                         {r.name} · {r.email}{' '}
-                        <span className="text-xs text-slate-500">
+                        <span className="text-xs text-muted">
                           {r.email_verified ? '已验证' : '未验证'}
                         </span>
                       </p>
@@ -83,7 +83,7 @@ export function Customers({ admin }: { admin: boolean }) {
                         {r.latest ? ' · 最近调用 ' + when(r.latest) : ''}
                       </p>
                       {r.restricted && (
-                        <p className="text-amber-800">自 {when(r.restricted)} 起暂停新调用</p>
+                        <p className="text-warning">自 {when(r.restricted)} 起暂停新调用</p>
                       )}
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -192,7 +192,7 @@ export function Costs() {
                         <div className="flex flex-wrap items-center gap-2">
                           <code>/v1/{r.slug}</code> <State state={r.state} />
                         </div>
-                        <a className="text-teal-800 underline" href={orderUrl(r.id, true)}>
+                        <a className="text-ink underline" href={orderUrl(r.id, true)}>
                           {r.id}
                         </a>
                         {r.evidence && (

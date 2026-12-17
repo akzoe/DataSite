@@ -38,13 +38,13 @@ export function TrialFeedback({ account, directory = false }: { account: string;
     }
   }
   return (
-    <section className="space-y-3 rounded-xl border bg-white p-5 text-sm leading-6">
+    <section className="space-y-3 rounded-lg border bg-canvas p-5 text-sm leading-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-semibold">
+          <h2 className="font-medium">
             {directory ? '搜索与采集 · 每千次 3 美元' : '公开数据 · 你会选官方直连，还是 DataSite？'}
           </h2>
-          <p className="text-slate-600">自愿参与。按账号保留首次打开时间和最新选择，调查期内可撤回。</p>
+          <p className="text-muted">自愿参与。按账号保留首次打开时间和最新选择，调查期内可撤回。</p>
         </div>
         <button
           className="btn btn-outline"
@@ -85,7 +85,7 @@ export function TrialFeedback({ account, directory = false }: { account: string;
             {Object.entries(answers).map(([id, text]) => (
               <label key={id} className="flex cursor-pointer items-start gap-2">
                 <input
-                  className="mt-1.5 accent-teal-700"
+                  className="mt-1.5 accent-current"
                   type="radio"
                   name="choice"
                   value={id}
@@ -123,7 +123,7 @@ export function TrialFeedback({ account, directory = false }: { account: string;
         </form>
       )}
       {notice && (
-        <p role="status" className="text-teal-800">
+        <p role="status" className="text-ink">
           {notice}
         </p>
       )}

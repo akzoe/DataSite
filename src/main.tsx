@@ -1,10 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowRight, ChevronRight, Headphones, LogOut, Search } from 'lucide-react'
+import { ChevronRight, LogOut } from 'lucide-react'
 import { Restore } from '@/components/Account'
 import { permitted } from '../shared/roles'
 import { Feedback, Field, Form, Modal, Secret } from '@/components/shared'
-import { Catalog, Docs, SitePage } from '@/pages/Catalog'
+import { Catalog, Docs, SitePage, ProductSearch } from '@/pages/Catalog'
 import { pages, Trust } from '@/pages/Trust'
 import { Pricing } from '@/pages/Pricing'
 import { Dashboard } from '@/pages/Dashboard'
@@ -222,7 +222,6 @@ function App() {
     }
   }
   const links = [
-    ['home', '商城首页'],
     ['catalog', '全部商品'],
     ['catalog/scrapers', '采集器'],
     ['pricing', '价格'],
@@ -230,6 +229,8 @@ function App() {
   ]
   if (profile?.member.operator)
     links.push([operatorTabs.find((t) => permitted(profile.member.role, t.path))!.path, '运营管理'])
+  else links.push(['contact', '联系我们'])
+  const home = page === 'home' && !detail
   const common = {
     quota: status?.sponsorship!,
     profile,
@@ -238,62 +239,55 @@ function App() {
   }
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="border-b bg-white">
-        <div className="shell flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 py-3 sm:py-4">
-          <a
-            href="/#home"
-            className="flex shrink-0 items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl"
-          >
-            <img src="/icon.svg" alt="" className="size-8 sm:size-9" />
+      <a
+        className="vbg-skip-link"
+        href="#content"
+        onClick={(e) => {
+          e.preventDefault()
+          document.getElementById('content')?.focus()
+        }}
+      >
+        跳至主要内容
+      </a>
+      <header className="border-b">
+        <div className="shell vbg-custom-header">
+          <a href="/#home" aria-label="商城首页" className="vbg-custom-wordmark">
+            <img src="/icon.svg" alt="" width="28" height="28" />
             DataSite
-            <span className="ml-1 hidden border-l pl-3 text-base font-semibold tracking-wider text-teal-800 lg:inline">
-              数据商城
-            </span>
           </a>
-          <form
-            role="search"
-            className="order-last flex h-10 w-full overflow-hidden rounded-lg border border-teal-700 bg-white focus-within:ring-2 focus-within:ring-teal-700/25 sm:order-none sm:h-11 sm:max-w-xl sm:flex-1"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const q = str(new FormData(e.currentTarget), 'q')
-              const match = store?.lookup.get(q) ?? store?.lookup.get('api:' + q.replace(/^\/v1\//, ''))
-              if (match) {
-                if (match.href === location.pathname && !location.hash) {
-                  window.scrollTo(0, 0)
-                  return
-                }
-                history.replaceState({ ...history.state, scroll: scrollY }, '')
-                history.pushState({ fromList: shopLink('catalog', q) }, '', match.href)
-                window.dispatchEvent(new PopStateEvent('popstate'))
-              } else location.hash = shopLink('catalog', q).slice(1)
-            }}
-          >
-            <Search className="my-auto ml-3 size-4 shrink-0 text-slate-500" />
-            <input
-              key={current.path + '?' + current.query}
-              defaultValue={current.query}
-              type="search"
-              name="q"
-              maxLength={400}
-              aria-label="搜索数据商品"
-              placeholder="搜索网站或数据"
-              className="min-w-0 flex-1 px-2.5 text-base focus:outline-none md:text-sm"
-            />
-            <button className="bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900 md:px-6">
-              搜索
-            </button>
-          </form>
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <nav aria-label="主导航" className="vbg-custom-nav">
+            {links.map(([id, name]) => {
+              const active =
+                id === 'catalog'
+                  ? (page === 'catalog' && !current.path.startsWith('catalog/scrapers')) || detail
+                  : (page === 'ops' && id.startsWith('ops/')) ||
+                    id === current.path ||
+                    id === page ||
+                    (id === 'catalog/scrapers' && current.path.startsWith('catalog/scrapers/'))
+              return (
+                <a
+                  key={id}
+                  href={'/#' + id}
+                  aria-current={active ? 'page' : undefined}
+                  className="vbg-custom-nav-link"
+                >
+                  {name}
+                </a>
+              )
+            })}
+          </nav>
+          {!home && <ProductSearch current={current} market={store} />}
+          <div className="vbg-custom-account flex shrink-0 items-center gap-1 sm:gap-2">
             {profile ? (
               <>
                 <a
                   href="/#dashboard"
-                  className="flex items-center gap-2 rounded-lg text-sm font-medium hover:text-teal-800"
+                  className="flex items-center gap-2 rounded-lg text-sm font-medium hover:text-ink"
                   aria-current={page === 'dashboard' ? 'page' : undefined}
                 >
                   <span
                     aria-hidden="true"
-                    className="grid size-8 place-items-center rounded-full bg-teal-100 font-semibold text-teal-900"
+                    className="grid size-8 place-items-center rounded-full bg-subtle font-medium text-ink"
                   >
                     {profile.member.name.slice(0, 1).toUpperCase()}
                   </span>
@@ -315,57 +309,22 @@ function App() {
                 </button>
                 <button className="btn btn-primary px-3" onClick={() => open('register')}>
                   免费注册
-                  <ArrowRight className="hidden sm:block" />
                 </button>
               </>
             )}
           </div>
         </div>
-        <nav
-          aria-label="主导航"
-          className="shell flex flex-wrap items-center gap-x-3 text-xs min-[370px]:text-[13px] sm:gap-x-6 sm:text-sm"
-        >
-          {links.map(([id, name]) => {
-            const active =
-              id === 'catalog'
-                ? (page === 'catalog' && !current.path.startsWith('catalog/scrapers')) || detail
-                : id === current.path ||
-                  id === page ||
-                  (id === 'catalog/scrapers' && current.path.startsWith('catalog/scrapers/'))
-            return (
-              <a
-                key={id}
-                href={'/#' + id}
-                aria-current={active ? 'page' : undefined}
-                className="inline-flex h-11 items-center gap-1.5 border-b-2 border-transparent font-medium whitespace-nowrap text-slate-600 hover:text-teal-800 aria-[current=page]:border-teal-700 aria-[current=page]:text-teal-800"
-              >
-                {name}
-              </a>
-            )
-          })}
-          <a
-            href="/#contact"
-            className="ml-auto hidden items-center gap-1.5 text-slate-600 hover:text-teal-800 sm:inline-flex"
-            aria-current={page === 'contact' ? 'page' : undefined}
-          >
-            <Headphones className="size-4" />
-            联系我们
-          </a>
-        </nav>
       </header>
-      <main className="shell grow py-5 sm:py-7">
+      <main id="content" tabIndex={-1} data-home={home} className="shell vbg-custom-main grow">
         {title && !detail && (
-          <nav
-            aria-label="面包屑"
-            className="mb-5 flex flex-wrap items-center gap-2 text-sm text-slate-500"
-          >
-            <a href="/#home" className="hover:text-teal-800">
+          <nav aria-label="面包屑" className="mb-5 flex flex-wrap items-center gap-2 text-sm text-muted">
+            <a href="/#home" className="hover:text-ink">
               商城首页
             </a>
             <ChevronRight className="size-3.5" />
             {category && category.path !== 'catalog' && (
               <>
-                <a href="/#catalog" className="hover:text-teal-800">
+                <a href="/#catalog" className="hover:text-ink">
                   全部商品
                 </a>
                 <ChevronRight className="size-3.5" />
@@ -373,13 +332,13 @@ function App() {
             )}
             {current.path.startsWith('catalog/scrapers/') && (
               <>
-                <a href={shopLink('catalog/scrapers', current.query)} className="hover:text-teal-800">
+                <a href={shopLink('catalog/scrapers', current.query)} className="hover:text-ink">
                   采集器
                 </a>
                 <ChevronRight className="size-3.5" />
               </>
             )}
-            <span className="text-slate-800">{title}</span>
+            <span className="text-ink">{title}</span>
             {(tab || current.query) && (
               <>
                 <ChevronRight className="size-3.5" />
@@ -403,10 +362,10 @@ function App() {
         ) : !status || (needsMarket && !store) ? (
           !error && (
             <div role="status" aria-label="正在加载" className="space-y-6">
-              <div className="h-72 rounded-xl bg-slate-100" />
+              <div className="h-72 rounded-lg bg-subtle" />
               <div className="grid grid-cols-3 gap-5">
                 {[1, 2, 3].map((x) => (
-                  <div key={x} className="h-52 rounded-xl bg-slate-100" />
+                  <div key={x} className="h-52 rounded-lg bg-subtle" />
                 ))}
               </div>
             </div>
@@ -419,14 +378,14 @@ function App() {
           <SitePage {...common} site={site} />
         ) : detail || title === undefined ? (
           <section>
-            <h1 className="mb-4 text-xl font-semibold">页面不存在</h1>
+            <h1 className="mb-4 text-xl font-medium">页面不存在</h1>
             <a href="/#catalog" className="btn btn-primary">
               浏览全部商品
             </a>
           </section>
         ) : tab && !profile ? (
-          <section className="rounded-xl border bg-white p-8 text-center">
-            <h1 className="mb-4 text-xl font-semibold">请先登录以查看{tab.label}</h1>
+          <section className="rounded-lg border bg-canvas p-8 text-center">
+            <h1 className="mb-4 text-xl font-medium">请先登录以查看{tab.label}</h1>
             <button className="btn btn-primary" onClick={() => open('login')}>
               登录 DataSite
             </button>
@@ -463,13 +422,13 @@ function App() {
           <Catalog {...common} market={store!} current={current} />
         )}
       </main>
-      <footer className="mt-6 border-t bg-white">
-        <div className="shell flex flex-wrap items-center justify-between gap-4 py-6 text-xs text-slate-600 sm:text-sm">
+      <footer className="border-t">
+        <div className="shell flex flex-wrap items-start justify-between gap-6 py-10 text-sm text-muted">
           <span className="flex items-center gap-2">
             <img alt="" src="/icon.svg" className="size-5" />© 2026 DataSite
           </span>
           <nav
-            className="grid w-full grid-cols-2 gap-x-4 gap-y-4 border-t pt-5 sm:grid-cols-3 lg:grid-cols-6"
+            className="grid w-full grid-cols-2 gap-6 sm:grid-cols-3 lg:w-auto lg:grid-cols-6"
             aria-label="网站信息"
           >
             {pages.map((p) => (
@@ -477,10 +436,10 @@ function App() {
                 key={p.id}
                 href={'/#' + p.id}
                 aria-current={page === p.id ? 'page' : undefined}
-                className="group text-sm text-slate-700 hover:text-teal-800 aria-[current=page]:font-semibold"
+                className="group text-sm text-ink aria-[current=page]:font-medium"
               >
                 <span className="group-hover:underline">{p.title}</span>
-                <span lang="en" className="mt-1 block text-xs font-normal text-slate-500">
+                <span lang="en" className="mt-1 block text-xs font-normal text-muted">
                   {p.name}
                 </span>
               </a>
@@ -517,11 +476,11 @@ function App() {
               <>
                 <p className="guide">
                   请在注册前阅读{' '}
-                  <a href="/#terms" className="text-teal-800 underline">
+                  <a href="/#terms" className="text-ink underline">
                     服务条款
                   </a>{' '}
                   和{' '}
-                  <a href="/#privacy" className="text-teal-800 underline">
+                  <a href="/#privacy" className="text-ink underline">
                     隐私政策
                   </a>
                   。
@@ -548,7 +507,7 @@ function App() {
                 />
                 <button
                   type="button"
-                  className="text-sm text-teal-800 underline"
+                  className="text-sm text-ink underline"
                   onClick={() => open('restore')}
                 >
                   使用恢复密钥

@@ -84,12 +84,12 @@ export function OperatorPanel(props: OperatorProps) {
           </button>
         }
       />
-      <nav aria-label="运营栏目" className="flex flex-wrap gap-1">
+      <nav aria-label="运营栏目" className="flex flex-wrap gap-x-5 border-b">
         {visible.map(({ path, label }) => (
           <button
             key={path}
             aria-pressed={path === tab}
-            className={path === tab ? 'btn btn-primary' : 'btn btn-ghost'}
+            className="vbg-custom-tab"
             onClick={() => {
               location.hash = path
             }}
@@ -157,7 +157,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
     <div className="space-y-5">
       <Feedback error={error} />
       {!!notice && (
-        <p role="status" className="rounded-lg bg-teal-50 p-3 text-sm text-teal-900">
+        <p role="status" className="rounded-lg bg-subtle p-3 text-sm text-ink">
           {notice}
         </p>
       )}
@@ -184,7 +184,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
           }
         >
           {!reviewed && account.overdue > 0 && (
-            <p role="status" className="mx-5 mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            <p role="status" className="mx-5 mb-4 rounded-lg bg-warning p-3 text-sm text-warning">
               {account.overdue} 笔申请已等待超过 24 小时
             </p>
           )}
@@ -230,7 +230,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
                         ) : (
                           <>
                             <p>{d.reference || d.note}</p>
-                            <p className="text-xs text-slate-600">
+                            <p className="text-xs text-muted">
                               {d.reviewer_email} · {d.reviewed_at && when(d.reviewed_at)}
                             </p>
                           </>
@@ -746,14 +746,14 @@ function Reconcile({ refresh }: Pick<OperatorProps, 'refresh'>) {
   return (
     <div className="space-y-5">
       {notice && (
-        <p className="text-sm text-teal-900" role="status">
+        <p className="text-sm text-ink" role="status">
           {notice}
         </p>
       )}
       <div
         className={
-          'flex items-center gap-3 rounded-xl p-4 ' +
-          (audit.ok ? 'bg-teal-50 text-teal-900' : 'bg-amber-50 text-amber-900')
+          'flex items-center gap-3 rounded-lg p-4 ' +
+          (audit.ok ? 'bg-subtle text-ink' : 'bg-warning text-warning')
         }
       >
         {audit.ok ? <ShieldCheck /> : <TriangleAlert />}
@@ -827,7 +827,7 @@ function Reconcile({ refresh }: Pick<OperatorProps, 'refresh'>) {
                   <tr key={h.id}>
                     <td>{when(h.created_at)}</td>
                     <td>
-                      <a className="text-teal-800 underline" href={orderUrl(h.id, true)}>
+                      <a className="text-ink underline" href={orderUrl(h.id, true)}>
                         {h.id}
                       </a>
                     </td>

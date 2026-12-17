@@ -101,10 +101,10 @@ export function Statement({ units }: { units: string[] }) {
         <>
           <div className="space-y-4 px-5">
             {data.balance ? (
-              <dl className="grid grid-cols-2 gap-4 rounded-lg bg-slate-50 p-4 md:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-4 rounded-lg bg-subtle p-4 md:grid-cols-4">
                 {fieldsList.map((k) => (
                   <div key={k}>
-                    <dt className="text-xs text-slate-600">{fields[k]}</dt>
+                    <dt className="text-xs text-muted">{fields[k]}</dt>
                     <dd className="mt-1 font-medium wrap-anywhere">{money(data.balance![k])}</dd>
                   </div>
                 ))}

@@ -39,36 +39,36 @@ function Receipt({ info, op }: { info: ResponseInfo; op: Operation }) {
     billing = '本次未创建新订单，请核对原编号对应的接口、密钥与参数。'
   return (
     <div
-      className="mt-4 space-y-3 rounded-xl border bg-white p-4 text-sm wrap-anywhere"
+      className="mt-4 space-y-3 rounded-lg border bg-canvas p-4 text-sm wrap-anywhere"
       role={result ? 'status' : 'alert'}
     >
       {result ? (
-        <div className="flex gap-2 font-semibold text-teal-800">
+        <div className="flex gap-2 font-medium text-ink">
           <Check className="size-5" />
           请求成功
         </div>
       ) : (
         <div className="space-y-1">
-          <p className="font-semibold text-red-800">{message}</p>
+          <p className="font-medium text-error">{message}</p>
           {code && (
-            <code className="text-xs text-slate-600">
+            <code className="text-xs text-muted">
               HTTP {info.status} · {failure?.reason ?? code}
             </code>
           )}
         </div>
       )}
       <p className="font-medium">{billing}</p>
-      <div className="flex flex-wrap items-center gap-2 text-slate-600">
+      <div className="flex flex-wrap items-center gap-2 text-muted">
         请求编号 <code className="text-xs">{nonce}</code>
         <CopyValue value={nonce} label="复制编号" />
       </div>
       {order ? (
-        <a className="block text-teal-800 underline" href={orderUrl(order)}>
+        <a className="block text-ink underline" href={orderUrl(order)}>
           查看订单 <code className="text-xs">{order}</code>
         </a>
       ) : (
         !result && (
-          <a href="/#dashboard" className="inline-block text-teal-800 underline">
+          <a href="/#dashboard" className="inline-block text-ink underline">
             查询调用记录
           </a>
         )
@@ -76,10 +76,10 @@ function Receipt({ info, op }: { info: ResponseInfo; op: Operation }) {
       {result && (
         <>
           <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold">返回结果</span>
+            <span className="font-medium">返回结果</span>
             <CopyValue label="复制结果" value={JSON.stringify(result, null, 2)} />
           </div>
-          <pre data-testid="result" className="max-h-96 rounded-lg bg-slate-100 p-3">
+          <pre data-testid="result" className="max-h-96 rounded-lg bg-subtle p-3">
             {JSON.stringify(result, null, 2)}
           </pre>
         </>
@@ -168,9 +168,9 @@ export function Console({
 
   return (
     <section className="min-w-0" aria-label="在线调试">
-      <h2 className="mb-3 text-lg font-semibold">在线调试</h2>
+      <h2 className="mb-3 text-xl font-medium">在线调试</h2>
       {profile && !p.unavailable && (
-        <p className="mb-3 text-xs leading-5 text-slate-600">
+        <p className="mb-3 text-xs leading-5 text-muted">
           可用 {amount(funds, p.currency)} · 冻结{' '}
           {amount(profile.wallets.find((w) => w.currency === p.currency)?.held ?? 0, p.currency)}
         </p>
@@ -189,7 +189,7 @@ export function Console({
       ) : limited && !pending ? (
         <div className="space-y-2 text-sm">
           <p>{limited}。原订单仍可重取结果。</p>
-          <a className="text-teal-800 underline" href="/#catalog/public">
+          <a className="text-ink underline" href="/#catalog/public">
             浏览不占次数的公开接口
           </a>
         </div>
@@ -212,7 +212,7 @@ export function Console({
       ) : funds < p.price && !pending ? (
         <div className="guide">
           可用余额 {amount(funds, p.currency)}，不足以发起这次调用。
-          <a href="/#dashboard" className="text-teal-800 underline">
+          <a href="/#dashboard" className="text-ink underline">
             查看余额
           </a>
         </div>
@@ -251,7 +251,7 @@ export function Console({
             placeholder={p.currency === 'TST' ? 'ds_test_…' : 'ds_live_…'}
           />
           {pending ? (
-            <div className="space-y-2 rounded-lg bg-amber-50 p-3 text-sm leading-6 wrap-anywhere text-amber-950">
+            <div className="space-y-2 rounded-lg bg-warning p-3 text-sm leading-6 wrap-anywhere text-warning">
               <p>
                 上次结果未确认。使用原密钥、参数和编号重试。请求编号 <code>{pending}</code>
               </p>
@@ -267,7 +267,7 @@ export function Console({
               </button>
             </div>
           ) : (
-            <p className="text-xs leading-5 text-slate-600">
+            <p className="text-xs leading-5 text-muted">
               {sponsored(p) ? '受理后占 1 次，成功扣点，失败退点。' : '成功后计费。'}
               {method === 'GET' && p.parameter ? ' GET 参数会出现在网址中。' : ''}
             </p>

@@ -14,7 +14,7 @@ function KeyValue({ value }: { value: string }) {
     <>
       <code
         data-testid="one-time-key"
-        className="block rounded-lg bg-slate-100 p-3 text-sm break-all select-all"
+        className="block rounded-lg bg-subtle p-3 text-sm break-all select-all"
       >
         {value}
       </code>
@@ -153,7 +153,7 @@ export function Account({
     <div className="space-y-4 border-t p-4 sm:p-6">
       <Feedback error={error} />
       {notice && (
-        <p role="status" className="text-sm text-teal-800">
+        <p role="status" className="text-sm text-ink">
           {notice}
         </p>
       )}

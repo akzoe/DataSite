@@ -90,7 +90,7 @@ export function TrialControls({
       }
     >
       <div className="space-y-3 px-5 pb-4">
-        <p className="text-sm leading-6 text-slate-600">
+        <p className="text-sm leading-6 text-muted">
           {data.release && (
             <>
               目录 #{data.release.seq} · <code>{data.release.version.slice(0, 12)}</code> ·{' '}
@@ -127,8 +127,8 @@ export function TrialControls({
             />
             仅看未开放
           </label>
-          <div className="flex items-center gap-2 text-sm">
-            <span>{filtered.length} 项</span>
+          <span className="pb-2 text-sm text-muted tabular-nums">{filtered.length} 项</span>
+          <div className="flex items-center gap-2 text-sm whitespace-nowrap tabular-nums">
             <button className="btn btn-outline btn-sm" disabled={!num} onClick={() => show(num - 1)}>
               上一页
             </button>
@@ -145,7 +145,7 @@ export function TrialControls({
           </div>
         </div>
         {global && (
-          <p className="text-sm text-amber-900">全站试用已暂停，接口和站点的暂停设置独立保留。</p>
+          <p className="text-sm text-warning">全站试用已暂停，接口和站点的暂停设置独立保留。</p>
         )}
       </div>
       {filtered.length ? (
@@ -153,10 +153,10 @@ export function TrialControls({
           {filtered.slice(num * size, num * size + size).map((row) => (
             <tr key={row.slug}>
               <td className="max-w-sm whitespace-normal">
-                <a href={'/apis/' + row.slug} className="font-medium text-teal-800">
+                <a href={'/apis/' + row.slug} className="font-medium text-ink">
                   {row.title}
                 </a>
-                <code className="mt-1 block break-all text-slate-500">/v1/{row.slug}</code>
+                <code className="mt-1 block break-all text-muted">/v1/{row.slug}</code>
               </td>
               <td>
                 {row.target}

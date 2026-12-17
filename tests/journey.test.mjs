@@ -28,6 +28,7 @@ test('Chromium: discover, sign up in place, copy, run, retrieve, diagnose, pause
   t.after(() => browser.close())
   const p = await browser.newPage({
     viewport: { width: 390, height: 812 },
+    colorScheme: 'dark',
     locale: 'zh-CN',
     permissions: ['clipboard-read', 'clipboard-write'],
   })
@@ -47,6 +48,10 @@ test('Chromium: discover, sign up in place, copy, run, retrieve, diagnose, pause
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), p.url())
   await p.goto(url + '/#privacy')
   await show('隐私政策')
+  assert.match(
+    await p.evaluate(() => getComputedStyle(document.body).colorScheme),
+    /^(only light|light only)$/,
+  )
   await link('价格')
   await show('价格与套餐')
   assert.equal(catalogs.length, 0)
