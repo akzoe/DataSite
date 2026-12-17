@@ -1,0 +1,182 @@
+{
+  "preflight": {
+    "checkedAt": "2026-12-17T04:33:35.446Z",
+    "version": "2f5e7648-0fa6-4a81-a347-08917462e4d6",
+    "activePercent": 100,
+    "pendingMigrations": 0,
+    "active": 0,
+    "held": 0,
+    "issues": 0
+  },
+  "release": {
+    "checkedAt": "2026-12-17T04:36:44.453Z",
+    "origin": "https://datasite.moneycome.workers.dev",
+    "version": "4d1edc74-9090-4be5-9f85-a675ad7f7670",
+    "percentage": 100,
+    "worker": "datasite",
+    "compatibilityDate": "2026-12-10",
+    "d1": "datasite-production",
+    "pendingMigrations": [],
+    "applied": [
+      "0001_identity.sql",
+      "0002_market.sql",
+      "0003_billing.sql",
+      "0004_reconciliation.sql"
+    ],
+    "workersPaidActive": false,
+    "canActivate": false,
+    "active": false,
+    "cash": {
+      "payments": 0,
+      "calls": 0,
+      "wallets": 0,
+      "postings": 0
+    },
+    "productCount": 3,
+    "assets": {
+      "/assets/index-CnoLPyPy.js": "f25cd5a05f55c6bd10bf4f5a34f38859b319fec8d849196e139b9437ee2237ed",
+      "/assets/index-Wo3u3WaO.css": "2bc8bf37eebcc6216c95ebefdc28c52a7c953c96c428aaa99faee46481999657",
+      "/assets/inter-latin-wght-normal-B-_oQOMI.woff2": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90",
+      "/assets/jetbrains-mono-latin-wght-normal-B9CIFXIH.woff2": "18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e",
+      "/icon.svg": "442bb6b53ffea5bf0336d3eb7e4f30844a804d3e1feeb227613110819d16be86",
+      "/": "780e1f2a459c48b45d591a5b5dadefd12eddf48b27cba5f1084868bfb5d8ffb8",
+      "/network.svg": "1963d9f04bd467035d3e0e79bc14a9868764462e51d94d04bdd0053673b893ca"
+    },
+    "health": {
+      "ready": true
+    }
+  },
+  "priorReceipts": {
+    "checkedAt": "2026-12-17T04:34:48.087Z",
+    "scope": "retained validation account receipts",
+    "currency": "TST",
+    "checked": 12,
+    "charged": 30,
+    "orders": {
+      "earthquakes": 8,
+      "population": 2,
+      "weather-alerts": 2
+    }
+  },
+  "workflow": {
+    "run": "3a8ccb26-eec2-423b-9ba9-bc18a98b0e41",
+    "started": "2026-12-17T04:35:50.578Z",
+    "unit": "TST",
+    "opening": 3,
+    "checks": [
+      {
+        "event": "manual_credit",
+        "attempts": 6,
+        "posted": 1,
+        "amount": 12
+      },
+      {
+        "event": "duplicate_receipt",
+        "decision": "rejected"
+      },
+      {
+        "event": "same_nonce",
+        "attempts": 8,
+        "status": {
+          "200": 3,
+          "409": 5
+        },
+        "distinctOrders": 1,
+        "replay": 200
+      },
+      {
+        "event": "providers",
+        "usgs": {
+          "status": 200,
+          "records": 13
+        },
+        "bank": {
+          "status": 200,
+          "records": 5
+        },
+        "nws": {
+          "status": 200,
+          "total": 525
+        }
+      },
+      {
+        "event": "competing_calls",
+        "started": 12,
+        "capacity": 3,
+        "status": {
+          "200": 3,
+          "402": 9
+        }
+      },
+      {
+        "event": "independent_d1",
+        "successes": 6,
+        "reserved": 0,
+        "charged": 15,
+        "captured": 15,
+        "rebuilt": 0,
+        "available": 0,
+        "held": 0
+      },
+      {
+        "event": "access",
+        "crossCustomer": "isolated",
+        "revoked": 401,
+        "discrepancies": 0
+      }
+    ],
+    "passed": true,
+    "finished": "2026-12-17T04:36:22.968Z"
+  },
+  "retainedReceipts": {
+    "checkedAt": "2026-12-17T04:36:30.952Z",
+    "scope": "retained validation account receipts",
+    "currency": "TST",
+    "checked": 18,
+    "charged": 45,
+    "orders": {
+      "earthquakes": 12,
+      "population": 3,
+      "weather-alerts": 3
+    }
+  },
+  "reconciliation": {
+    "checkedAt": "2026-12-17T04:37:21.333Z",
+    "ok": true,
+    "units": "hundredths",
+    "rows": [
+      {
+        "currency": "TST",
+        "wallets": 1,
+        "credited": 45,
+        "billed": 45,
+        "available": 0,
+        "frozen": 0,
+        "mismatches": 0,
+        "difference": 0
+      }
+    ],
+    "audit": {
+      "differences": 0,
+      "overdue": 0,
+      "duplicates": 0,
+      "pendingPayments": 0,
+      "foreignKeyErrors": 0
+    }
+  },
+  "outcomes": {
+    "checkedAt": "2026-12-17T04:37:47.684Z",
+    "completed": 18,
+    "released": 2,
+    "holds": 20,
+    "returns": 2,
+    "captures": 18,
+    "activeQaKeys": 0,
+    "activeQaSessions": 0,
+    "otherSuccessfulCalls": 0,
+    "liveProducts": 0,
+    "livePayments": 0,
+    "liveOrders": 0,
+    "fundingActive": 0
+  }
+}

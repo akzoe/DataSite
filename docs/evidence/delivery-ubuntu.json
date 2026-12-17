@@ -1,0 +1,134 @@
+{
+  "scope": "Isolated Ubuntu. Synthetic HTTP 200 responses. 5 valid and 12 invalid. Each request replayed once.",
+  "before": {
+    "base": "a2fead9163473e895d244bb7c85c2a315bf1354d",
+    "task": "c339dc0a02c8407b9429a8d4be2e51dd",
+    "snapshot": "be111cdf9641dce61c9e02a009bd3ee63dcc9a7266fe11a0084890d88a46630c",
+    "image": "sha256:ce3449f47ec17e97ab5f90dcb8bc61b5c615d42beafdfd2a7c8d5c67a3d97cd8",
+    "command_sha256": "56ca5d461b177f91a943dc1769d8490f0363aa5217c10e84e0761dbe7fd4b9cf",
+    "code": 1,
+    "total_ms": 7653,
+    "queue_ms": 46,
+    "run_ms": 5277,
+    "command": "sh -ec 'npm run build && node --test tests/delivery.test.mjs'",
+    "summary": [
+      "Delivery audit {\"good\":5,\"bad\":12,\"wronglyBilled\":12,\"balance\":{\"available\":67,\"held\":0,\"captured\":17,\"released\":0}}",
+      "✖ Only data matching the published feeds can settle, including empty events and zero alerts (813.886059ms)",
+      "ℹ tests 1",
+      "ℹ suites 0",
+      "ℹ pass 0",
+      "ℹ fail 1",
+      "ℹ cancelled 0",
+      "ℹ skipped 0",
+      "ℹ todo 0",
+      "ℹ duration_ms 1117.187796",
+      "✖ Only data matching the published feeds can settle, including empty events and zero alerts (813.886059ms)"
+    ],
+    "delivery": {
+      "good": 5,
+      "bad": 12,
+      "wronglyBilled": 12,
+      "balance": {
+        "available": 67,
+        "held": 0,
+        "captured": 17,
+        "released": 0
+      }
+    }
+  },
+  "after": {
+    "base": "c5932a60118b1fef537739416a609e811496db9a",
+    "task": "04bb889636fb42b6b9b32d90712e7841",
+    "snapshot": "c88f9fbc59dba1f4188892841c1fb956aece1eaeac4b0ff4ad03d4d906c3129e",
+    "image": "sha256:ce3449f47ec17e97ab5f90dcb8bc61b5c615d42beafdfd2a7c8d5c67a3d97cd8",
+    "command_sha256": "56ca5d461b177f91a943dc1769d8490f0363aa5217c10e84e0761dbe7fd4b9cf",
+    "code": 0,
+    "total_ms": 7245,
+    "queue_ms": 44,
+    "run_ms": 5168,
+    "command": "sh -ec 'npm run build && node --test tests/delivery.test.mjs'",
+    "summary": [
+      "Delivery audit {\"good\":5,\"bad\":12,\"wronglyBilled\":0,\"balance\":{\"available\":90,\"held\":0,\"captured\":5,\"released\":12}}",
+      "✔ Only data matching the published feeds can settle, including empty events and zero alerts (804.060692ms)",
+      "ℹ tests 1",
+      "ℹ suites 0",
+      "ℹ pass 1",
+      "ℹ fail 0",
+      "ℹ cancelled 0",
+      "ℹ skipped 0",
+      "ℹ todo 0",
+      "ℹ duration_ms 1129.454112"
+    ],
+    "delivery": {
+      "good": 5,
+      "bad": 12,
+      "wronglyBilled": 0,
+      "balance": {
+        "available": 90,
+        "held": 0,
+        "captured": 5,
+        "released": 12
+      }
+    }
+  },
+  "acceptance": {
+    "base": "c5932a60118b1fef537739416a609e811496db9a",
+    "task": "53946fc24cc4476ba72bab663d4ac32d",
+    "snapshot": "c88f9fbc59dba1f4188892841c1fb956aece1eaeac4b0ff4ad03d4d906c3129e",
+    "image": "sha256:ce3449f47ec17e97ab5f90dcb8bc61b5c615d42beafdfd2a7c8d5c67a3d97cd8",
+    "command_sha256": "c95f1138902dfdf8ff6b128b294c20aa23f55e9175a1d3c61c7a3468bc63a2ed",
+    "code": 0,
+    "total_ms": 155855,
+    "queue_ms": 44,
+    "run_ms": 154363,
+    "command": "sh -ec 'node --version && node_modules/.bin/prettier --check src worker tests scripts cloudflare.config.ts vite.config.ts && DATASITE_FULL_DELAY=1 npm run verify && node scripts/check-config.mjs no && tar -czf build.tgz .cloudflare/output/v1'",
+    "summary": [
+      "v24.24.0",
+      "Chromium 160.0.8195.19 desktop/mobile verified 3 minor units",
+      "✔ Chromium: manage a source and product, register a customer, issue and use a key, revoke and log back in (2808.609308ms)",
+      "✔ Chromium: two separate sessions complete an operator-reviewed HKD top-up against a local bank fixture (2459.034679ms)",
+      "✔ Chromium: losing a paid response, reloading and hitting a temporary limit must preserve the original order (1489.68807ms)",
+      "✔ Chromium: a customer requests test points and a second operator session approves without real funds (1484.562585ms)",
+      "✔ Workers, D1, Better Auth and the manual payment workflow (813.19788ms)",
+      "✔ Unresolved manual transfers keep their original instructions until review, including across a pause (528.162161ms)",
+      "✔ A single account has isolated test and live funds, receipts, retry keys and products (579.534618ms)",
+      "✔ Two operators compete over one bank receipt and opposing decisions on a second application (540.774305ms)",
+      "✔ 20 equal requests reach the upstream once, 32 different requests cannot spend beyond the balance (1079.436474ms)",
+      "✔ Invalid, redirected, oversized and slow upstream responses release all holds exactly once (8611.553668ms)",
+      "✔ Interrupted request is released by one of two sweepers, late settlement fails, cached results expire without rebilling (589.795039ms)",
+      "✔ Live lock and independent keys, published product state and origin policy (566.233207ms)",
+      "✔ A test deployment cannot use previously enabled live settings (517.690223ms)",
+      "✔ Replaying after 24 hours returns the original charge with 410, before and after cache cleanup (524.091827ms)",
+      "✔ A backlog of 105 expired holds drains in two batches without touching fresh orders or sessions (579.785167ms)",
+      "Delivery audit {\"good\":5,\"bad\":12,\"wronglyBilled\":0,\"balance\":{\"available\":90,\"held\":0,\"captured\":5,\"released\":12}}",
+      "✔ Only data matching the published feeds can settle, including empty events and zero alerts (822.756667ms)",
+      "✔ An audit write failure rolls back the payment, wallet and ledger before a successful retry (617.524175ms)",
+      "Full 121s settlement failure recovery: 100 credited, 7 charged, 7 released, 93 available",
+      "✔ Failed reservation and settlement writes have distinct, retry-safe outcomes (121645.903655ms)",
+      "✔ A bank receipt, reviewer, immutable credit and held funds are one atomic boundary (6.195794ms)",
+      "✔ Reconciliation detects drift even when global wallet sums still match (3.832645ms)",
+      "✔ An isolated SQLite snapshot retains journal guards and rolls back an interrupted write on reopen (8.58371ms)",
+      "ℹ tests 21",
+      "ℹ suites 0",
+      "ℹ pass 21",
+      "ℹ fail 0",
+      "ℹ cancelled 0",
+      "ℹ skipped 0",
+      "ℹ todo 0",
+      "ℹ duration_ms 148027.465869",
+      "Checked build: one D1, two secret bindings, API routes, cleanup schedule, LIVE_CAPABLE=no"
+    ],
+    "delivery": {
+      "good": 5,
+      "bad": 12,
+      "wronglyBilled": 0,
+      "balance": {
+        "available": 90,
+        "held": 0,
+        "captured": 5,
+        "released": 12
+      }
+    },
+    "linuxArtifactSha256": "8742e353b145539ef82d30ae786981b7113bff2f6cb248ea2d9d4c9b5b4d237a"
+  }
+}

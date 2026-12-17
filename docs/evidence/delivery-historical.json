@@ -1,0 +1,68 @@
+{
+  "checkedAt": "2026-12-17T04:32:57.010Z",
+  "unit": "TST",
+  "scope": "validation account, successful calls retained within 24h",
+  "orders": 12,
+  "receipts": 12,
+  "charged": 30,
+  "products": {
+    "earthquakes": {
+      "orders": 8,
+      "units": 24,
+      "valid": 8,
+      "recordCount": 120,
+      "observedAgeSeconds": [
+        58,
+        5,
+        38,
+        46
+      ],
+      "oldestEventSeconds": 86222
+    },
+    "population": {
+      "orders": 2,
+      "units": 4,
+      "valid": 2,
+      "latestFiveYearValues": [
+        [
+          "2025",
+          true
+        ],
+        [
+          "2024",
+          true
+        ],
+        [
+          "2023",
+          true
+        ],
+        [
+          "2022",
+          true
+        ],
+        [
+          "2021",
+          true
+        ]
+      ]
+    },
+    "weather-alerts": {
+      "orders": 2,
+      "units": 2,
+      "valid": 2,
+      "totals": [
+        603,
+        600
+      ],
+      "fields": [
+        "total",
+        "land",
+        "marine",
+        "regions",
+        "areas",
+        "zones"
+      ]
+    }
+  },
+  "validatedBy": "c5932a6, plus independent order, journal and data checks"
+}
