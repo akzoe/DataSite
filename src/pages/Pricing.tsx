@@ -1,8 +1,9 @@
+import { quotaInfo } from '@/packages/trials/client'
 import { useState } from 'react'
 import { ArrowRight, Check, Calculator } from 'lucide-react'
-import { directoryOffer, amount } from '../../shared/billing'
-import { sponsorship } from '../../shared/sponsorship'
-import { quotaInfo, type Actions } from '@/lib/market'
+import { directoryOffer, amount } from '../packages/money/index'
+import { sponsorship } from '../packages/trials/index'
+import { type Actions } from '@/packages/store/client'
 
 const usd = (requests: number) =>
   ((requests * directoryOffer.price) / directoryOffer.unitsPerCurrency).toLocaleString('en-US', {

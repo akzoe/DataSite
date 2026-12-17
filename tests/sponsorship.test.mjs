@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { setup } from './fixture.mjs'
-import { offers, stage, activate } from '../scripts/sponsor.mjs'
+import { createTestMarket } from '../src/packages/verification/market.mjs'
+import { offers, stage, activate } from '../src/packages/catalog/release.mjs'
 
 test('Sponsored trial caps concurrent reservations across products, keys and failures without enabling cash', async (t) => {
   let attempts = 0
@@ -17,7 +17,7 @@ test('Sponsored trial caps concurrent reservations across products, keys and fai
     if (body.url.includes('fail')) return R.json({ error: 'bad' }, 502)
     return R.json({ organic: [{ title: 'Example' }] })
   }
-  const { client, register, exec, first } = await setup(t, { live: false, provider })
+  const { client, register, exec, first } = await createTestMarket(t, { live: false, provider })
   const run = async (sql, args) => (await exec(sql, ...args)).results
   await stage(run)
   await stage(run)

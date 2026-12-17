@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import { randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { setup, product } from './fixture.mjs'
+import { createTestMarket, product } from '../src/packages/verification/market.mjs'
 
 async function scenario(t, price = 10) {
-  const env = await setup(t, { live: false })
+  const env = await createTestMarket(t, { live: false })
   const admin = await env.register('operator', true)
   const user = await env.register('visitor')
   await product(admin, { price })
@@ -170,7 +170,7 @@ test('Live lock and independent keys, published product state and origin policy'
 })
 
 test('A test deployment cannot use previously enabled live settings', async (t) => {
-  const { register, exec, client, observed } = await setup(t, { live: false })
+  const { register, exec, client, observed } = await createTestMarket(t, { live: false })
   const admin = await register('backup', true),
     buyer = await register('customer')
   await exec("UPDATE settings SET currency='HKD',instructions='old transfer instructions',active=1")

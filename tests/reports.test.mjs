@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { setup, product } from './fixture.mjs'
+import { createTestMarket, product } from '../src/packages/verification/market.mjs'
 
 const month = new Date().toISOString().slice(0, 7)
 async function fixture(t) {
-  const env = await setup(t, { live: false })
+  const env = await createTestMarket(t, { live: false })
   const admin = await env.register('ops', true)
   const customer = await env.register('buyer')
   await product(admin)

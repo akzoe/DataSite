@@ -1,12 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { readdirSync, readFileSync } from 'node:fs'
+import { openMigratedFixture } from '../src/packages/verification/database.mjs'
 
 function fixture() {
-  const db = new DatabaseSync(':memory:')
-  for (const file of readdirSync('migrations').sort())
-    db.exec(readFileSync('migrations/' + file, 'utf8'))
+  const db = openMigratedFixture()
   db.exec(`
     INSERT INTO user(id,name,email,created_at,updated_at) VALUES('u','U','u@example.com',0,0),('o','O','o@example.com',0,0);
     INSERT INTO operators(user_id) VALUES('o');
@@ -113,7 +111,7 @@ test('An isolated SQLite snapshot retains journal guards and rolls back an inter
 })
 
 test('A closed UTC settlement interval exports every credit once beyond the 100-row console limit', async () => {
-  const { settlements } = await import('../scripts/settlements.mjs')
+  const { settlements } = await import('../src/packages/ledger/credits.mjs')
   const db = fixture()
   const read = (sql, params = []) => db.prepare(sql).all(...params)
   const add = db.prepare(

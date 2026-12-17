@@ -2,10 +2,10 @@ import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { setup, product } from './fixture.mjs'
+import { createTestMarket, product } from '../src/packages/verification/market.mjs'
 
 test('An audit write failure rolls back the payment, wallet and ledger before a successful retry', async (t) => {
-  const { register, first, exec } = await setup(t)
+  const { register, first, exec } = await createTestMarket(t)
   const admin = await register('auditor', true)
   const user = await register('buyer')
   await admin.post('/api/ops/settings', {
@@ -43,7 +43,7 @@ test('An audit write failure rolls back the payment, wallet and ledger before a 
 })
 
 test('Failed reservation and settlement writes have distinct, retry-safe outcomes', async (t) => {
-  const { register, observed, first, exec, client, mf } = await setup(t, { live: false })
+  const { register, observed, first, exec, client, mf } = await createTestMarket(t, { live: false })
   const admin = await register('manager', true)
   const user = await register('consumer')
   await product(admin, { price: 7 })
@@ -95,7 +95,7 @@ test('Failed reservation and settlement writes have distinct, retry-safe outcome
 })
 
 test('Manual recovery and its audit entry commit together', async (t) => {
-  const { register, first, exec } = await setup(t)
+  const { register, first, exec } = await createTestMarket(t)
   const admin = await register('manager', true)
   const user = await register('member')
   await product(admin)

@@ -2,11 +2,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { readFile } from 'node:fs/promises'
-import { setup, product } from './fixture.mjs'
-import { offers, activate } from '../scripts/sponsor.mjs'
+import { createTestMarket, product } from '../src/packages/verification/market.mjs'
+import { offers, activate } from '../src/packages/catalog/release.mjs'
 
 async function sample(t, live = false) {
-  const env = await setup(t, {
+  const env = await createTestMarket(t, {
     browser: true,
     live,
     provider: (u, r, R) => R.json({ organic: [{ title: 'Result' }] }),

@@ -1,7 +1,7 @@
 import { createServer } from 'vite'
 import { randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { createClient } from './client.mjs'
+import { createClient } from '../src/packages/requests/client.mjs'
 
 const local = await createServer({ server: { host: '127.0.0.1', port: 0 } })
 try {

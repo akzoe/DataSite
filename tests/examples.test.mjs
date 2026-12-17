@@ -2,9 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { setup } from './fixture.mjs'
-import { activate } from '../scripts/sponsor.mjs'
-import { requestExample } from '../src/lib/examples.ts'
+import { createTestMarket } from '../src/packages/verification/market.mjs'
+import { activate } from '../src/packages/catalog/release.mjs'
+import { requestExample } from '../src/packages/requests/examples.ts'
 
 const execute = promisify(execFile)
 const languages = [
@@ -14,7 +14,7 @@ const languages = [
 ]
 test('Copied examples execute in all three runtimes over GET and POST with exactly one charge per request ID', async (t) => {
   const inputs = []
-  const { url, exec, first, register, observed } = await setup(t, {
+  const { url, exec, first, register, observed } = await createTestMarket(t, {
     live: false,
     provider: async (u, req, R) => {
       const b = await req.json()

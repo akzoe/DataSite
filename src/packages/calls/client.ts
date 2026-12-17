@@ -1,0 +1,85 @@
+import { api, describe, ServerError } from '../http/client'
+import { buildRequest, callHeaders } from '../requests/wire'
+import type { Method } from '../requests/examples'
+import type { ResponseInfo } from './receipt'
+type Store = Pick<Storage, 'getItem' | 'removeItem' | 'setItem'>
+export function callSession(
+  account: string | undefined,
+  slug: string,
+  storage: () => Store = () => sessionStorage,
+  send = api,
+) {
+  const marker = 'datasite:pending:' + account + ':' + slug
+
+  let outstanding: string | null = null
+  function pending() {
+    try {
+      outstanding ??= storage().getItem(marker)
+    } catch {
+      /* submitCall requires working storage. */
+    }
+    return outstanding
+  }
+  function discard(nonce: string) {
+    const store = storage()
+    if (store.getItem(marker) === nonce) store.removeItem(marker)
+    if (outstanding === nonce) outstanding = null
+  }
+  async function submitCall(method: Method, key: string, value?: string) {
+    let previous: string | null
+    let nonce: string
+    try {
+      const store = storage()
+      const saved = store.getItem(marker)
+      if (saved && outstanding && saved !== outstanding) throw new Error()
+      previous = outstanding ?? saved
+      nonce = previous ?? crypto.randomUUID()
+      store.setItem(marker, nonce)
+      outstanding = nonce
+    } catch {
+      throw new Error('浏览器无法保留请求编号。请启用会话存储，或使用示例代码。')
+    }
+    const request = buildRequest('/v1/' + slug, method, value)
+    let replayed = false
+    let info: ResponseInfo
+    let confirmed = false
+    try {
+      const result = await send<NonNullable<ResponseInfo['result']>>(
+        request.url,
+        request.body,
+        method,
+        callHeaders(key.trim(), nonce),
+        (headers) => {
+          replayed = headers.get('Idempotency-Replayed') === 'true'
+        },
+      )
+      info = { result, nonce, replayed }
+      confirmed = true
+    } catch (error) {
+      const server = error instanceof ServerError ? error : undefined
+      confirmed =
+        !!server &&
+        (['upstream_failed', 'upstream_timeout', 'expired_hold', 'result_expired'].includes(
+          server.code,
+        ) ||
+          (!previous && server.detail.attempts === 0))
+      info = {
+        nonce,
+        replayed: server?.replayed ?? replayed,
+        message: describe(error),
+        failure: server?.detail,
+        code: server?.code,
+        status: server?.status,
+      }
+    }
+    if (confirmed) {
+      try {
+        discard(nonce)
+      } catch {
+        /* Keep the original number when storage becomes read-only. */
+      }
+    }
+    return { info, pending: confirmed ? pending() : nonce, refresh: info.status !== 429 }
+  }
+  return { pending, discard, submitCall }
+}

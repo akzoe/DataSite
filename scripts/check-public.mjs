@@ -1,13 +1,14 @@
+import { parseOperation } from '../src/packages/catalog/operation.ts'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { origin as production } from './remote.mjs'
+import { origin as production } from '../src/packages/verification/target.mjs'
 
 const origin = process.argv[2] ?? production
 assert.ok(origin === production || /^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
 const directory = JSON.parse(readFileSync('public/directory.json'))
 const scrapers = directory.filter((r) => r.id.startsWith('scrape:'))
-const domains = new Set(scrapers.map((r) => r.id.split(':')[3]))
+const domains = new Set(scrapers.map((r) => parseOperation(r.id).domain))
 assert.ok(scrapers.length && scrapers.length < directory.length)
 assert.equal(new Set(directory.map((r) => r.id)).size, directory.length)
 assert.ok(directory.every((r) => !/^(filter:|search:|web$)/.test(r.id)))

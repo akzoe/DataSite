@@ -1,15 +1,7 @@
+import { answerOffer, answers, type Answer, type Saved } from '@/packages/demand/client'
 import { useState } from 'react'
 import { Feedback } from '@/components/shared'
-import { api, describe } from '@/lib/api'
-
-const answers = {
-  direct: '我会免费直连官方接口',
-  accept: '我愿意按这个价格使用 DataSite',
-  price: '有需求，但这个价格太高',
-  fit: '这些功能不适合我的项目',
-}
-type Answer = keyof typeof answers
-type Saved = { choice: Answer | null; revision: number }
+import { describe } from '@/packages/http/client'
 
 export function TrialFeedback({ account, directory = false }: { account: string; directory?: boolean }) {
   const [saved, setSaved] = useState<Saved | null>(null)
@@ -23,11 +15,7 @@ export function TrialFeedback({ account, directory = false }: { account: string;
     warn('')
     tell('')
     try {
-      const result = await api<Saved>('/api/me/trial-feedback', {
-        account,
-        offer: directory ? 'directory-usd-3-v1' : 'usd-cent-1000-v1',
-        ...(value === undefined ? {} : { choice: value, revision: saved?.revision }),
-      })
+      const result = await answerOffer(account, directory, saved, value)
       setSaved(result)
       choose(result.choice)
       if (value !== undefined) tell(value === null ? '已撤回答案。' : '答案已保存。')

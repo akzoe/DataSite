@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import { randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { setup, product } from './fixture.mjs'
+import { createTestMarket, product } from '../src/packages/verification/market.mjs'
 
 test('GET and POST share receipts across both upstream methods, with no HEAD or query side effects', async (t) => {
-  const { client, register, observed, url, first } = await setup(t)
+  const { client, register, observed, url, first } = await createTestMarket(t)
   const admin = await register('ops', true)
   const user = await register('buyer')
   await user.post('/api/me/trial', {}, 201)
@@ -85,7 +85,7 @@ test('Provider catalog, fixed destinations, bounded jobs, live-only settlement a
     if (path === '/search/company') return json({ documents: records })
     throw Error('unexpected endpoint')
   }
-  const { client, register, first } = await setup(t, { provider })
+  const { client, register, first } = await createTestMarket(t, { provider })
   const admin = await register('ops', true),
     user = await register('buyer')
   const currency = 'USD'

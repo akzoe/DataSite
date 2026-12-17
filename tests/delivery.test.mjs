@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { setup } from './fixture.mjs'
-import { feedUrls } from '../shared/feeds.ts'
-import { validateDelivery } from '../worker/delivery.ts'
+import { createTestMarket } from '../src/packages/verification/market.mjs'
+import { feedUrls } from '../src/packages/delivery/sources.ts'
+import { validateDelivery } from '../src/packages/delivery/feeds.ts'
 
 const year = (n) => ({
   indicator: { id: 'SP.POP.TOTL' },
@@ -12,7 +12,10 @@ const year = (n) => ({
   value: 8_000_000_000 - n,
 })
 const years = Array.from({ length: 5 }, (_, n) => year(n))
-const event = { properties: { time: Date.now(), mag: 5 }, geometry: { coordinates: [116, 39, 8] } }
+const quake = (mag) => ({
+  properties: { time: Date.now(), mag },
+  geometry: { coordinates: [116, 39, 8] },
+})
 const collection = (features) => ({ type: 'FeatureCollection', features })
 const counts = { total: 0, land: 0, marine: 0, areas: {}, regions: {}, zones: {} }
 
@@ -22,11 +25,12 @@ const datasets = [
     field: 'features',
     price: 3,
     url: 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson',
-    valid: [collection([]), collection([event])],
+    valid: [collection([]), collection([quake(4.5)]), collection([quake(5)])],
     invalid: [
       collection('unavailable'),
       collection([{}]),
-      collection([{ ...event, geometry: { coordinates: [116, 39] } }]),
+      collection([quake(4.4)]),
+      collection([{ ...quake(5), geometry: { coordinates: [116, 39] } }]),
     ],
   },
   {
@@ -60,7 +64,7 @@ const datasets = [
 
 test('Only data matching the published feeds can settle, including empty events and zero alerts', async (t) => {
   const feeds = new Map(datasets.map((s) => [s.url, null]))
-  const { register, client, first, observed } = await setup(t, { live: false, feeds })
+  const { register, client, first, observed } = await createTestMarket(t, { live: false, feeds })
   const ops = await register('operator', true)
   const customer = await register('subscriber')
   await customer.post('/api/me/trial', {}, 201)

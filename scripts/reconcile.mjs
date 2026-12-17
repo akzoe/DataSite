@@ -1,4 +1,4 @@
-import { scale } from '../shared/billing.ts'
+import { scale } from '../src/packages/money/index.ts'
 import { query } from './remote.mjs'
 
 const rows = query(`WITH entries(user_id,currency,funded,spent,reserved,net,held) AS (

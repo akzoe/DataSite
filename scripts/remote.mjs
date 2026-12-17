@@ -1,10 +1,9 @@
-import { createClient } from './client.mjs'
+import { origin, dbId } from '../src/packages/verification/target.mjs'
+import { createClient } from '../src/packages/requests/client.mjs'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, statSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
-export const origin = 'https://datasite.moneycome.workers.dev'
-export const dbId = 'c79de75a-93fa-4190-8491-b2798d366f31'
 export function query(sql, params = []) {
   const stdout = execFileSync('cf', ['d1', 'query', dbId, '--body', JSON.stringify({ sql, params })], {
     encoding: 'utf8',
@@ -42,5 +41,14 @@ export async function login(role) {
   } catch (error) {
     await c.logout()
     throw error
+  }
+}
+
+export async function withOperator(action, connect = login) {
+  const operator = await connect('operator')
+  try {
+    return await action(operator)
+  } finally {
+    await operator.logout()
   }
 }

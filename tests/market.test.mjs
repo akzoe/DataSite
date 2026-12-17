@@ -1,15 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { setup, product } from './fixture.mjs'
-import { offers, activate, verifyTrials } from '../scripts/sponsor.mjs'
-import { sponsorship } from '../shared/sponsorship.ts'
-import { scraperFields, parameterIssue } from '../shared/parameters.ts'
+import { createTestMarket, product } from '../src/packages/verification/market.mjs'
+import { offers, activate, verifyTrials } from '../src/packages/catalog/release.mjs'
+import { sponsorship } from '../src/packages/trials/index.ts'
+import { scraperFields, parameterIssue } from '../src/packages/inputs/index.ts'
 import registry from '../shared/inputs.json' with { type: 'json' }
 import docs from '../src/lib/output-fields.json' with { type: 'json' }
 
 async function storefront(t, provider) {
-  const env = await setup(t, { live: false, provider })
+  const env = await createTestMarket(t, { live: false, provider })
   const staff = await env.register('operations', true)
   const publish = () =>
     activate(async (q, params) => (await env.exec(q, ...params)).results, {
@@ -171,7 +171,7 @@ test('Pausing a trial, its site or all trials survives publishing. Previous rece
 })
 
 test('Order history pages, same-second inserts, retained customer results, operator lookup and 105 pending reviews', async (t) => {
-  const { first, exec, register, client } = await setup(t)
+  const { first, exec, register, client } = await createTestMarket(t)
   const staff = await register('ops', true),
     owner = await register('owner'),
     other = await register('other')
@@ -286,7 +286,7 @@ test('Every listed trial route works with the defined inputs against an isolated
       : new R('<html>OK</html>')
   }
   for (let start = 0; start < offers.length; start += sponsorship.total) {
-    const { exec, first, register, client } = await setup(t, { live: false, provider })
+    const { exec, first, register, client } = await createTestMarket(t, { live: false, provider })
     const admin = await register('publisher', true)
     await activate(async (q, params) => (await exec(q, ...params)).results, {
       actor: admin.id,

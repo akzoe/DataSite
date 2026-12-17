@@ -1,3 +1,5 @@
+import { quotaInfo } from '@/packages/trials/client'
+import { searchMarket, matches } from '@/packages/store/search'
 import { useState } from 'react'
 import {
   ArrowRight,
@@ -13,18 +15,18 @@ import {
   Check,
 } from 'lucide-react'
 import { Empty, Field, Title } from '@/components/shared'
-import { categories, scraperTabs, scraperTab, shopLink, type Route } from '@/lib/navigation'
+import { categories, shopLink, type Route } from '@/packages/navigation/index'
 import {
   groupBy,
-  quotaInfo,
   siteUrl,
   sponsored,
   type Actions,
   type Market,
   type Operation,
   type Group,
-} from '@/lib/market'
-import { amount, str } from '@/lib/api'
+} from '@/packages/store/client'
+import { amount } from '@/packages/money/index'
+import { str } from '@/packages/http/client'
 
 export function ProductSearch({ current, market }: { current: Route; market?: Market }) {
   return (
@@ -34,7 +36,7 @@ export function ProductSearch({ current, market }: { current: Route; market?: Ma
       onSubmit={(e) => {
         e.preventDefault()
         const q = str(new FormData(e.currentTarget), 'q')
-        const match = market?.lookup.get(q) ?? market?.lookup.get('api:' + q.replace(/^\/v1\//, ''))
+        const match = market?.directMatch(q)
         if (match) {
           if (match.href === location.pathname && !location.hash) {
             window.scrollTo(0, 0)
@@ -65,7 +67,7 @@ export function ProductSearch({ current, market }: { current: Route; market?: Ma
 }
 
 const icons = [LayoutGrid, Check, Globe2, ScanLine, Database]
-const pageSize = 12
+
 const priority = [
   'amazon.com',
   'github.com',
@@ -210,36 +212,12 @@ function SectionLink({
   )
 }
 
-function matches(items: Operation[], query: string) {
-  const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
-  return terms.length ? items.filter((i) => terms.every((term) => i.search.includes(term))) : items
-}
-
 export function Catalog({ current, market, ...actions }: Actions & { market: Market; current: Route }) {
   const { profile, start } = actions
   const { query } = current
   const home = current.section === 'home'
-  const mode = scraperTabs.find((t) => t.path === current.path)
-  const active = mode
-    ? categories[3]
-    : (categories.find((c) => c.path === current.path) ?? categories[0])
-  const entries = matches(market.items, query)
-  const sections = [
-    entries,
-    entries.filter((i) => !i.product.unavailable),
-    ...['search', 'scrapers', 'public'].map((kind) => entries.filter((i) => i.category === kind)),
-  ]
-  const filtered = sections[3]
-  const methods = scraperTabs.map((t) => ({
-    ...t,
-    items: filtered.filter((i) => scraperTab(i.id) === t),
-  }))
-  const items = mode
-    ? methods.find((m) => m.path === mode.path)!.items
-    : sections[categories.indexOf(active)]
-  const grouped = groupBy(items, 'site')
-  const pages = Math.ceil(grouped.length / pageSize)
-  const page = Math.min(current.page, pages || 1)
+  const { mode, active, entries, sections, methods, items, filtered, total, pages, page, visible } =
+    searchMarket(market, current)
   const jump = (n: number) => {
     location.hash = shopLink(current.path, query, n).slice(1)
   }
@@ -282,7 +260,7 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
   )
   if (home) {
     const featured = priority
-      .map((id) => market.sites.get(id))
+      .map((id) => market.offersForSite(id))
       .filter((g): g is Group => !!g)
       .slice(0, 6)
     return (
@@ -350,7 +328,7 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
           <h1 className="vbg-custom-title">
             {query ? '搜索结果' : (mode?.label ?? active.label)}
             <span className="ml-3 text-sm font-normal text-muted">
-              {grouped.length} 个商品 · {items.length} 个接口
+              {total} 个商品 · {items.length} 个接口
             </span>
           </h1>
           {query && (
@@ -360,7 +338,7 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
           )}
         </div>
         {active.path === 'catalog/scrapers' && filters}
-        <Cards items={grouped.slice((page - 1) * pageSize, page * pageSize)} actions={actions} />
+        <Cards items={visible} actions={actions} />
         {pages > 1 && (
           <nav aria-label="商品分页" className="mt-6 flex items-center justify-center gap-2 text-sm">
             <button

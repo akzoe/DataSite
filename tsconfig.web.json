@@ -8,10 +8,12 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "jsx": "react-jsx",
     "paths": { "@/*": ["./src/*"] },
     "tsBuildInfoFile": "tmp/web.tsbuildinfo"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/packages/*/server.ts", "src/packages/**/*.server.ts"]
 }

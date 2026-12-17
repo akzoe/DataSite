@@ -1,9 +1,11 @@
+import { verifyVersion, verifyAsset, verifyOffers } from '../src/packages/verification/release.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { client, dbId, login, origin, query } from './remote.mjs'
-import { offers, approved, verifyTrials } from './sponsor.mjs'
+import { client, withOperator, query } from './remote.mjs'
+import { dbId, origin } from '../src/packages/verification/target.mjs'
+import { offers, approved, verifyTrials } from '../src/packages/catalog/release.mjs'
 import { base, checkedBuild } from './check-config.mjs'
 
 const cf = (...args) =>
@@ -45,14 +47,7 @@ const trialRows = query(
 )
 const pauses = query('SELECT scope,target FROM trial_pauses')
 const enabled = verifyTrials(trialRows, pauses)
-const expectedOffers = new Map(offers.map((o) => [o.slug, o]))
-for (const row of trialRows) {
-  const expected = expectedOffers.get(row.slug)
-  assert.equal(row.site, row.target, row.slug)
-  assert.equal(row.contract, release.version === 'baseline' ? 'v1' : expected.contract, row.slug)
-  for (const key of ['parameter', 'title', 'description'])
-    assert.equal(row[key], expected[key], row.slug + ' ' + key)
-}
+verifyOffers(offers, trialRows, release)
 const feeds = query(
   `SELECT slug,price,currency FROM market_products WHERE enabled=1 AND trial_id IS NULL ORDER BY slug`,
 )
@@ -66,10 +61,7 @@ if (process.argv[2] === '--preflight') {
   process.exit(0)
 }
 const [active] = cf('workers', 'deployments', 'list', '--worker', config.name).deployments
-assert.equal(active.versions.length, 1)
-const [{ version_id: version, percentage }] = active.versions
-assert.equal(percentage, 100)
-assert.equal(version, process.argv[2], 'Pass the expected active Worker version as the argument')
+const { version, percentage } = verifyVersion(process.argv[2], active)
 const assets = {}
 const directory = base + 'assets/'
 for (const path of readdirSync(directory, { recursive: true }).sort()) {
@@ -79,12 +71,8 @@ for (const path of readdirSync(directory, { recursive: true }).sort()) {
     redirect: 'error',
     signal: AbortSignal.timeout(15000),
   })
-  assert.equal(response.status, 200, target)
   const data = Buffer.from(await response.arrayBuffer())
-  assert.ok(data.equals(readFileSync(directory + path)), target + ' differs from the verified build')
-  assert.doesNotMatch(target, /bright[ _-]*data/i)
-  if (!target.endsWith('.woff2'))
-    assert.ok(!/bright[ _-]*data|web unlocker/i.test(data.toString()), target)
+  verifyAsset(target, readFileSync(directory + path), response.status, data)
   assets[target] = createHash('sha256').update(data).digest('hex')
 }
 const anon = client()
@@ -144,8 +132,7 @@ assert.equal(catalog.sponsorship.total, 1000)
 assert.equal(catalog.sponsorship.perAccount, 10)
 assert.ok(catalog.sponsorship.used <= 1000)
 await anon.get('/api/ops', 401)
-const admin = await login('operator')
-try {
+await withOperator(async (admin) => {
   const { settings, canActivate } = await admin.get('/api/ops')
   assert.equal(canActivate, live)
   assert.equal(settings.active, 0)
@@ -192,6 +179,4 @@ try {
       2,
     ),
   )
-} finally {
-  await admin.logout()
-}
+})

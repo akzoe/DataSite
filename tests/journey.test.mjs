@@ -2,13 +2,13 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { randomUUID } from 'node:crypto'
-import { setup, product } from './fixture.mjs'
-import { activate } from '../scripts/sponsor.mjs'
+import { createTestMarket, product } from '../src/packages/verification/market.mjs'
+import { activate } from '../src/packages/catalog/release.mjs'
 
 test('Chromium: discover, sign up in place, copy, run, retrieve, diagnose, pause and reach the account limit', async (t) => {
   const requests = []
   let fail = false
-  const { url, exec, first, register, client } = await setup(t, {
+  const { url, exec, first, register, client } = await createTestMarket(t, {
     browser: true,
     live: false,
     provider: async (u, req, R) => {
@@ -217,7 +217,7 @@ test('Chromium: discover, sign up in place, copy, run, retrieve, diagnose, pause
   assert.deepEqual(errors, [])
 })
 test('Chromium: mailbox verification, key rotation, ending a session and restoring access with the saved backup', async (t) => {
-  const { url, register, client, first } = await setup(t, { browser: true, live: false })
+  const { url, register, client, first } = await createTestMarket(t, { browser: true, live: false })
   const user = await register('newuser'),
     admin = await register('operator', true)
   const { key } = await user.post('/api/me/keys', { label: 'Example', currency: 'TST' }, 201)

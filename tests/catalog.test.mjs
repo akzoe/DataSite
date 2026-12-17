@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { setup } from './fixture.mjs'
-import { offers, activate, stage, diff, manifestId } from '../scripts/sponsor.mjs'
+import { createTestMarket } from '../src/packages/verification/market.mjs'
+import { offers, activate, stage, diff, manifestId } from '../src/packages/catalog/release.mjs'
 
 test('Catalog switch is atomic across rename, removal, paused product, retry, stale approval, fault and rollback', async (t) => {
-  const { register, exec, first, client } = await setup(t, {
+  const { register, exec, first, client } = await createTestMarket(t, {
     live: false,
     provider: async (u, req, R) => R.json({ organic: [{ title: 'sample' }] }),
   })

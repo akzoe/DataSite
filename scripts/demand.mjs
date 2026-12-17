@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { query } from './remote.mjs'
-import { bounds, demandSql, shouldStop } from './demand-query.mjs'
+import { bounds, demandSql, shouldStop } from '../src/packages/demand/report.mjs'
 
 const cohorts = query(demandSql)
 for (const r of cohorts) {

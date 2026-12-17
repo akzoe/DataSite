@@ -1,11 +1,11 @@
 import { useRecords } from '@/components/useRecords'
 import { Customers, Costs, Audit, Demand } from '@/components/Reports'
 import { Inbox, Metrics, TeamPanel } from '@/components/Support'
-import { permitted, type Role } from '../../shared/roles'
+import { permitted, type Role } from '../packages/access/index'
 import { TrialControls } from '@/components/TrialControls'
 import { OrderSearch, Paged } from './Orders'
-import { operatorTabs, orderUrl } from '@/lib/navigation'
-import { directoryOffer } from '../../shared/billing'
+import { operatorTabs, orderUrl } from '@/packages/navigation/index'
+import { directoryOffer } from '../packages/money/index'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react'
 import {
@@ -20,21 +20,11 @@ import {
   Table,
   Title,
 } from '@/components/shared'
-import {
-  amount,
-  api,
-  currencyName,
-  describe,
-  minor,
-  str,
-  units,
-  when,
-  type DirectoryItem,
-  type Deposit,
-  type Operations,
-  type Product,
-  type Reconciliation,
-} from '@/lib/api'
+import { amount, currencyName, minor, units } from '@/packages/money/index'
+import { api, describe, str, when } from '@/packages/http/client'
+import { type DirectoryItem, type Product } from '@/packages/store/models'
+import { type Deposit } from '@/packages/deposits/model'
+import { type Operations, type Reconciliation } from '@/packages/operations/models'
 
 type Overlay =
   'directory' | 'source' | 'product' | { p: Product } | { d: Deposit; approve: boolean } | null

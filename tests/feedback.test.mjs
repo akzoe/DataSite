@@ -2,16 +2,16 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { randomUUID } from 'node:crypto'
-import { setup } from './fixture.mjs'
-import { feedUrls } from '../shared/feeds.ts'
-import { bounds, demandSql, shouldStop } from '../scripts/demand-query.mjs'
+import { createTestMarket } from '../src/packages/verification/market.mjs'
+import { feedUrls } from '../src/packages/delivery/sources.ts'
+import { bounds, demandSql, shouldStop } from '../src/packages/demand/report.mjs'
 
 const path = '/api/me/trial-feedback'
 const offer = 'usd-cent-1000-v1'
 async function sandbox(t, { live = false, browser = false } = {}) {
   const url = feedUrls.earthquakes
   const feeds = new Map([[url, null]])
-  const env = await setup(t, { live, browser, feeds })
+  const env = await createTestMarket(t, { live, browser, feeds })
   const staff = await env.register('staff', true)
   const { id: sourceId } = await staff.post(
     '/api/ops/sources',
@@ -199,7 +199,7 @@ test('The zero-cash report flags open funding, real transactions and survey inco
 })
 
 test('Readiness catches an incomplete trial feedback migration before serving profiles', async (t) => {
-  const { client, exec } = await setup(t, { live: false })
+  const { client, exec } = await createTestMarket(t, { live: false })
   const anon = client()
   assert.deepEqual(await anon.get('/api/health'), { ready: true })
   await exec('DROP VIEW trial_eligible')

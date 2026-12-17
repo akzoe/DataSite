@@ -1,9 +1,12 @@
+import { usdCost } from '@/packages/money/index'
 import { useRecords } from './useRecords'
 import { useState } from 'react'
-import { api, amount, str, when, type Page } from '@/lib/api'
-import { orderUrl } from '@/lib/navigation'
+import { api, str, when } from '@/packages/http/client'
+import { amount } from '@/packages/money/index'
+import { type Page } from '@/packages/orders/models'
+import { orderUrl } from '@/packages/navigation/index'
 import { CopyValue, Empty, Field, Form, Modal, Panel, Table } from './shared'
-import { roles, type Role } from '../../shared/roles'
+import { roles, type Role } from '../packages/access/index'
 import { Paged } from '@/pages/Orders'
 
 type Ticket = {
@@ -23,13 +26,13 @@ type Team = {
   members: Staff[]
   requests: (Pick<Staff, 'user_id' | 'email'> & { requested_at: number })[]
 }
-const cases = '/api/ops/inbox'
+import { cases, transitionTicket } from '@/packages/support/client'
 
 export function Inbox({ memberId }: { memberId: string }) {
   const [filter, apply] = useState({ state: 'open', query: '' })
   const { data, status, reload } = useRecords<Page<Ticket>>(cases, filter)
   const update = async (m: Ticket, action: string) => {
-    await api(cases + '/' + m.id, { action, revision: m.revision })
+    await transitionTicket(m, action)
     reload()
   }
   return (
@@ -222,7 +225,6 @@ export function TeamPanel({ memberId }: { memberId: string }) {
   )
 }
 
-export const usdCost = (micros: number) => (micros / 1000000).toFixed(6) + ' USD'
 const counts = [
   'known',
   'micros',

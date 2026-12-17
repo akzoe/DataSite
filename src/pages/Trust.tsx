@@ -1,8 +1,9 @@
+import { submitTicket } from '@/packages/support/client'
 import { useState } from 'react'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
-import { topics } from '../../shared/contact'
+import { topics } from '../packages/support/topics'
 import { Field, Form } from '@/components/shared'
-import { api, str } from '@/lib/api'
+import { str } from '@/packages/http/client'
 
 export const pages = [
   {
@@ -186,7 +187,7 @@ function Contact() {
     <Form
       caption="提交留言"
       submit={async (form) => {
-        const { id } = await api<{ id: string }>(order ? '/api/me/contact' : '/api/contact', {
+        const { id } = await submitTicket({
           orderId: order,
           email: str(form, 'email'),
           topic: str(form, 'topic'),

@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { setup, product } from './fixture.mjs'
+import { createTestMarket, product } from '../src/packages/verification/market.mjs'
 
 test('Replacing API and login keys requires confirmation. Sessions are isolated and recovery is single-use', async (t) => {
-  const { register, client, first } = await setup(t)
+  const { register, client, first } = await createTestMarket(t)
   const staff = await register('owner', true),
     user = await register('customer'),
     other = await register('other')
@@ -67,7 +67,7 @@ test('Replacing API and login keys requires confirmation. Sessions are isolated 
 })
 
 test('Requested mailbox verification is scoped, time-limited and distinct from account recovery. Operator roles limit both data and actions', async (t) => {
-  const { register, exec, first } = await setup(t)
+  const { register, exec, first } = await createTestMarket(t)
   const admin = await register('staff', true)
   const support = await register('support'),
     finance = await register('finance'),
@@ -136,7 +136,7 @@ test('Requested mailbox verification is scoped, time-limited and distinct from a
 })
 
 test('Contact queue paginates beyond 30, links only owned orders, supports claiming, resolving and reopening. Usage reports aggregate no content', async (t) => {
-  const { client, register, first, exec } = await setup(t)
+  const { client, register, first, exec } = await createTestMarket(t)
   const admin = await register('staff', true),
     user = await register('customer'),
     other = await register('other')

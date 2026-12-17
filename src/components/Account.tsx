@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
-import { api, describe, str, when, type Credential, type Profile } from '@/lib/api'
+import { api, describe, str, when } from '@/packages/http/client'
+import { type Credential } from '@/packages/keys/model'
+import { type Profile } from '@/packages/profile/model'
 import { CopyValue, Field, Feedback, Form, Modal, Panel, Table } from './shared'
 
-type Step = { key: string; until: number; proof: string }
+import { prepareChange, confirmChange, type Step } from '@/packages/identity/client'
 type Details = {
   recovery: number | null
   sessions: { id: string; created_at: number; expires_at: number; current: number }[]
@@ -32,7 +34,7 @@ export function Rotate({
   done: () => Promise<void>
 }) {
   const [step, set] = useState<Step>()
-  const path = '/api/me/keys/' + credential.id + '/rotate'
+  const target = { credential: credential.id }
   return (
     <Modal
       title={'轮换 API 密钥 · ' + credential.label}
@@ -42,8 +44,8 @@ export function Rotate({
       <Form
         caption={step ? '我已保存，启用新密钥' : '生成替代密钥'}
         submit={async () => {
-          if (!step) return set(await api<Step>(path, { step: 'prepare' }))
-          await api(path, { step })
+          if (!step) return set(await prepareChange(target))
+          await confirmChange(target, step)
           await done()
         }}
       >
@@ -80,13 +82,13 @@ export function Restore({ close, done }: { close: () => void; done: () => void }
           caption={prepared ? '我已保存，确认恢复' : '生成新登录密钥'}
           submit={async (f) => {
             if (prepared) {
-              await api('/api/auth/restore', prepared)
+              await confirmChange(prepared, prepared.step)
               set(undefined)
               finish(true)
               return
             }
             const input = { email: str(f, 'email'), recovery: str(f, 'recovery') }
-            const step = await api<Step>('/api/auth/restore', { ...input, step: 'prepare' })
+            const step = await prepareChange(input)
             set({ ...input, step })
           }}
         >

@@ -1,11 +1,11 @@
-import { amount, minor, cardPending } from '../shared/billing.ts'
+import { amount, minor, cardPending } from '../src/packages/money/index.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { setup, product } from './fixture.mjs'
+import { createTestMarket, product } from '../src/packages/verification/market.mjs'
 import { randomBytes, randomUUID } from 'node:crypto'
 
 test('Workers, D1, Better Auth and the manual payment workflow', async (t) => {
-  const { client, register, first, observed } = await setup(t)
+  const { client, register, first, observed } = await createTestMarket(t)
   const visitor = client()
   await visitor.get('/api/health')
   await visitor.get('/api/me', 401)
@@ -72,7 +72,7 @@ test('Workers, D1, Better Auth and the manual payment workflow', async (t) => {
 })
 
 test('Unresolved manual transfers keep their original instructions until review, including across a pause', async (t) => {
-  const { register, first } = await setup(t)
+  const { register, first } = await createTestMarket(t)
   const admin = await register('review', true)
   const user = await register('member')
   const active = {
@@ -110,7 +110,7 @@ test('Unresolved manual transfers keep their original instructions until review,
 })
 
 test('A single account has isolated test and live funds, receipts, retry keys and products', async (t) => {
-  const { register, client, first, observed } = await setup(t)
+  const { register, client, first, observed } = await createTestMarket(t)
   const admin = await register('operator', true)
   const user = await register('customer')
   await admin.post('/api/ops/settings', {
@@ -164,7 +164,7 @@ test('A single account has isolated test and live funds, receipts, retry keys an
 })
 
 test('Two operators compete over one bank receipt and opposing decisions on a second application', async (t) => {
-  const { register, first } = await setup(t)
+  const { register, first } = await createTestMarket(t)
   const reviewers = await Promise.all([register('reviewer1', true), register('reviewer2', true)])
   const customers = await Promise.all([register('depositor1'), register('depositor2')])
   await reviewers[0].post('/api/ops/settings', {
@@ -216,7 +216,7 @@ test('Two operators compete over one bank receipt and opposing decisions on a se
 })
 
 test('An operator cannot approve or reject their own live payment', async (t) => {
-  const { register, first } = await setup(t)
+  const { register, first } = await createTestMarket(t)
   const admin = await register('reviewer', true)
   await admin.post('/api/ops/settings', { currency: 'HKD', instructions: 'Local fixture', active: true })
   assert.equal((await admin.get('/api/me')).canRequestTransfer, false)
@@ -255,7 +255,7 @@ test('An operator cannot approve or reject their own live payment', async (t) =>
 })
 
 test('Prepared registration creates nothing until the original server key is confirmed', async (t) => {
-  const { client, first } = await setup(t)
+  const { client, first } = await createTestMarket(t)
   const c = client(),
     data = { name: 'Example', email: 'prepared@example.org' }
   const path = '/api/auth/register'
@@ -276,7 +276,7 @@ test('One cent covers three USD 0.003 calls, with no rounding, replay charge or 
   assert.throws(() => minor('0.003', 'HKD', 'price'))
   assert.throws(() => minor('0.003', currency, 'payment'))
   assert.throws(() => minor('0.0031', currency, 'price'))
-  const { register, client, first, observed } = await setup(t)
+  const { register, client, first, observed } = await createTestMarket(t)
   const admin = await register('ops', true)
   const buyer = await register('buyer')
   await admin.post('/api/ops/settings', { currency, instructions: cardPending, active: true }, 409)

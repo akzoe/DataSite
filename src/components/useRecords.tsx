@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, describe } from '@/lib/api'
+import { api, describe } from '@/packages/http/client'
 import { Feedback } from './shared'
 
 // Pair each result with its filters. Never render an earlier page under a new query or column layout.

@@ -1,66 +1,46 @@
-import { useEffect, useState } from 'react'
+import { quotaInfo } from '@/packages/trials/client'
+import { prepareInput, toggleDraft } from '@/packages/inputs/draft'
+import { useState } from 'react'
 import { ChevronRight, FileCode2, Terminal } from 'lucide-react'
 import { CopyValue, Field } from '@/components/shared'
 import { Console } from '@/components/Console'
-import { amount, describe } from '@/lib/api'
-import { quotaInfo, siteUrl, sponsored, type Actions, type Market, type Operation } from '@/lib/market'
-import { requestExample, type Language, type Method } from '@/lib/examples'
+import { amount } from '@/packages/money/index'
+import { siteUrl, sponsored, type Actions, type Market, type Operation } from '@/packages/store/client'
+import { requestExample, type Language, type Method } from '@/packages/requests/examples'
 import {
-  contract,
+  useContract,
   descriptions,
-  formValues,
   inputHelp,
   inputLabel,
   issueText,
   kinds,
-  prepareInput,
-  reference,
-  serialize,
   type Contract,
-  type Reference,
   type Values,
-} from '@/lib/contract'
-import { parseObject, type InputField } from '../../shared/parameters'
+} from '@/packages/inputs/client'
+import { type InputField } from '../packages/inputs/index'
 import { OperationList, ReturnLink } from './Catalog'
 
 type Props = Actions & { op: Operation; market: Market }
 
 export default function Workspace(props: Props) {
-  const [ref, load] = useState<Reference>()
-  const [error, warn] = useState('')
-  const scrape = props.op.category === 'scrapers'
-  useEffect(() => {
-    if (!scrape || error) return
-    let current = true
-    reference().then(
-      (r) => {
-        if (current) load(r)
-      },
-      (e) => {
-        if (current) warn(describe(e))
-      },
-    )
-    return () => {
-      current = false
-    }
-  }, [scrape, error])
+  const { spec, error, retry } = useContract(props.op)
   if (error)
     return (
       <div className="space-y-3">
         <p role="alert">参数与返回字段加载失败。{error}</p>
-        <button className="btn btn-outline" onClick={() => warn('')}>
+        <button className="btn btn-outline" onClick={retry}>
           重试
         </button>
       </div>
     )
-  if (scrape && !ref)
+  if (!spec)
     return (
       <div role="status" className="space-y-4">
         <h1 className="text-2xl font-medium">{props.op.title}</h1>
         <div className="h-80 rounded-lg bg-subtle" />
       </div>
     )
-  return <Workbench {...props} spec={contract(props.op, ref)} />
+  return <Workbench {...props} spec={spec} />
 }
 
 function Parameter({
@@ -338,7 +318,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
   const [notice, warn] = useState('')
   const { value, issue } = prepareInput(op, spec, values, json)
   const { product: p } = op
-  const site = market.sites.get(op.site)
+  const site = market.offersForSite(op.site)
   const trial = quotaInfo(actions)
   const required = spec.fields.filter((f) => f.required)
   const optional = spec.fields.filter((f) => !f.required)
@@ -353,17 +333,14 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
     />
   )
   function flip() {
-    warn('')
-    if (json === null) raw(JSON.stringify(serialize(spec.fields, values), null, 2))
-    else {
-      const data = parseObject(json)
-      if (!data || Object.keys(data).some((k) => !spec.fields.some((f) => f.name === k))) {
-        warn('请保留 JSON 模式，或先移除未列入表单的字段。')
-        return
-      }
-      change(formValues(data))
-      raw(null)
+    const next = toggleDraft(spec.fields, values, json)
+    if (!next) {
+      warn('请保留 JSON 模式，或先移除未列入表单的字段。')
+      return
     }
+    warn('')
+    change(next.values)
+    raw(next.json)
   }
   const related = site && site.items.length > 1
   const target = op.site && site ? site.name : '公开数据'
@@ -561,7 +538,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
             <div className="border-t pt-4">
               <Console
                 {...actions}
-                key={actions.profile?.member.id ?? 'guest'}
+                key={JSON.stringify([actions.profile?.member.id, op.product.slug])}
                 op={op}
                 method={method}
                 value={value}

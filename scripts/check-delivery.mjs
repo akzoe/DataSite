@@ -1,7 +1,7 @@
-import { feedUrls } from '../shared/feeds.ts'
+import { feedUrls } from '../src/packages/delivery/sources.ts'
 import assert from 'node:assert/strict'
 import { createDecipheriv } from 'node:crypto'
-import { validateDelivery } from '../worker/delivery.ts'
+import { validateDelivery } from '../src/packages/delivery/feeds.ts'
 import { identity, localFile, query } from './remote.mjs'
 
 const buyer = identity('validation')

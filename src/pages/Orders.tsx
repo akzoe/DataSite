@@ -1,19 +1,12 @@
+import { listOrders, readOrder, downloadResult } from '@/packages/orders/client'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, RefreshCw, Search } from 'lucide-react'
 import { CopyValue, Empty, Feedback, Form, Panel, State, Table, Title } from '@/components/shared'
-import {
-  amount,
-  api,
-  describe,
-  messages,
-  type Call,
-  type Cursor,
-  type Entry,
-  type Order,
-  type Page,
-  when,
-} from '@/lib/api'
-import { orderUrl } from '@/lib/navigation'
+import { amount } from '@/packages/money/index'
+import { describe, messages, when } from '@/packages/http/client'
+import { type Call, type Cursor, type Order, type Page } from '@/packages/orders/models'
+import { type Entry } from '@/packages/ledger/models'
+import { orderUrl } from '@/packages/navigation/index'
 
 export function Paged<T>({
   first,
@@ -142,15 +135,11 @@ export function OrderSearch({
   const filtered = !!(search || customer || unit)
   const [results, list] = useState<Page<Call>>()
   const [error, warn] = useState('')
-  const endpoint = operator ? '/api/ops/history' : '/api/me/history'
+
   useEffect(() => {
     if (!filtered && first) return
     let active = true
-    api<Page<Call>>(endpoint, {
-      query: search,
-      customer: customer || undefined,
-      unit: unit || undefined,
-    }).then(
+    listOrders(operator, { query: search, customer, unit }).then(
       (r) => {
         if (active) list(r)
       },
@@ -161,7 +150,7 @@ export function OrderSearch({
     return () => {
       active = false
     }
-  }, [search, endpoint, first, attempt, filtered, customer, unit])
+  }, [search, operator, first, attempt, filtered, customer, unit])
   const data = !filtered && first ? first : results
   function find(q: string, clear = false) {
     set({
@@ -261,14 +250,7 @@ export function OrderSearch({
         <Paged
           first={data}
           key={search + data.items[0]?.id + data.items[0]?.state}
-          load={(after) =>
-            api(endpoint, {
-              query: search,
-              after,
-              unit: unit || undefined,
-              customer: customer || undefined,
-            })
-          }
+          load={(after) => listOrders(operator, { query: search, customer, unit }, after)}
         >
           {(rows) => <OrderRows rows={rows} operator={operator} />}
         </Paged>
@@ -334,10 +316,9 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
   const [error, warn] = useState('')
   const [result, show] = useState<string>()
   const [version, reload] = useState(0)
-  const url = (operator ? '/api/ops' : '/api/me') + '/orders/' + encodeURIComponent(id)
   useEffect(() => {
     let active = true
-    api<Order>(url).then(
+    readOrder(id, operator).then(
       (r) => {
         if (active) set(r)
       },
@@ -348,7 +329,7 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
     return () => {
       active = false
     }
-  }, [url, version])
+  }, [id, operator, version])
   const o = data?.order
   return (
     <section className="mx-auto max-w-4xl space-y-5">
@@ -475,7 +456,7 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
                   (!result ? (
                     <Form
                       caption="取回结果 · 不重复扣费"
-                      submit={async () => show(JSON.stringify(await api(url + '/result'), null, 2))}
+                      submit={async () => show(JSON.stringify(await downloadResult(id), null, 2))}
                     />
                   ) : (
                     <>

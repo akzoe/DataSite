@@ -30,11 +30,11 @@ curl https://datasite.moneycome.workers.dev/v1/population \
 
 同一业务请求只生成一次编号。同一账号、同一币种下，请求编号跨密钥和商品共用，不能换密钥或商品复用。断网、503、429 或 409 `in_progress` 后，用原密钥、原编号和原参数重试 curl 这一部分。换编号会创建新订单。页面试用仅在当前标签页的会话存储中保留未确认的编号，重试时需重新提供原参数和密钥。
 
-| 接口 | 来源 | 每次成功扣除 | 结果字段 |
-| --- | --- | ---: | --- |
-| `GET / POST /v1/earthquakes` | USGS | 0.03 测试点 | `data.features` |
-| `GET / POST /v1/population` | World Bank | 0.02 测试点 | `data[1]` |
-| `GET / POST /v1/weather-alerts` | NOAA / NWS | 0.01 测试点 | `data.total` |
+| 接口                            | 来源       | 每次成功扣除 | 结果字段        |
+| ------------------------------- | ---------- | -----------: | --------------- |
+| `GET / POST /v1/earthquakes`    | USGS       |  0.03 测试点 | `data.features` |
+| `GET / POST /v1/population`     | World Bank |  0.02 测试点 | `data[1]`       |
+| `GET / POST /v1/weather-alerts` | NOAA / NWS |  0.01 测试点 | `data.total`    |
 
 `GET /api/catalog` 的 `directoryOffer` 给出正式单价，`products` 返回当前可调用商品和价格。`directoryUrl` 指向[公开目录](https://datasite.moneycome.workers.dev/directory.json)，按产品标识区分同一数据源的不同操作。`products` 中的 `directoryId` 与公开目录的 `id` 对应。仅展示的条目没有调用路径。已开放的商品均支持 GET 和 POST，两种方式共用同一订单和扣费规则。都必须提供 Authorization 和 Idempotency-Key 请求头。请求编号长 8 至 96 个字符，建议使用 UUID。无参数时 GET 直接请求路径，POST 发送 `{}`。有参数时 GET 追加经过 URL 编码的 `?value=HK`，POST 发送 `{"value":"HK"}`。密钥只放请求头，敏感参数用 POST。普通参数支持中文，最长 80 个字符。请求体上限是 8 KiB。
 
@@ -42,17 +42,19 @@ curl https://datasite.moneycome.workers.dev/v1/population \
 
 成功响应包含 `requestId`（订单编号）、`product`、`currency`、`charged`、`source` 和 `data`。金额使用整数，USD 按千分之一美元记账，其他币种和测试点按百分之一记账。按 `charged / unitsPerCurrency` 换算。比如 `charged: 3` 在 USD 下代表 0.003 美元， `charged: 2` 代表 0.02 测试点。重复返回的原收据仍显示原价，响应头 `Idempotency-Replayed: true` 表示重放。
 
-| 状态 | 处理 |
-| --- | --- |
-| 400 / 413 / 415 | 查看 `field` 和 `reason`，核对参数、正文大小及 Content-Type。校验被拒时 `charged` 和 `attempts` 均为 0。 |
-| 403 | 查看 `trial_limit` 或 `sponsorship_exhausted`。追加测试点不会恢复次数。 |
-| 401 / 402 / 404 | 检查密钥、可用余额、商品状态和币种。 |
-| 409 | `in_progress` 按 Retry-After 重试。`idempotency_conflict` 表示编号和原请求不匹配。 |
-| 410 | 原结果已满 24 小时。仍可查原收费，不会重复扣款。 |
-| 502 | 核对 `reason`、`requestId`、退回金额 `released` 和原订单占用的 `attempts`。无可交付记录时为 `no_results`。已失败订单用原编号取回同一收据，重新调用请另用新编号。 |
-| 429 / 503 | 等待后重试原请求。无法确定结果时，先核对订单。 |
+| 状态            | 处理                                                                                                                                                             |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400 / 413 / 415 | 查看 `field` 和 `reason`，核对参数、正文大小及 Content-Type。校验被拒时 `charged` 和 `attempts` 均为 0。                                                         |
+| 403             | 查看 `trial_limit` 或 `sponsorship_exhausted`。追加测试点不会恢复次数。                                                                                          |
+| 401 / 402 / 404 | 检查密钥、可用余额、商品状态和币种。                                                                                                                             |
+| 409             | `in_progress` 按 Retry-After 重试。`idempotency_conflict` 表示编号和原请求不匹配。                                                                               |
+| 410             | 原结果已满 24 小时。仍可查原收费，不会重复扣款。                                                                                                                 |
+| 502             | 核对 `reason`、`requestId`、退回金额 `released` 和原订单占用的 `attempts`。无可交付记录时为 `no_results`。已失败订单用原编号取回同一收据，重新调用请另用新编号。 |
+| 429 / 503       | 等待后重试原请求。无法确定结果时，先核对订单。                                                                                                                   |
 
 ## 开发与复测
+
+维护现有功能先从[任务索引](AGENTS.md)定位实现、影响范围和回归用例。日常检查与发布验收的区别见[运行与验收](docs/CONTRACTS.md#运行与验收)。
 
 使用项目锁定的 Node 24、npm 和 Cloudflare CLI。使用一次性开发环境时先安装依赖和 Chromium。
 

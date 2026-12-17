@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
-import { login } from './remote.mjs'
+import { writeFileSync, mkdirSync } from 'node:fs'
+import { withOperator } from './remote.mjs'
 
-const operator = await login('operator')
 const entries = new Map()
-try {
+await withOperator(async (operator) => {
   for (const group of ['tools', 'scrapers']) {
     const items = await operator.get('/api/ops/directory/' + group)
     assert.ok(items.length)
@@ -15,7 +14,6 @@ try {
     }
     console.log(group, items.length)
   }
-} finally {
-  await operator.logout()
-}
-writeFileSync('public/directory.json', '[\n' + [...entries.values()].join(',\n') + '\n]\n')
+})
+mkdirSync('tmp', { recursive: true })
+writeFileSync('tmp/directory.json', '[\n' + [...entries.values()].join(',\n') + '\n]\n')

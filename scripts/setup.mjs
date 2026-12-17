@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { dbId } from './remote.mjs'
+import { dbId } from '../src/packages/verification/target.mjs'
 
 if (process.argv[2] && process.argv[2] !== 'local') throw Error('Setup is local only')
 if (!existsSync('.dev.vars')) {

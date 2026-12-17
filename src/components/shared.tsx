@@ -10,7 +10,7 @@ import {
 } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Check, Copy, X, AlertCircle, Inbox, Download } from 'lucide-react'
-import { describe, stateName } from '@/lib/api'
+import { describe, stateName } from '@/packages/http/client'
 
 export function Modal({
   title,

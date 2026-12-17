@@ -1,21 +1,39 @@
+import { useInterest } from '@/packages/demand/client'
+import { requiresCatalog, createStorefront } from '@/packages/store/session'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ChevronRight, LogOut } from 'lucide-react'
 import { Restore } from '@/components/Account'
-import { permitted } from '../shared/roles'
+import { permitted } from './packages/access/index'
 import { Feedback, Field, Form, Modal, Secret } from '@/components/shared'
 import { Catalog, Docs, SitePage, ProductSearch } from '@/pages/Catalog'
 import { pages, Trust } from '@/pages/Trust'
 import { Pricing } from '@/pages/Pricing'
 import { Dashboard } from '@/pages/Dashboard'
 import { OperatorPanel } from '@/pages/Operations'
-import { api, describe, ServerError, str, type Status, type Profile } from '@/lib/api'
-import { categories, scraperTabs, route, shopLink, accountTabs, operatorTabs } from '@/lib/navigation'
-import { loadMarket, siteUrl, type Market } from '@/lib/market'
+import { describe, str } from '@/packages/http/client'
+import { type Status } from '@/packages/store/models'
+import { type Profile } from '@/packages/profile/model'
+import {
+  categories,
+  scraperTabs,
+  route,
+  shopLink,
+  accountTabs,
+  operatorTabs,
+} from '@/packages/navigation/index'
+import { pageInfo } from '@/packages/navigation/page'
+import { type Market } from '@/packages/store/client'
 import { OrderDetails } from '@/pages/Orders'
 import './styles.css'
 
-type Prepared = { loginKey: string; proof: string }
+import {
+  signInMember,
+  endSession,
+  beginRegistration,
+  confirmRegistration,
+  type Prepared,
+} from '@/packages/identity/client'
 const Workspace = lazy(() => import('@/pages/Workspace'))
 const initialDescription = document.querySelector<HTMLMetaElement>('meta[name=description]')!.content
 
@@ -26,7 +44,21 @@ function App() {
   const [profile, who] = useState<Profile | null>(null)
   const [status, setStatus] = useState<Status>()
   const [store, setStore] = useState<Market>()
-  const cached = useRef<Awaited<ReturnType<typeof loadMarket>> | null>(null)
+  const [storefront] = useState(() => createStorefront())
+  const refresh = useCallback(
+    () =>
+      storefront.refresh(
+        route().section,
+        ({ market, state, me }) => {
+          setStore(market)
+          setStatus(state)
+          who(me)
+          warn('')
+        },
+        warn,
+      ),
+    [storefront],
+  )
   const [signIn, open] = useState<'login' | 'register' | 'restore' | null>(null),
     [error, warn] = useState('')
   const [saved, save] = useState<{ name: string; email: string; step: Prepared } | null>(null)
@@ -39,51 +71,21 @@ function App() {
         ? operatorTabs.find((t) => t.path === 'ops/orders')
         : accountTabs[0]
       : undefined)
-  const operation = current.item ? store?.lookup.get(current.item) : undefined
-  const site = current.site ? store?.sites.get(current.site) : undefined
-  const observed = useRef(new Set<string>())
-  const event = current.query
-    ? 'search'
-    : operation?.product.official
-      ? 'view_public'
-      : operation?.product.directoryId && operation.product.currency === 'TST'
-        ? 'view_directory'
-        : null
-  const account = profile?.observing ? profile.member.id : null
-  useEffect(() => {
-    if (!account || !event) return
-    const key = account + ':' + event
-    if (observed.current.has(key)) return
-    observed.current.add(key)
-    void api('/api/me/interest', { event, account }).catch(() => observed.current.delete(key))
-  }, [account, event])
-  const needsMarket = ['catalog', 'home', 'sites', 'apis', 'docs'].includes(page)
+  const operation = current.item ? store?.resolveOffer(current.item) : undefined
+  const site = current.site ? store?.offersForSite(current.site) : undefined
+  useInterest(profile, current.query, operation?.product)
+  const needsMarket = requiresCatalog(page)
   const detail = !!current.item || page === 'apis' || page === 'sites'
-  const title =
-    operation?.title ??
-    (site ? site.name + ' API' : undefined) ??
-    info?.title ??
-    category?.label ??
-    (tab && (page === 'ops' ? '运营管理' : '控制台')) ??
-    (current.path === 'pricing'
-      ? '价格与套餐'
-      : current.path === 'docs'
-        ? '开发文档'
-        : current.path === 'home'
-          ? ''
-          : undefined)
+  const { title, heading, description, href } = pageInfo(current, initialDescription, {
+    operation,
+    site,
+    info,
+    category,
+    tab,
+  })
   useEffect(() => {
-    document.title = title
-      ? [current.order ? '订单详情' : tab?.label, title, info?.name, 'DataSite']
-          .filter(Boolean)
-          .join(' · ')
-      : 'DataSite · 数据商城'
-    document.querySelector<HTMLMetaElement>('meta[name=description]')!.content =
-      operation?.description ??
-      (site
-        ? site.name + ' 的 ' + site.items.length + ' 个 API。选择数据类型，查看参数、响应和调用示例。'
-        : initialDescription)
-    const href = operation?.href ?? (site ? siteUrl(site.key) : null)
+    document.title = heading
+    document.querySelector<HTMLMetaElement>('meta[name=description]')!.content = description
     if (!href) return
     const canonical = document.createElement('link')
     canonical.rel = 'canonical'
@@ -99,41 +101,7 @@ function App() {
       navigate(route())
     }
     return () => canonical.remove()
-  }, [info, title, tab, current, operation, site, page])
-  const generation = useRef(0)
-  const refresh = useCallback(async () => {
-    const id = ++generation.current
-    try {
-      const needsStore = ['catalog', 'home', 'sites', 'apis', 'docs'].includes(route().section)
-      let data = cached.current
-      let state: Status
-      if (needsStore && !data) {
-        data = await loadMarket()
-        state = data.catalog
-      } else {
-        state = await api<Status>('/api/status')
-        if (needsStore && data?.catalog.revision !== state.revision) {
-          data = await loadMarket()
-          state = data.catalog
-        }
-      }
-      const me = state.sessionPresent
-        ? await api<Profile>('/api/me').catch((e) => {
-            if (e instanceof ServerError && e.status === 401) return null
-            throw e
-          })
-        : null
-      if (id === generation.current) {
-        cached.current = data
-        setStore(data?.market)
-        setStatus(state)
-        who(me)
-        warn('')
-      }
-    } catch (e) {
-      if (id === generation.current) warn(describe(e))
-    }
-  }, [])
+  }, [heading, description, href, current, page])
   useEffect(() => {
     history.scrollRestoration = 'manual'
     function go() {
@@ -202,18 +170,18 @@ function App() {
     const email = str(form, 'email')
     if (signIn === 'register') {
       const name = str(form, 'name')
-      const step = await api<Prepared>('/api/auth/register', { email, name, step: 'prepare' })
+      const step = await beginRegistration(name, email)
       open(null)
       save({ name, email, step })
     } else {
-      await api('/api/auth/login', { email, loginKey: str(form, 'loginKey') })
+      await signInMember(email, str(form, 'loginKey'))
       await enter()
     }
   }
   async function logout() {
     try {
-      await api('/api/auth/logout', {})
-      generation.current++
+      await endSession()
+      storefront.cancel()
       who(null)
       if (route().section === 'home') await refresh()
       else location.hash = 'home'
@@ -522,7 +490,7 @@ function App() {
           account={saved.email}
           value={saved.step.loginKey}
           onDone={async () => {
-            await api('/api/auth/register', saved)
+            await confirmRegistration(saved)
             await enter()
           }}
           onCancel={() => save(null)}

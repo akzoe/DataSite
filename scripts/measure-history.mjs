@@ -1,16 +1,14 @@
 import { createHash } from 'node:crypto'
-import { DatabaseSync } from 'node:sqlite'
-import { readFileSync, readdirSync } from 'node:fs'
+import { migrations, openMigratedFixture, migrate } from '../src/packages/verification/database.mjs'
+
 import assert from 'node:assert/strict'
-import { orderQuery } from '../worker/order-query.ts'
+import { orderQuery } from '../src/packages/orders/query.ts'
 
 // Isolated, synthetic worst case for a sparse lookup. Never opens the live D1.
-const schema = readdirSync('migrations').sort()
-const prior = schema.filter((f) => Number(f.slice(0, 4)) < 12)
-const migrate = (db, files) => files.forEach((f) => db.exec(readFileSync('migrations/' + f, 'utf8')))
+const schema = migrations(),
+  prior = migrations(11)
 function fixture(files) {
-  const db = new DatabaseSync(':memory:')
-  migrate(db, files)
+  const db = openMigratedFixture(files)
   db.exec(`INSERT INTO user(id,name,email,created_at,updated_at) VALUES('u','Reader','u@example.org',0,0),('a','Admin','a@example.org',0,0);
     INSERT INTO operators(user_id) VALUES('a');
     INSERT INTO sources(id,name,url,hostname,field,parameter,attribution,currency,method,sponsored_id)

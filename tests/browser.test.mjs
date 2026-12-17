@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { setup } from './fixture.mjs'
+import { createTestMarket } from '../src/packages/verification/market.mjs'
 
 test('Chromium: manage a source and product, register a customer, issue and use a key, revoke and log back in', async (t) => {
-  const { url, register, first, observed } = await setup(t, { browser: true })
+  const { url, register, first, observed } = await createTestMarket(t, { browser: true })
   const operator = await register('staff', true)
   const browser = await chromium.launch()
   t.after(() => browser.close())
@@ -126,7 +126,7 @@ test('Chromium: manage a source and product, register a customer, issue and use 
 })
 
 test('Chromium: two separate sessions complete an operator-reviewed HKD top-up against a local bank fixture', async (t) => {
-  const { url, register, first, observed } = await setup(t, { browser: true, live: true })
+  const { url, register, first, observed } = await createTestMarket(t, { browser: true, live: true })
   const staff = await register('settlement', true)
   const customer = await register('depositor')
   const browser = await chromium.launch()
@@ -157,7 +157,7 @@ test('Chromium: two separate sessions complete an operator-reviewed HKD top-up a
   for (const check of await a.p.getByRole('checkbox').all()) await check.check()
   await a.by('保存设置').click()
   await a.text('已保存收款设置。').waitFor()
-  const { product } = await import('./fixture.mjs')
+  const { product } = await import('../src/packages/verification/market.mjs')
   await product(staff, { slug: 'verified', price: 29, currency: 'HKD' })
   const b = await signIn(customer, 390)
   await b.by('申请充值').click()
@@ -211,8 +211,8 @@ test('Chromium: two separate sessions complete an operator-reviewed HKD top-up a
 })
 
 test('Chromium: losing a paid response, reloading and hitting a temporary limit must preserve the original order', async (t) => {
-  const { url, register, first, observed } = await setup(t, { browser: true, live: false })
-  const { product } = await import('./fixture.mjs')
+  const { url, register, first, observed } = await createTestMarket(t, { browser: true, live: false })
+  const { product } = await import('../src/packages/verification/market.mjs')
   const staff = await register('operator', true)
   const user = await register('customer')
   await product(staff, { price: 11 })
@@ -284,8 +284,8 @@ test('Chromium: losing a paid response, reloading and hitting a temporary limit 
 })
 
 test('Chromium: a customer requests test points and a second operator session approves without real funds', async (t) => {
-  const { url, register, first } = await setup(t, { browser: true, live: false })
-  const { reviewTestCredit } = await import('./transfer.mjs')
+  const { url, register, first } = await createTestMarket(t, { browser: true, live: false })
+  const { reviewTestCredit } = await import('../src/packages/verification/transfer.mjs')
   const a = await register('supervisor', true)
   const b = await register('tester')
   const browser = await chromium.launch()
@@ -307,7 +307,7 @@ test('Chromium: a customer requests test points and a second operator session ap
 })
 
 test('Chromium: retrying a lost top-up response after approval never asks for a second transfer', async (t) => {
-  const { url, register, first } = await setup(t, { browser: true })
+  const { url, register, first } = await createTestMarket(t, { browser: true })
   const staff = await register('treasurer', true)
   const buyer = await register('depositor')
   await staff.post('/api/ops/settings', { currency: 'HKD', instructions: 'Local fixture', active: true })
@@ -351,7 +351,7 @@ test('Chromium: retrying a lost top-up response after approval never asks for a 
 })
 
 test('Chromium: browse the data directory without calling upstream and replace a preview when published', async (t) => {
-  const { url, register, observed } = await setup(t, { browser: true })
+  const { url, register, observed } = await createTestMarket(t, { browser: true })
   const admin = await register('publisher', true)
   const browser = await chromium.launch()
   t.after(() => browser.close())
@@ -460,7 +460,10 @@ test('Chromium: browse the data directory without calling upstream and replace a
 })
 
 test('Chromium: public policies, guest contact and private operator inbox', async (t) => {
-  const { url, client, register, first, exec, mf } = await setup(t, { browser: true, live: false })
+  const { url, client, register, first, exec, mf } = await createTestMarket(t, {
+    browser: true,
+    live: false,
+  })
   const admin = await register('support', true)
   const buyer = await register('reader')
   const browser = await chromium.launch()

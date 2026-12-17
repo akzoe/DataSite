@@ -1,42 +1,19 @@
+import { quotaInfo } from '@/packages/trials/client'
+import { callSession } from '@/packages/calls/client'
+import { interpretReceipt, type ResponseInfo } from '@/packages/calls/receipt'
 import { useState } from 'react'
 import { ArrowRight, Check, KeyRound } from 'lucide-react'
-import { api, amount, describe, ServerError, str, type Failure } from '@/lib/api'
-import { orderUrl } from '@/lib/navigation'
-import { quotaInfo, sponsored, type Actions, type Operation } from '@/lib/market'
-import type { Method } from '@/lib/examples'
+import { api, str } from '@/packages/http/client'
+import { amount } from '@/packages/money/index'
+import { orderUrl } from '@/packages/navigation/index'
+import { sponsored, type Actions, type Operation } from '@/packages/store/client'
+import type { Method } from '@/packages/requests/examples'
 import { CopyValue, Field, Form, Secret } from './shared'
 
-type ResponseInfo = {
-  nonce: string
-  replayed: boolean
-  result?: { requestId: string; charged: number; currency: string; data: unknown }
-  failure?: Failure
-  message?: string
-  code?: string
-  status?: number
-}
 function Receipt({ info, op }: { info: ResponseInfo; op: Operation }) {
-  const { result, failure, nonce, message, code, replayed } = info
+  const { result, failure, nonce, message, code } = info
   const order = result?.requestId ?? failure?.requestId
-  const cost = result ? amount(result.charged, result.currency) : null
-  const released = failure?.released
-  const attempts = failure?.attempts ?? (sponsored(op.product) ? 1 : 0)
-  let billing = '尚未确认扣费状态。请先按请求编号查单，重试时沿用原编号。'
-  if (result)
-    billing = replayed
-      ? '原订单已扣 ' + cost + '，本次未重复扣费。'
-      : '已扣 ' + cost + (attempts ? ' · 占用 1 次试用' : '')
-  else if (released !== undefined)
-    billing =
-      '已退回 ' +
-      amount(released, failure!.currency!) +
-      (replayed ? '，本次重取未另占次数。' : attempts ? '，本次占用 1 次试用。' : '。')
-  else if (code === 'result_expired')
-    billing = '原订单已扣 ' + amount(failure!.charged!, failure!.currency!) + '，本次未重复扣费。'
-  else if (code === 'in_progress') billing = '订单处理中，费用尚未结算。请用原编号查询。'
-  else if (failure?.attempts === 0) billing = '本次请求未受理，未扣费，未占用次数。'
-  else if (code === 'idempotency_conflict')
-    billing = '本次未创建新订单，请核对原编号对应的接口、密钥与参数。'
+  const billing = interpretReceipt(info, sponsored(op.product))
   return (
     <div
       className="mt-4 space-y-3 rounded-lg border bg-canvas p-4 text-sm wrap-anywhere"
@@ -97,14 +74,8 @@ export function Console({
 }: Actions & { op: Operation; method: Method; value?: string; invalid: boolean }) {
   const { profile, refresh, start } = actions
   const p = op.product
-  const marker = 'datasite:pending:' + profile?.member.id + ':' + p.slug
-  const [pending, remember] = useState<string | null>(() => {
-    try {
-      return sessionStorage.getItem(marker)
-    } catch {
-      return null
-    }
-  })
+  const [calls] = useState(() => callSession(profile?.member.id, p.slug))
+  const [pending, remember] = useState(calls.pending)
   const [info, show] = useState<ResponseInfo>()
   const [secret, save] = useState('')
   const [key, fill] = useState('')
@@ -113,59 +84,13 @@ export function Console({
   const hasKey = profile?.keys.some((k) => !k.revoked_at && k.currency === p.currency)
   const funds = profile?.wallets.find((w) => w.currency === p.currency)?.available ?? 0
   const needsPoints = profile && p.currency === 'TST' && !profile.trialClaimed && funds < p.price
-  function clear(nonce: string) {
-    try {
-      if (sessionStorage.getItem(marker) === nonce) sessionStorage.removeItem(marker)
-    } catch {
-      /* already unavailable */
-    }
-    remember(null)
-  }
   async function submit() {
-    const nonce = pending ?? crypto.randomUUID()
     show(undefined)
-    try {
-      sessionStorage.setItem(marker, nonce)
-    } catch {
-      throw new Error('浏览器无法保留请求编号。请启用会话存储，或使用示例代码。')
-    }
-    let replayed = false
-    try {
-      const query = method === 'GET' && value !== undefined ? '?' + new URLSearchParams({ value }) : ''
-      const result = await api<NonNullable<ResponseInfo['result']>>(
-        '/v1/' + p.slug + query,
-        method === 'GET' ? undefined : { value },
-        method,
-        {
-          Authorization: 'Bearer ' + key.trim(),
-          'Idempotency-Key': nonce,
-        },
-        (headers) => {
-          replayed = headers.get('Idempotency-Replayed') === 'true'
-        },
-      )
-      clear(nonce)
-      show({ result, nonce, replayed })
-      void refresh()
-    } catch (error) {
-      const server = error instanceof ServerError ? error : undefined
-      const final =
-        server &&
-        ['upstream_failed', 'upstream_timeout', 'expired_hold', 'result_expired'].includes(server.code)
-      if (final || (!pending && server?.detail.attempts === 0)) clear(nonce)
-      else remember(nonce)
-      show({
-        nonce,
-        replayed,
-        message: describe(error),
-        failure: server?.detail,
-        code: server?.code,
-        status: server?.status,
-      })
-      if (server?.status !== 429) void refresh()
-    }
+    const outcome = await calls.submitCall(method, key, value)
+    remember(outcome.pending)
+    show(outcome.info)
+    if (outcome.refresh) void refresh()
   }
-
   return (
     <section className="min-w-0" aria-label="在线调试">
       <h2 className="mb-3 text-xl font-medium">在线调试</h2>
@@ -259,7 +184,8 @@ export function Console({
                 type="button"
                 className="underline"
                 onClick={() => {
-                  clear(pending)
+                  calls.discard(pending)
+                  remember(null)
                   show(undefined)
                 }}
               >

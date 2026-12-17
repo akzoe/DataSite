@@ -35,7 +35,7 @@
 - 原 `#catalog/…?item=…` 链接映射到新页面，保留来源列表、页码、筛选和滚动位置。独立页面提供唯一标题、摘要和规范链接。修正 [index.html](../index.html) 仍宣传已下架数据集的问题。保留现有 `/v1/{slug}`、密钥和历史订单，不因页面改名迁移交易数据。
 - 详情、文档、使用记录改为页面。弹窗只承担撤销密钥、确认审核等短操作。桌面端左列为接口目录，中间为参数及响应，右列为可运行示例。手机端按“概览、参数、调试、响应”顺序阅读，不再在弹窗内滚动。
 
-依据见 [导航](../src/lib/navigation.ts)、[商品与文档](../src/pages/Catalog.tsx)、[描述生成](../shared/sponsorship.ts)。上述路径是设计提案。
+依据见 [导航](../src/packages/navigation/index.ts)、[商品与文档](../src/pages/Catalog.tsx)、[描述生成](../src/packages/trials/index.ts)。上述路径是设计提案。
 
 ## 三、接口页先做三个真实样板
 
@@ -56,7 +56,7 @@
 
 **发布规则**　先为 49 种模式配置可复用模板，再记录目标网站差异。未知字段不凭模式名猜测。模板未核对时标“填写示例”，不宣称能直接运行。按真实需求逐个补齐，不能为验收一次性消耗 1,931 次预算。当前上限只有 1,000 次。
 
-依据见 [示例生成和调试表单](../src/pages/Catalog.tsx)、[适配器](../worker/brightdata.ts)、[网关](../worker/gateway.ts)、[错误展示](../src/lib/api.ts)。现有前端错误对象丢弃了服务端返回的订单编号，网关将多种失败合并为 `upstream_failed`，两端要一起修。
+依据见 [示例生成和调试表单](../src/pages/Catalog.tsx)、[适配器](../src/packages/delivery/lib/provider.server.ts)、[网关](../src/packages/calls/server.ts)、[错误展示](../src/packages/http/client.ts)。现有前端错误对象丢弃了服务端返回的订单编号，网关将多种失败合并为 `upstream_failed`，两端要一起修。
 
 ## 四、客户和运营后台
 
@@ -72,7 +72,7 @@
 | P1 | 客服和权限 | 留言目前仅取最早 30 条未处理记录。加负责人、待回复、已解决、重新打开及编号查找。客服、财务、商品运营分别授权。保留现有 90 天正文清理约定 |
 | P2 | 商业验证 | 原调查只覆盖 3 个公开来源，假设价每千次 10 USD。与新接口每千次 3 USD 分开统计。跟踪搜索、查看接口、创建密钥、首调、成功、二次调用，排除运营和 QA，不采集查询正文 |
 
-依据见 [客户界面](../src/pages/Dashboard.tsx)、[客户 API](../worker/customer.ts)、[登录](../worker/auth.ts)、[运营界面](../src/pages/Operations.tsx)、[运营 API](../worker/operations.ts)、[留言](../worker/contact.ts)、[原调查](../src/components/TrialFeedback.tsx)、[统计口径](../scripts/demand-query.mjs)。
+依据见 [客户界面](../src/pages/Dashboard.tsx)、[客户 API](../src/packages/profile/server.ts)、[登录](../src/packages/identity/server.ts)、[运营界面](../src/pages/Operations.tsx)、[运营 API](../src/packages/operations/server.ts)、[留言](../src/packages/support/server.ts)、[原调查](../src/components/TrialFeedback.tsx)、[统计口径](../src/packages/demand/report.mjs)。
 
 ## 五、数据库与发布
 

@@ -1,8 +1,9 @@
+import { quotaInfo } from '@/packages/trials/client'
 import { Statement } from '@/components/Statement'
 import { Account, Rotate } from '@/components/Account'
 import { Ledger, OrderSearch, Paged } from './Orders'
-import { quotaInfo, type Actions } from '@/lib/market'
-import { accountTabs } from '@/lib/navigation'
+import { type Actions } from '@/packages/store/client'
+import { accountTabs } from '@/packages/navigation/index'
 import { useRef, useState } from 'react'
 import { ArrowRight, Gift, Plus, RefreshCw, Wallet } from 'lucide-react'
 import { TrialFeedback } from '@/components/TrialFeedback'
@@ -19,18 +20,11 @@ import {
   Table,
   Title,
 } from '@/components/shared'
-import {
-  amount,
-  api,
-  currencyName,
-  minor,
-  str,
-  units,
-  when,
-  type Credential,
-  type Deposit,
-  type Profile,
-} from '@/lib/api'
+import { amount, currencyName, minor, units } from '@/packages/money/index'
+import { api, str, when } from '@/packages/http/client'
+import { type Credential } from '@/packages/keys/model'
+import { type Deposit } from '@/packages/deposits/model'
+import { type Profile } from '@/packages/profile/model'
 
 export function Dashboard({
   profile,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { dbId } from './remote.mjs'
+import { dbId } from '../src/packages/verification/target.mjs'
 
 export const base = '.cloudflare/output/v1/workers/default/'
 export function checkedBuild(expected) {

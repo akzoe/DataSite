@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { reviewTestCredit } from '../tests/transfer.mjs'
-import { identity, origin, query } from './remote.mjs'
+import { reviewTestCredit } from '../src/packages/verification/transfer.mjs'
+import { identity, query } from './remote.mjs'
+import { origin } from '../src/packages/verification/target.mjs'
 
 const buyer = identity('validation')
 const reviewer = identity('operator')

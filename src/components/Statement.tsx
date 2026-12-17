@@ -1,5 +1,13 @@
+import {
+  fields,
+  fieldsList,
+  groups,
+  type Report,
+  statementQuery,
+  statementDownload,
+} from '@/packages/reporting/client'
 import { useState } from 'react'
-import { api, amount, currencyName, type Entry, type Page } from '@/lib/api'
+import { amount, currencyName } from '@/packages/money/index'
 import { Ledger, Paged } from '@/pages/Orders'
 import { Empty, Table, Field } from './shared'
 import { useRecords } from './useRecords'
@@ -20,52 +28,18 @@ export function Month({ value, change }: { value: string; change: (value: string
     />
   )
 }
-const groups = { day: '按日期', product: '按接口', key: '按密钥', ledger: '账单流水' }
-const fields = {
-  opening: '期初可用',
-  openingHeld: '期初冻结',
-  credited: '入账',
-  held: '新增冻结',
-  charged: '实际扣款',
-  released: '退回',
-  closing: '期末可用',
-  closingHeld: '期末冻结',
-}
-type Usage = {
-  requests: number
-  succeeded: number
-  pending: number
-  failed: number
-  attempts: number
-  charged: number
-}
-type Report = {
-  balance: Record<keyof typeof fields, number> | null
-  usage: Usage
-} & (
-  | ({ group: 'ledger' } & Page<Entry>)
-  | ({ group: Exclude<keyof typeof groups, 'ledger'> } & Page<Usage & { id: string; label?: string }>)
-)
-const fieldsList = Object.keys(fields) as (keyof typeof fields)[]
 export function Statement({ units }: { units: string[] }) {
   const [filter, set] = useState({
     month: thisMonth(),
     currency: units[0],
     group: 'day' as keyof typeof groups,
   })
-  const endpoint = '/api/me/statement'
-  const { data, status, reload } = useRecords<Report>(endpoint, filter)
+  const query = statementQuery(filter)
+  const { data, status, reload } = useRecords<Report>(query.path, query.filter)
   const { currency, group, month } = filter
   const money = (n: number) => amount(n ?? 0, currency)
   const usage = data?.usage
-  const csv = data?.balance
-    ? [
-        ['UTC 账期', '币种', ...Object.values(fields)],
-        [month, currency, ...fieldsList.map((k) => money(data.balance![k]).split(' ')[0])],
-      ]
-        .map((row) => row.join(','))
-        .join('\r\n')
-    : ''
+  const csv = statementDownload(month, currency, data)
   return (
     <div className="space-y-4 border-t py-4 text-sm tabular-nums">
       <div className="flex flex-wrap items-end gap-3 px-5">
@@ -87,11 +61,7 @@ export function Statement({ units }: { units: string[] }) {
           更新账单
         </button>
         {csv && (
-          <a
-            className="btn btn-link"
-            href={'data:text/csv;charset=utf-8,' + encodeURIComponent('\ufeff' + csv)}
-            download={'DataSite-' + month + '-' + currency + '.csv'}
-          >
+          <a className="btn btn-link" {...csv}>
             下载月结汇总 CSV
           </a>
         )}
@@ -132,11 +102,11 @@ export function Statement({ units }: { units: string[] }) {
           </div>
           {data.items.length ? (
             data.group === 'ledger' ? (
-              <Paged first={data} load={(after) => api(endpoint, { ...filter, after })}>
+              <Paged first={data} load={(after) => query.next(after)}>
                 {(rows) => <Ledger entries={rows} utc />}
               </Paged>
             ) : (
-              <Paged first={data} load={(after) => api(endpoint, { ...filter, after })}>
+              <Paged first={data} load={(after) => query.next(after)}>
                 {(rows) => (
                   <Table
                     head={[
