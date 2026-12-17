@@ -448,7 +448,7 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
                 </dd>
               </div>
               <div>
-                <dt className="text-muted">限额试用</dt>
+                <dt className="text-muted">试用次数</dt>
                 <dd>{o.sponsored ? '占用 1 次' : '不占次数'}</dd>
               </div>
             </dl>
@@ -459,14 +459,16 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
               </div>
             )}
             {o.state === 'reserved' && (
-              <p className="guide">请稍后刷新状态。重试时使用原请求编号、密钥和参数。</p>
+              <p className="guide">
+                订单处理中，费用已冻结。请稍后刷新，重试时沿用原请求编号、密钥、接口和参数。
+              </p>
             )}
             {o.state === 'succeeded' && (
               <div className="space-y-3 border-t pt-4">
                 <p className="guide">
                   {o.retrievable
                     ? '结果保留至 ' + when(o.expires_at!)
-                    : '结果已过保留期，订单和账本仍可查。'}
+                    : '结果已过 24 小时保留期，仍可查询订单和账单。'}
                 </p>
                 {!operator &&
                   !!o.retrievable &&

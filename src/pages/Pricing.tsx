@@ -10,7 +10,7 @@ const usd = (requests: number) =>
     maximumFractionDigits: 3,
   })
 
-export function Pricing({ quota, profile, start }: Actions) {
+export function Pricing({ quota, profile, start, paymentsOpen }: Actions & { paymentsOpen: boolean }) {
   const [requests, setRequests] = useState(10000)
   const trial = quotaInfo({ profile, quota })
   const plans = [
@@ -18,7 +18,11 @@ export function Pricing({ quota, profile, start }: Actions) {
       name: '免费试用',
       price: '$0',
       unit: '无需信用卡',
-      details: [trial.summary, `成功扣 ${amount(sponsorship.points, 'TST')}`, '失败退点，已用次数不退'],
+      details: [
+        trial.summary,
+        `成功扣 ${amount(sponsorship.points, 'TST')}`,
+        '每笔订单占 1 次，失败只退测试点',
+      ],
       action: trial.exhausted ? '浏览公开数据' : profile ? '浏览试用接口' : '注册试用',
       href: trial.exhausted ? '#catalog/public' : profile ? '#catalog' : null,
     },
@@ -28,24 +32,24 @@ export function Pricing({ quota, profile, start }: Actions) {
       unit: '每 1,000 次成功调用',
       details: [
         amount(directoryOffer.price, 'USD') + ' / 次',
-        '逐次结算，无需凑满千次',
-        '同编号重试不重复计费',
+        '不足千次按实际次数计算',
+        '重取原订单结果不另计费',
       ],
       action: '估算费用',
       href: null,
     },
     {
       name: '包月套餐',
-      price: '咨询包月',
-      unit: '按月用量选档',
-      details: ['提供预计月调用次数', '列出主要接口与使用频率'],
+      price: '询价',
+      unit: '按预计月用量咨询',
+      details: ['列出所需接口和预计调用次数', '说明高峰时段与调用频率'],
       action: '咨询包月',
       href: '#contact?plan=月付&volume=' + requests,
     },
     {
       name: '企业方案',
       price: '询价',
-      unit: '按需求沟通',
+      unit: '按数据需求咨询',
       details: ['说明所需接口和数据范围', '提供预计月调用量', '留下可接收回复的邮箱'],
       action: '联系我们',
       href: '#contact?plan=企业&volume=' + requests,
@@ -56,7 +60,7 @@ export function Pricing({ quota, profile, start }: Actions) {
       <div>
         <h1 className="vbg-custom-title">价格与套餐</h1>
         <p className="mt-3 text-base text-muted">
-          搜索与采集器共享试用次数。按量价格供估算，当前仅开放试用。
+          {!paymentsOpen && '目前仅开放免费试用。'}以下价格用于估算搜索与采集费用。
         </p>
       </div>
       <div className="vbg-custom-plans grid sm:grid-cols-2 lg:grid-cols-4">
@@ -65,7 +69,7 @@ export function Pricing({ quota, profile, start }: Actions) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-medium">{plan.name}</h2>
               <span className="text-xs text-muted">
-                {i === 0 ? (trial.exhausted ? '次数已用完' : '试用中') : i === 1 ? '费用估算' : '可咨询'}
+                {i === 0 ? (trial.exhausted ? '次数已用完' : '可试用') : i === 1 ? '参考价' : '可咨询'}
               </span>
             </div>
             <p className="mt-8 text-[2rem] leading-10 font-medium tracking-tight">{plan.price}</p>
@@ -129,9 +133,9 @@ export function Pricing({ quota, profile, start }: Actions) {
         </div>
       </section>
       <p className="guide">
-        平台试用全站累计上限 {sponsorship.total.toLocaleString('en-US')} 次
-        {quota && '，剩余 ' + Math.max(0, quota.total - quota.used).toLocaleString('en-US') + ' 次'}
-        。次数不按月重置。原有地震、人口和气象接口只扣各自的测试点，不占此额度。
+        搜索与采集器共用全站 {quota.total.toLocaleString('en-US')} 次试用机会，剩余{' '}
+        {trial.shared.toLocaleString('en-US')}{' '}
+        次。试用次数不按月重置。地震、人口和气象预警接口只扣测试点，不占试用次数。
       </p>
     </section>
   )

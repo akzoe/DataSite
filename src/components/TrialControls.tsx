@@ -96,8 +96,8 @@ export function TrialControls({
               目录 #{data.release.seq} · <code>{data.release.version.slice(0, 12)}</code> ·{' '}
             </>
           )}
-          已映射 {mapped.length} · 当前版本成功交付过 {mapped.filter((i) => i.delivered).length} · 已暂停{' '}
-          {mapped.filter((i) => !i.enabled).length} · 未发布 {data.items.length - mapped.length}
+          已关联 {mapped.length} · 当前版本有成功记录的接口 {mapped.filter((i) => i.delivered).length} ·
+          已暂停 {mapped.filter((i) => !i.enabled).length} · 未发布 {data.items.length - mapped.length}
           <br />
           {mapped.filter((i) => i.enabled).length} / {mapped.length} 个已开放 · 全站已用 {used} /{' '}
           {sponsorship.total} 次
@@ -145,7 +145,9 @@ export function TrialControls({
           </div>
         </div>
         {global && (
-          <p className="text-sm text-warning">全站试用已暂停，接口和站点的暂停设置独立保留。</p>
+          <p className="text-sm text-warning">
+            搜索与采集试用已全部暂停。恢复后，单独暂停的站点和接口仍保持暂停。
+          </p>
         )}
       </div>
       {filtered.length ? (

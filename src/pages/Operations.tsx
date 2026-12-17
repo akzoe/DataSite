@@ -340,7 +340,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
               await done('已保存收款设置。')
             }}
           >
-            <Field title="结算币种" hint="首次保存后不可更改。测试点永远独立记账。">
+            <Field title="结算币种" hint="首次保存后币种锁定。测试点单独记账。">
               <select
                 name="currency"
                 required
@@ -380,7 +380,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
             </label>
             {!canActivate && (
               <p className="guide">
-                当前部署仅开放测试。核实 Workers Paid 生效并部署正式配置后，方可开启收款。
+                当前仅开放试用。确认 Workers Paid 已生效并部署正式配置后，才能开启收款。
               </p>
             )}
           </Form>
@@ -541,7 +541,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
                 rightsConfirmed: f.has('rights'),
                 reason: str(f, 'reason') || undefined,
               })
-              await done(modal.p.published ? '已下架。' : '已发布。正式商品仅在收款启用后对外开放。')
+              await done(modal.p.published ? '已下架。' : '已发布。付费接口需启用收款后才能调用。')
             }}
           >
             <Field title="变更原因（可选）" name="reason" required={false} maxLength={160} />
@@ -582,7 +582,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
             }}
           >
             <p className="text-sm break-all">
-              {testReview ? '测试申请编号' : '转账附言'} · {modal.d.id}
+              {testReview ? '测试点申请编号' : '转账附言'} · {modal.d.id}
             </p>
             {modal.approve ? (
               <>
@@ -655,7 +655,7 @@ function DirectorySources({
     <Modal
       wide
       title="数据产品目录"
-      description="仅正式商品可用。浏览目录不会发起采集。添加后仍需定价并确认数据授权。"
+      description="从目录添加付费数据源后，请设置单价并确认数据授权。浏览目录不会发起采集。"
       onClose={close}
     >
       <Form
@@ -731,7 +731,7 @@ function DirectorySources({
         )}
         <p className="guide">
           {currency ? '正式币种为 ' + currency + '。' : '尚未设置正式币种，可先浏览目录。'}{' '}
-          目录可见不保证账号有调用权限。上游可能单独计费。
+          发布前请核对数据源的调用权限和计费规则。
         </p>
       </Form>
     </Modal>

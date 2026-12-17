@@ -236,7 +236,8 @@ export function Secret({
     <Modal
       title={'保存' + kind}
       description={
-        (account ? '和邮箱一起用于登录。' : '用于调用接口。') + '密钥只显示一次，请存入密码管理器。'
+        (account ? '登录时需同时填写注册邮箱和这把密钥。' : '用于调用接口。') +
+        '密钥只显示一次，请存入密码管理器。'
       }
       onClose={onDone}
       locked
@@ -280,7 +281,7 @@ export function Secret({
             </button>
           }
         >
-          <p className="text-sm text-muted">如果创建时断网，请用已保存的密钥尝试登录。</p>
+          <p className="text-sm text-muted">若提交后连接中断，请先用已保存的登录密钥尝试登录。</p>
         </Form>
       ) : (
         <button className="btn btn-primary w-full" onClick={onDone}>

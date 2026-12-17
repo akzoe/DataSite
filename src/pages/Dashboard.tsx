@@ -129,7 +129,7 @@ export function Dashboard({
             >
               <div>
                 <h2 className="flex items-center gap-2 text-sm text-muted">
-                  <Wallet className="size-4" /> {testing ? '测试余额' : '可用余额'}
+                  <Wallet className="size-4" /> {testing ? '测试点余额' : '可用余额'}
                 </h2>
                 <div className="my-2 text-[2rem] leading-10 font-medium tracking-tight">
                   {amount(w?.available ?? 0, cur)}
@@ -151,7 +151,7 @@ export function Dashboard({
                 <Form
                   submit={async () => {
                     await api('/api/me/trial', {})
-                    await done('已领取 1.00 测试点。创建密钥后即可调用。')
+                    await done('已领取 1.00 测试点。请使用测试点对应的 API 密钥调用接口。')
                   }}
                   caption="领取 1.00 测试点"
                 />
@@ -177,10 +177,10 @@ export function Dashboard({
       {!settings && (
         <div className="flex flex-wrap items-center gap-x-2 text-sm leading-6 text-muted">
           <Gift className="size-4 shrink-0" />
-          {trial.exhausted ? '申请测试点只增加余额，不增加试用次数。' : '需要更多测试点？'}
+          申请测试点只增加余额，不增加试用次数。
           {payments.some((p) => p.state === 'pending' && p.currency === 'TST') ? (
             <button className="btn btn-link" onClick={paymentsTab}>
-              查看待审测试申请
+              查看待审核的测试点申请
             </button>
           ) : (
             <button className="btn btn-link" onClick={startDeposit}>
@@ -248,7 +248,7 @@ export function Dashboard({
             )}
           </Paged>
         ) : (
-          <Empty>还没有密钥。创建一把密钥后，即可从目录试用接口。</Empty>
+          <Empty>还没有 API 密钥。创建后可在接口页调试，或在服务端使用。</Empty>
         )}
       </Panel>
       {profile.directoryFeedback && (
@@ -307,7 +307,7 @@ export function Dashboard({
                       <td>
                         <State state={row.state} />
                       </td>
-                      <td>{row.trial ? '试用额度' : row.note || '—'}</td>
+                      <td>{row.trial ? '首次领取测试点' : row.note || '—'}</td>
                       <td>
                         <code>{row.id}</code>
                         {row.state === 'pending' && <CopyValue value={row.id} />}
@@ -335,7 +335,7 @@ export function Dashboard({
       {modal === 'key' && (
         <Modal
           title="创建 API 密钥"
-          description="为每个项目单独创建密钥。密钥只能使用所选币种的余额。"
+          description="为每个项目单独创建密钥。请选用与接口计价单位一致的余额。"
           onClose={() => set(null)}
         >
           <Form
@@ -376,9 +376,7 @@ export function Dashboard({
         <Modal
           confirm
           title="撤销这把密钥？"
-          description={
-            modal.label + ' · ' + modal.prefix + '… 撤销后将立即停止接受新请求，操作无法撤回。'
-          }
+          description={modal.label + ' · ' + modal.prefix + '… 撤销后，这把密钥将立即失效，无法恢复。'}
           onClose={() => set(null)}
         >
           <Form
@@ -401,8 +399,8 @@ export function Dashboard({
           title={settings ? '申请充值' : '申请测试点'}
           description={
             settings
-              ? '提交后会获得申请编号。请按下方说明转账并备注编号，运营人员核实到账后入账。'
-              : '提交后由运营人员审核。'
+              ? '请先提交申请，再按收款说明转账，备注申请编号。运营人员核实到账后会更新余额。'
+              : '审核通过后，测试点将计入余额。搜索与采集的试用次数保持不变。'
           }
           onClose={() => set(null)}
         >

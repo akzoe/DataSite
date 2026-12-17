@@ -79,7 +79,7 @@ export function Customers({ admin }: { admin: boolean }) {
                         {new Date(r.created_at).toLocaleDateString('zh-CN')}
                       </p>
                       <p>
-                        有效密钥 {r.keys} 把 · 受理 {r.requests} 次 · 占用试用 {r.attempts} 次{' '}
+                        有效密钥 {r.keys} 把 · 受理 {r.requests} 次 · 已用试用次数 {r.attempts}{' '}
                         {r.latest ? ' · 最近调用 ' + when(r.latest) : ''}
                       </p>
                       {r.restricted && (
@@ -112,7 +112,7 @@ export function Customers({ admin }: { admin: boolean }) {
           title={selected.restricted ? '恢复调用' : '暂停调用'}
           confirm
           onClose={() => select(undefined)}
-          description="仅影响新订单。客户仍可登录、查询和重取原结果。"
+          description="仅影响新订单。客户仍可登录、查单和取回保留期内的结果。"
         >
           <Form
             caption={selected.restricted ? '确认恢复' : '确认暂停'}
@@ -379,7 +379,7 @@ export function Demand() {
     <Panel title="需求调查 · 去重账号">
       <div className="space-y-4 px-5 pb-5 text-sm">
         <p className="guide">
-          各项独立计数，排除运营与保留域名账号。目录搜索和测试密钥为全站共用，按各自窗口显示。同号重取只算一笔订单。浏览数据从新版调查启动时开始记录。
+          各项分别统计，排除运营账号和使用保留域名的账号。目录搜索与测试密钥按各调查期统计全站数据。重复取回同一订单只计一笔。浏览记录从本次调查开始时统计。
         </p>
         {status}
         <div className="grid gap-4 md:grid-cols-2">

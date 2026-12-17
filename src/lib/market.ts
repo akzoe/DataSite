@@ -180,9 +180,9 @@ function describe(product: Product): Operation {
       : product.title
   let description = product.description
   if (domain)
-    description = '按' + method.replace(/^按/, '') + '查询 ' + domain + '，返回一条结构化记录。'
+    description = '按' + method.replace(/^按/, '') + '查询 ' + domain + '，成功时返回一条结构化记录。'
   if (id === pilots[0]) description = '输入关键词，获取网页标题、链接和搜索排名。'
-  if (id === pilots[1]) description = '输入 Amazon 商品页网址，获取商品标识、价格和币种。'
+  if (id === pilots[1]) description = '输入 Amazon 商品网址，查询商品编号、价格和币种。'
   if (id === pilots[2]) description = '输入 GitHub 文件页网址，读取代码语言、行数和文件大小。'
   if (id === 'images') description = '输入关键词，查询相关图片及来源页面。'
   if (id === 'shopping') description = '按关键词查询 Google 购物结果。'
@@ -192,7 +192,7 @@ function describe(product: Product): Operation {
   if (id === 'local') description = '输入店铺或服务名称和地区，查找当地商家。'
   if (['baidu', 'naver', 'yahoo', 'yandex', 'duckduckgo'].includes(id))
     description = '输入关键词，读取搜索结果页的 HTML。'
-  if (id === 'async') description = '提交搜索关键词，等待异步任务完成后取得结果。'
+  if (id === 'async') description = '输入关键词，DataSite 会等待搜索任务完成并返回结果。'
   if (id === 'company' || id === 'people')
     description = '用自然语言描述筛选条件，匹配一条' + (id === 'company' ? '公司' : '人员') + '记录。'
   const words = searchTerms.filter(([re]) => re.test(product.title)).map(([, term]) => term)

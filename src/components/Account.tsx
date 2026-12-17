@@ -36,7 +36,7 @@ export function Rotate({
   return (
     <Modal
       title={'轮换 API 密钥 · ' + credential.label}
-      description="先保存新密钥，10 分钟内确认。确认后原密钥立即停用，项目需要改用新密钥。历史结果仍能在订单里取回。"
+      description="生成新密钥后，请在 10 分钟内保存并确认。确认后旧密钥立即失效，请同步更新项目配置。保留期内的结果仍可从订单取回。"
       onClose={close}
     >
       <Form
@@ -171,7 +171,7 @@ export function Account({
                 {!member.emailVerified && (
                   <>
                     <p className="guide">
-                      申请后由管理员向注册邮箱发送验证码，生成后 30 分钟内有效。验证仅确认邮箱归属。
+                      管理员会将验证码发送到注册邮箱，验证码自生成起 30 分钟内有效。
                     </p>
                     {data.email && (
                       <Form

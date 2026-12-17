@@ -41,10 +41,10 @@ export function TrialFeedback({ account, directory = false }: { account: string;
     <section className="space-y-3 rounded-lg border bg-canvas p-5 text-sm leading-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-medium">
-            {directory ? '搜索与采集 · 每千次 3 美元' : '公开数据 · 你会选官方直连，还是 DataSite？'}
-          </h2>
-          <p className="text-muted">自愿参与。按账号保留首次打开时间和最新选择，调查期内可撤回。</p>
+          <h2 className="font-medium">{directory ? '搜索与采集 · 价格调查' : '公开数据 · 价格调查'}</h2>
+          <p className="text-muted">
+            调查自愿参与。我们记录首次打开时间和最新选择，调查期间可修改或撤回。
+          </p>
         </div>
         <button
           className="btn btn-outline"
@@ -79,7 +79,7 @@ export function TrialFeedback({ account, directory = false }: { account: string;
           <fieldset className="grid gap-2" disabled={busy}>
             <legend className="mb-2 font-medium">
               {directory
-                ? '搜索与采集每次成功调用 0.003 美元，1,000 次共 3 美元。你会怎么选？'
+                ? '如果搜索与采集按每次成功调用 0.003 美元计费（每千次 3 美元），你会怎么选？'
                 : '假设每次成功调用 0.01 美元，1,000 次共 10 美元。你会怎么选？'}
             </legend>
             {Object.entries(answers).map(([id, text]) => (

@@ -172,7 +172,7 @@ function Code({
         </div>
         {invalid ? (
           <p className="p-5 text-sm leading-6 text-muted">
-            补齐有效参数后，这里会生成可复制的 {method} 请求。
+            修正请求参数后，即可复制 {method} 请求代码。
           </p>
         ) : (
           <pre className="max-h-[32rem] rounded-b-lg bg-subtle p-4" data-testid="snippet" tabIndex={0}>
@@ -193,8 +193,8 @@ function Code({
           </a>
         </p>
         <p>
-          每次运行会生成并输出请求编号。重试时将环境变量 <code>DATASITE_REQUEST_ID</code>{' '}
-          设为原编号，沿用原密钥和参数。新请求前请清除此变量。
+          示例默认生成请求编号。重试时将 <code>DATASITE_REQUEST_ID</code>{' '}
+          设为原编号，保持密钥、接口和参数不变。发起新请求前清除该变量。
         </p>
       </div>
     </section>
@@ -212,7 +212,7 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
         <code className="text-ink">{path}</code> · {type}
       </p>
       {!sample && spec.scrape && (
-        <p className="guide">字段来自接口定义。下面列出可能返回的字段，具体内容随目标页面变化。</p>
+        <p className="guide">以下为接口定义中的字段，实际返回内容取决于目标页面。</p>
       )}
       {sample && (
         <div className="space-y-2">
@@ -228,7 +228,7 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
       {fields.length > 0 && (
         <>
           <p className="text-sm leading-6 wrap-anywhere text-muted">
-            <code>{row}</code> 的字段参考。具体记录可能缺少部分字段或返回 null。
+            <code>{row}</code> 的字段说明。部分字段可能缺失或为 null。
           </p>
           <dl className="divide-y text-sm">
             {fields.map(([name, kind], i) => (
@@ -257,8 +257,9 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
         <summary className="cursor-pointer font-medium text-ink">响应与费用字段</summary>
         <div className="mt-2 space-y-2">
           <p>
-            <code>requestId</code> 是订单号，<code>product</code> 是接口路径末段，<code>source</code>{' '}
-            是来源。
+            响应中的 <code>requestId</code> 是订单号，重试时请用请求头中原来的{' '}
+            <code>Idempotency-Key</code>。<code>product</code> 是接口路径末段，<code>source</code>{' '}
+            是数据来源。
           </p>
           <p>
             实际费用为 <code>charged / unitsPerCurrency</code>，单位由 <code>currency</code>{' '}
@@ -268,16 +269,16 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
           <p>
             成功结果保留 24 小时。
             {op.id
-              ? '目录查询最多等待 95 秒，数据上限 512 KiB。'
-              : '查询最多等待 8 秒，数据上限 64 KiB。'}
+              ? '数据源请求超时为 95 秒，响应上限为 512 KiB。'
+              : '数据源请求超时为 8 秒，响应上限为 64 KiB。'}
           </p>
         </div>
       </details>
       <details className="border-t pt-3 text-sm leading-6 text-ink">
-        <summary className="cursor-pointer font-medium text-ink">失败原因、退费与重试</summary>
+        <summary className="cursor-pointer font-medium text-ink">失败原因、费用与重试</summary>
         <p className="mt-2">
-          400 表示输入有误，按 <code>field</code> 和 <code>reason</code> 修改。401 检查密钥，402
-          检查余额，403 检查额度。请求未受理时不扣费。
+          400 请按 <code>field</code> 和 <code>reason</code> 修改参数。401 检查 API 密钥，402
+          检查余额，403 查看账号状态和剩余试用次数。未受理的请求不扣费，也不占次数。
         </p>
         {op.product.parameter && (
           <pre className="mt-2 rounded-lg bg-subtle p-3 whitespace-pre">
@@ -295,8 +296,9 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
           </pre>
         )}
         <p className="mt-2">
-          502 表示本次未取到有效结果，已退回冻结额。
-          {sponsored(op.product) && '已受理的请求仍占 1 次试用。'}以下为 502 失败示例的部分字段。
+          502 表示订单已失败，冻结额已退回。
+          {sponsored(op.product) && '已受理的请求仍占 1 次试用。'}
+          原编号只能查到这次失败，重新查询请使用新编号。
         </p>
         <pre className="my-2 rounded-lg bg-subtle p-3 whitespace-pre">
           {JSON.stringify(
@@ -314,13 +316,12 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
         </pre>
         {spec.scrape && (
           <p className="mb-2">
-            返回空数组时，<code>reason</code> 为 <code>no_results</code>
-            。先检查页面是否存在，或换用更宽的查询条件。
+            <code>no_results</code> 表示没有找到记录。请检查目标页面或放宽筛选条件。
           </p>
         )}
         <p>
-          网络中断、429、503 或 409 in_progress 时，先查询原订单，再用原编号重试。410
-          表示结果已过期，原订单仍可核对。
+          网络中断或收到 429、503 时，先在控制台查询原订单，再用原编号重试。409 <code>in_progress</code>{' '}
+          表示仍在处理，等 2 秒后再试。410 表示结果已过期，仍可查账。
         </p>
         <a className="btn btn-link px-0" href="/#docs">
           错误码与重试说明
@@ -429,7 +430,10 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
           </p>
           {sponsored(p) && (
             <p>
-              {trial.summary} · 全站剩余 {trial.shared} 次
+              {trial.summary}
+              {!trial.exhausted &&
+                (actions.profile || trial.shared >= actions.quota.perAccount) &&
+                ' · 全站剩余 ' + trial.shared + ' 次'}
             </p>
           )}
           <p className="text-xs text-muted">{p.attribution}</p>
@@ -445,7 +449,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
         {related && (
           <details className="min-w-0 rounded-lg border bg-canvas p-4 lg:col-span-12 xl:hidden">
             <summary className="cursor-pointer text-sm font-medium">
-              切换接口 · {site.items.length} 个操作
+              切换接口 · 共 {site.items.length} 个
             </summary>
             <div className="mt-4">
               <OperationList site={site} active={op} />
@@ -477,7 +481,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
               <>
                 <p className="text-sm leading-6 text-muted">
                   {spec.scrape
-                    ? '传入一条记录，页面会将参数编码为 value 字符串。'
+                    ? '每次提交一条记录。页面会将 JSON 对象转成字符串，放入 value 字段。'
                     : method === 'POST'
                       ? '用 JSON 字段 value 提交。'
                       : '用查询参数 value 提交。'}
@@ -486,9 +490,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
                     : ''}
                 </p>
                 {spec.scrape && !spec.sample && Object.keys(spec.initial).length > 0 && (
-                  <p className="text-xs leading-5 text-muted">
-                    预填内容为格式示例，请换成需要查询的目标。
-                  </p>
+                  <p className="text-xs leading-5 text-muted">请将示例替换为要查询的内容。</p>
                 )}
                 {json === null ? (
                   <>
@@ -507,8 +509,8 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
                     title="输入 JSON"
                     hint={
                       spec.fields.length
-                        ? '只填写一条记录，页面会自动处理转义。'
-                        : '该操作没有公开字段定义。请按已知输入格式填写单个对象。'
+                        ? '填写单个 JSON 对象，无需手动转义。'
+                        : '此接口暂无字段说明。请按数据源要求填写单个 JSON 对象。'
                     }
                   >
                     <textarea
@@ -547,13 +549,13 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
                 )}
                 {issue && (
                   <p role="alert" className="rounded-lg bg-warning p-3 text-sm leading-6 text-warning">
-                    {issueText(op, spec, issue)} 未提交，不占额度。
+                    {issueText(op, spec, issue)} 未提交，不扣费、不占试用次数。
                   </p>
                 )}
               </>
             ) : (
               <p className="guide">
-                无需参数。GET 直接请求接口地址，POST 发送 <code>{'{}'}</code>。
+                无需参数。GET 直接请求接口地址，POST 发送空对象 <code>{'{}'}</code>。
               </p>
             )}
             <div className="border-t pt-4">

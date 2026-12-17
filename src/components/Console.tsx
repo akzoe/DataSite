@@ -21,7 +21,7 @@ function Receipt({ info, op }: { info: ResponseInfo; op: Operation }) {
   const cost = result ? amount(result.charged, result.currency) : null
   const released = failure?.released
   const attempts = failure?.attempts ?? (sponsored(op.product) ? 1 : 0)
-  let billing = '结果尚未确认，请先按请求编号查单，重试时保留原编号。'
+  let billing = '尚未确认扣费状态。请先按请求编号查单，重试时沿用原编号。'
   if (result)
     billing = replayed
       ? '原订单已扣 ' + cost + '，本次未重复扣费。'
@@ -177,7 +177,7 @@ export function Console({
       )}
       {p.unavailable ? (
         <p className="guide">
-          {p.slug ? '此接口已暂停，历史结果仍可在控制台取回。' : '此接口暂未开放调用。'}
+          {p.slug ? '此接口已暂停。成功后 24 小时内仍可在控制台取回结果。' : '此接口暂未开放调用。'}
         </p>
       ) : profile?.restricted && !pending ? (
         <p className="guide">
@@ -188,14 +188,14 @@ export function Console({
         </p>
       ) : limited && !pending ? (
         <div className="space-y-2 text-sm">
-          <p>{limited}。原订单仍可重取结果。</p>
+          <p>{limited}。原订单的成功结果可在 24 小时内取回。</p>
           <a className="text-ink underline" href="/#catalog/public">
-            浏览不占次数的公开接口
+            查看公开数据（不占试用次数）
           </a>
         </div>
       ) : !profile ? (
         <div className="space-y-3">
-          <p className="guide">登录后可在这里领取测试点、创建密钥和发送请求。</p>
+          <p className="guide">登录后即可在这里创建 API 密钥并发送请求。</p>
           <button className="btn btn-primary" onClick={start}>
             <KeyRound />
             注册并试用
@@ -253,7 +253,7 @@ export function Console({
           {pending ? (
             <div className="space-y-2 rounded-lg bg-warning p-3 text-sm leading-6 wrap-anywhere text-warning">
               <p>
-                上次结果未确认。使用原密钥、参数和编号重试。请求编号 <code>{pending}</code>
+                上次请求的结果尚未确认。请先查单，再用原密钥和参数重试。请求编号 <code>{pending}</code>
               </p>
               <button
                 type="button"
@@ -263,12 +263,16 @@ export function Console({
                   show(undefined)
                 }}
               >
-                我已核对订单，改用新编号（另行计费）
+                已核对订单，改用新编号（成功后另计费）
               </button>
             </div>
           ) : (
             <p className="text-xs leading-5 text-muted">
-              {sponsored(p) ? '受理后占 1 次，成功扣点，失败退点。' : '成功后计费。'}
+              {sponsored(p)
+                ? '每笔新订单占 1 次试用。成功扣点，失败退点，次数不退。'
+                : p.currency === 'TST'
+                  ? '成功后扣测试点，不占搜索与采集的试用次数。'
+                  : '按成功调用次数计费。'}
               {method === 'GET' && p.parameter ? ' GET 参数会出现在网址中。' : ''}
             </p>
           )}

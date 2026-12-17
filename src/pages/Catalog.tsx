@@ -54,7 +54,7 @@ export function ProductSearch({ current, market }: { current: Route; market?: Ma
         name="q"
         maxLength={400}
         aria-label="搜索数据商品"
-        placeholder={current.section === 'home' ? '搜网站或接口路径' : '搜索数据商品'}
+        placeholder={current.section === 'home' ? '搜索网站或接口' : '搜索数据商品'}
       />
       <button type="submit" aria-label="搜索">
         <span>搜索</span>
@@ -158,7 +158,7 @@ function Card({ group, actions, quick }: { group: Group; actions: Actions; quick
             : multi &&
                 active.some((i) => i.product.currency !== p.currency || i.product.price !== p.price)
               ? '查看各接口价格'
-              : amount(p.price, p.currency) + ' / 次'}
+              : amount(p.price, p.currency) + ' / 次（成功扣费）'}
         </span>
         <span className="flex items-center gap-1 text-muted">
           {multi ? '选择接口' : limited || paused ? '查看文档' : null}
@@ -290,25 +290,23 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
         <section className="vbg-custom-hero">
           <div>
             <h1>
-              把网页数据
+              用 API 获取
               <br />
-              接入你的应用。
+              网页数据。
             </h1>
             <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
               <span className="font-medium text-ink">
                 {available.toLocaleString('en-US')} 个已开放 API
               </span>
               <span>GET / POST</span>
-              <span>24 小时内可重取结果</span>
+              <span>成功结果保留 24 小时</span>
             </div>
           </div>
           <div className="vbg-custom-discovery">
-            <p>
-              按网站查找搜索结果、商品详情和评论。在线调试 API，或复制 cURL、Python 和 JavaScript 示例。
-            </p>
+            <p>按网站查找商品详情、评论和搜索结果。在线调试，或复制 cURL、Python 和 JavaScript 示例。</p>
             <ProductSearch current={current} market={market} />
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
-              <span>{trial.summary} · 成功扣点</span>
+              <span>搜索与采集试用 · {trial.summary}</span>
               {trial.exhausted ? (
                 <a className="btn btn-link" href="/#catalog/public">
                   查看公开数据
@@ -352,7 +350,7 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
           <h1 className="vbg-custom-title">
             {query ? '搜索结果' : (mode?.label ?? active.label)}
             <span className="ml-3 text-sm font-normal text-muted">
-              {grouped.length} 项 · {items.length} 个接口
+              {grouped.length} 个商品 · {items.length} 个接口
             </span>
           </h1>
           {query && (
@@ -395,7 +393,7 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
         )}
         {items.length === 0 && (
           <Empty>
-            {query ? '未找到匹配的商品' : '此分类暂无商品'}
+            {query ? '没有匹配的商品。试试网站域名或更短的关键词。' : '此分类暂无商品'}
             <a className="btn btn-outline" href="/#catalog">
               查看全部商品
             </a>
@@ -486,8 +484,8 @@ export function Docs({ market, start, profile }: Actions & { market: Market }) {
     : [...market.quick, ...market.items.filter((i) => !i.site).slice(0, 3)]
   return (
     <article className="mx-auto max-w-3xl">
-      <Title title="开发文档" text="从获取密钥到读取第一条数据。" />
-      <div className="vbg-custom-docs space-y-10 border-t pt-8">
+      <Title title="开发文档" text="选择接口后，可直接在线调试，或复制示例代码在服务端运行。" />
+      <div className="vbg-custom-docs space-y-10 border-t pt-8 wrap-anywhere">
         <section className="space-y-3">
           <h2 className="text-xl font-medium">1. 找到接口</h2>
           <Field
@@ -496,7 +494,7 @@ export function Docs({ market, start, profile }: Actions & { market: Market }) {
             value={query}
             required={false}
             onChange={(e) => set(e.target.value)}
-            placeholder="例如 Amazon 商品、/v1/try-google"
+            placeholder="试试 Amazon 商品或 /v1/try-google"
           />
           <div className="divide-y">
             {results.map((op) => (
@@ -521,9 +519,11 @@ export function Docs({ market, start, profile }: Actions & { market: Market }) {
         <section className="space-y-3">
           <h2 className="text-xl font-medium">2. 创建 API 密钥</h2>
           <p className="guide">
-            注册后，在接口页领取 1.00
-            测试点并生成密钥。在线调试可直接填入密钥。运行示例时，在服务端终端设置环境变量{' '}
-            <code>DATASITE_KEY</code>。登录密钥仅用于登录。
+            在接口页领取 1.00 测试点，创建并保存 API 密钥。登录密钥用于登录网站，不能用来调用接口。
+          </p>
+          <p className="guide">
+            在线调试时，把 API 密钥粘贴到「API 密钥」栏。运行代码示例前，在服务端设置环境变量{' '}
+            <code>DATASITE_KEY</code>。
           </p>
           <pre className="rounded-lg bg-subtle p-4">{'read -rs DATASITE_KEY\nexport DATASITE_KEY'}</pre>
           <p className="guide">
@@ -535,39 +535,73 @@ export function Docs({ market, start, profile }: Actions & { market: Market }) {
           </button>
         </section>
         <section className="space-y-3">
-          <h2 className="text-xl font-medium">3. 调用与返回值</h2>
+          <h2 className="text-xl font-medium">3. 发送请求并读取结果</h2>
           <p className="guide">
-            接口页会按所填参数生成 GET 或 POST 代码。两者都需要 <code>Authorization: Bearer</code> 和{' '}
-            <code>Idempotency-Key</code> 请求头。请求编号为 8 至 96 位英文字母、数字或 <code>._:-</code>
-            ，建议使用 UUID。
+            填写参数后，切换 GET 或 POST，复制对应的代码。两种方式都要发送以下请求头：
+          </p>
+          <ul className="guide list-disc space-y-1 pl-5 wrap-anywhere">
+            <li>
+              <code>Authorization: Bearer &lt;API 密钥&gt;</code>，将尖括号及其中的内容替换为你的 API
+              密钥。
+            </li>
+            <li>
+              <code>Idempotency-Key</code> 是你生成的请求编号。长度为 8 至 96
+              个字符，可用英文字母、数字和 <code>._:-</code>，建议使用 UUID。
+            </li>
+          </ul>
+          <p className="guide">
+            GET 将参数放在网址中，需做 URL 编码。POST 使用 <code>application/json</code>，请求体上限 8
+            KiB。采集器每次接收一个对象，先将它序列化为字符串，再填入 <code>value</code>
+            。示例代码已处理这一步。
           </p>
           <p className="guide">
-            POST 发送 JSON，最大 8 KiB。GET 查询必须编码，敏感输入请用 POST。返回值中{' '}
-            <code>requestId</code> 是订单号，<code>data</code> 是查询结果。费用等于{' '}
-            <code>charged / unitsPerCurrency</code>，例如 1 / 100 为 0.01 测试点。
+            成功时从 <code>data</code> 读取结果。响应中的 <code>requestId</code> 是 DataSite
+            生成的订单号，重试时仍用原来的 <code>Idempotency-Key</code>。
           </p>
         </section>
         <section className="space-y-3">
-          <h2 className="text-xl font-medium">4. 重试与核账</h2>
+          <h2 className="text-xl font-medium">4. 核对费用与试用次数</h2>
           <p className="guide">
-            每笔新请求使用新编号。网络中断、429、503 或 409 in_progress
-            时，在控制台按请求编号查单。重试必须沿用原编号、密钥、接口和参数，成功结果保存 24 小时。
+            新订单先冻结接口单价。成功后扣费，失败后解冻。实扣金额为{' '}
+            <code>charged / unitsPerCurrency</code>，单位见 <code>currency</code>。例如，TST 的{' '}
+            <code>1 / 100</code> 表示 0.01 测试点。
           </p>
           <p className="guide">
-            搜索和采集器受理后占一次额度，成功扣点，失败退点。自定义来源限制为 64 KiB、8
-            秒，目录接口限制为 512 KiB、95 秒。冻结超过 120 秒后可释放。
+            搜索与采集器共用试用次数。每受理一笔试用订单就占用 1
+            次，失败也计入。参数校验未通过、重取原订单或调用公开数据接口均不占次数。
+          </p>
+          <p className="guide">
+            在「控制台 → 调用记录」按请求编号或订单号查询。成功后 24 小时内可取回结果，无需再次付费。
+          </p>
+        </section>
+        <section className="space-y-3">
+          <h2 className="text-xl font-medium">5. 处理错误与重试</h2>
+          <p className="guide">
+            网络中断或收到 429、503 时，先查调用记录。重试时保持请求编号、API
+            密钥、接口和参数不变。换用新编号会发起新请求。
           </p>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm leading-6 text-ink">
             <dt>400 / 413 / 415</dt>
-            <dd>核对报错字段、正文大小和 Content-Type。</dd>
+            <dd>
+              分别检查参数、请求体大小和 Content-Type。参数错误时查看 <code>field</code> 和{' '}
+              <code>reason</code>。
+            </dd>
             <dt>401 / 402 / 403</dt>
-            <dd>检查密钥、余额和剩余次数。</dd>
-            <dt>404 / 409</dt>
-            <dd>核对接口、密钥币种和原请求状态。编号冲突时先查原订单。</dd>
+            <dd>401 检查 API 密钥，402 检查余额，403 查看账号状态和剩余试用次数。</dd>
+            <dt>404</dt>
+            <dd>核对接口路径、开放状态和密钥币种。</dd>
+            <dt>409</dt>
+            <dd className="wrap-anywhere">
+              <code>in_progress</code> 表示仍在处理，等待 2 秒后用原编号重试。
+              <code>idempotency_conflict</code> 表示编号已用于不同请求，请先核对原订单。
+            </dd>
             <dt>410</dt>
-            <dd>原结果已过期，仍可查看扣费记录。</dd>
+            <dd>结果已过期，仍可查账。重新采集需要新编号，成功后另计费。</dd>
             <dt>502</dt>
-            <dd>订单已退回冻结额。按 reason 检查原因，确认后用新编号再次请求。</dd>
+            <dd>
+              订单已失败，冻结额已退回。根据 <code>reason</code>{' '}
+              排查原因。用原编号只会返回失败记录，重新查询请使用新编号。
+            </dd>
           </dl>
         </section>
       </div>

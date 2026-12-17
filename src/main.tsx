@@ -399,7 +399,7 @@ function App() {
             key={profile.member.id + current.path}
           />
         ) : page === 'pricing' ? (
-          <Pricing {...common} />
+          <Pricing {...common} paymentsOpen={!!status.currency} />
         ) : page === 'docs' ? (
           <Docs {...common} market={store!} />
         ) : page === 'ops' && profile?.member.operator ? (
@@ -453,8 +453,8 @@ function App() {
           title={signIn === 'register' ? '创建账号' : '登录 DataSite'}
           description={
             signIn === 'register'
-              ? '先保存系统生成的登录密钥，确认后才创建账号。注册后可以领取 1.00 测试点。'
-              : '使用注册时保存的登录密钥。API 密钥仅用于调用数据接口。'
+              ? '生成并保存登录密钥，确认后完成注册。每个账号可领取一次 1.00 测试点。'
+              : '请输入注册邮箱和登录密钥。API 密钥只能用于调用接口。'
           }
           onClose={() => open(null)}
         >
@@ -468,7 +468,7 @@ function App() {
                 type="button"
                 onClick={() => open(signIn === 'register' ? 'login' : 'register')}
               >
-                {signIn === 'register' ? '已有账号，去登录' : '还没有账号？注册'}
+                {signIn === 'register' ? '已有账号？登录' : '还没有账号？注册'}
               </button>
             }
           >

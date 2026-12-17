@@ -113,8 +113,8 @@ export function Statement({ units }: { units: string[] }) {
               <p className="guide">该币种尚未入账。</p>
             )}
             <h3 className="font-medium">
-              受理 {usage?.requests} 次 · 成功 {usage?.succeeded ?? 0} 次 · 占用试用{' '}
-              {usage?.attempts ?? 0} 次
+              受理 {usage?.requests} 次 · 成功 {usage?.succeeded ?? 0} 次 · 试用次数{' '}
+              {usage?.attempts ?? 0}
             </h3>
             <p className="guide">用量按受理日归属，扣款与退回按入账日归属。跨月订单可能在下期结算。</p>
             <div className="flex flex-wrap gap-1">
@@ -145,7 +145,7 @@ export function Statement({ units }: { units: string[] }) {
                       '成功',
                       '失败',
                       '处理中',
-                      '占用试用',
+                      '试用次数',
                       '已扣金额',
                     ]}
                   >
