@@ -88,7 +88,7 @@ export function Dashboard({
       {profile.restricted && (
         <p role="alert" className="text-sm text-warning">
           New API calls are paused for your account. You can still view past orders.{' '}
-          <a className="underline" href="/#contact">
+          <a className="underline" href="/legal/contact">
             Contact support
           </a>
         </p>

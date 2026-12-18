@@ -48,7 +48,7 @@ export function Pricing({ quota, profile, start, paymentsOpen }: Actions & { pay
         'Include peak hours and request rates',
       ],
       action: 'Ask about monthly plans',
-      href: '#contact?plan=monthly&volume=' + requests,
+      href: '/legal/contact?plan=monthly&volume=' + requests,
     },
     {
       name: 'Enterprise',
@@ -60,7 +60,7 @@ export function Pricing({ quota, profile, start, paymentsOpen }: Actions & { pay
         'Include an email address for replies',
       ],
       action: 'Contact us',
-      href: '#contact?plan=enterprise&volume=' + requests,
+      href: '/legal/contact?plan=enterprise&volume=' + requests,
     },
   ]
   return (

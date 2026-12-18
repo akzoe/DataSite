@@ -7,7 +7,7 @@ import { Restore } from '@/components/Account'
 import { permitted } from './packages/access/index'
 import { Feedback, Field, Form, Modal, Secret } from '@/components/shared'
 import { Catalog, Docs, SitePage, ProductSearch } from '@/pages/Catalog'
-import { pages, Trust } from '@/pages/Trust'
+import { footerPages, legalPage } from '@/packages/presentation/legal'
 import { Pricing } from '@/pages/Pricing'
 import { Dashboard } from '@/pages/Dashboard'
 import { OperatorPanel } from '@/pages/Operations'
@@ -35,6 +35,7 @@ import {
   confirmRegistration,
   type Prepared,
 } from '@/packages/identity/client'
+const Trust = lazy(() => import('@/pages/Trust'))
 const Workspace = lazy(() => import('@/pages/Workspace'))
 const initialDescription = document.querySelector<HTMLMetaElement>('meta[name=description]')!.content
 
@@ -68,7 +69,7 @@ function App() {
   const [signIn, open] = useState<'login' | 'register' | 'restore' | null>(null),
     [error, warn] = useState('')
   const [saved, save] = useState<{ name: string; email: string; step: Prepared } | null>(null)
-  const info = pages.find((p) => p.id === current.path)
+  const info = legalPage(current.path)
   const category = [...categories, ...scraperTabs].find((c) => c.path === current.path)
   const tab =
     [...accountTabs, ...operatorTabs].find((t) => t.path === current.path) ??
@@ -138,7 +139,7 @@ function App() {
         return
       const a = event.target instanceof Element ? event.target.closest('a') : null
       if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin) return
-      if (!/^\/(?:sites\/|apis\/|$)/.test(a.pathname)) return
+      if (!/^\/(?:sites\/|apis\/|legal\/|$)/.test(a.pathname)) return
       event.preventDefault()
       const before = route()
       const fromList = ['catalog', 'home'].includes(before.section)
@@ -247,13 +248,14 @@ function App() {
                 id === 'catalog'
                   ? (page === 'catalog' && !current.path.startsWith('catalog/scrapers')) || detail
                   : (page === 'ops' && id.startsWith('ops/')) ||
+                    id === info?.id ||
                     id === current.path ||
                     id === page ||
                     (id === 'catalog/scrapers' && current.path.startsWith('catalog/scrapers/'))
               return (
                 <a
                   key={id}
-                  href={'/#' + id}
+                  href={id === 'contact' ? '/legal/contact' : '/#' + id}
                   aria-current={active ? 'page' : undefined}
                   className="vbg-custom-nav-link"
                 >
@@ -327,6 +329,14 @@ function App() {
                 <ChevronRight className="size-3.5" />
               </>
             )}
+            {info && info.id !== 'legal' && (
+              <>
+                <a href="/legal/" className="hover:text-ink">
+                  Legal center
+                </a>
+                <ChevronRight className="size-3.5" />
+              </>
+            )}
             <span className="text-ink">{title}</span>
             {(tab || current.query) && (
               <>
@@ -347,7 +357,9 @@ function App() {
           </div>
         )}
         {info ? (
-          <Trust key={location.hash} page={info} />
+          <Suspense fallback={<p role="status">Loading page…</p>}>
+            <Trust key={location.href} page={info} />
+          </Suspense>
         ) : !status || (needsMarket && !store) ? (
           !error && (
             <div role="status" aria-label={text('Loading', '正在加载')} className="space-y-6">
@@ -419,14 +431,14 @@ function App() {
             <img alt="" src="/icon.svg" className="size-5" />© 2026 DataSite
           </span>
           <nav
-            className="grid w-full grid-cols-2 gap-6 sm:grid-cols-3 lg:w-auto lg:grid-cols-6"
+            className="grid w-full grid-cols-2 gap-6 sm:grid-cols-3 lg:w-auto lg:grid-cols-7"
             aria-label={text('Site information', '网站信息')}
           >
-            {pages.map((p) => (
+            {footerPages.map((p) => (
               <a
                 key={p.id}
-                href={'/#' + p.id}
-                aria-current={page === p.id ? 'page' : undefined}
+                href={p.href}
+                aria-current={info?.id === p.id ? 'page' : undefined}
                 className="group text-sm text-ink aria-[current=page]:font-medium"
               >
                 <span className="group-hover:underline">{text(p.title, p.zhTitle)}</span>
@@ -480,11 +492,11 @@ function App() {
               <>
                 <p className="guide">
                   {text('Before you sign up, read our ', '请在注册前阅读')}
-                  <a href="/#terms" className="text-ink underline">
+                  <a href="/legal/terms" className="text-ink underline">
                     {text('Terms of service', '服务条款')}
                   </a>
                   {text(' and ', '和')}
-                  <a href="/#privacy" className="text-ink underline">
+                  <a href="/legal/privacy" className="text-ink underline">
                     {text('Privacy policy', '隐私政策')}
                   </a>
                   {text('.', '。')}

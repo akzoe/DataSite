@@ -8,6 +8,9 @@ export type Event = {
   operator: string
 }
 export const actions: Record<string, string> = {
+  legal_save: '保存法务草稿',
+  legal_publish: '发布法务资料',
+  legal_withdraw: '撤下法务资料',
   access_changed: '客户调用权限',
   cost_recorded: '上游成本',
   role_changed: '角色调整',

@@ -37,7 +37,7 @@ export const operatorTabs = [
   { path: 'ops', label: '充值审核' },
   { path: 'ops/products', label: '数据源与商品' },
   { path: 'ops/reconcile', label: '运营对账' },
-  { path: 'ops/settings', label: '收款设置' },
+  { path: 'ops/settings', label: '站点设置' },
   { path: 'ops/inbox', label: '联系留言' },
   { path: 'ops/orders', label: '订单查询' },
   { path: 'ops/metrics', label: '接口监控' },

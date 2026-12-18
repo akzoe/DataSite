@@ -154,7 +154,7 @@ test('Chromium: two separate sessions complete an operator-reviewed HKD top-up a
     if (r.url() === url + '/api/ops/reconcile') reconciliations++
   })
   await a.by('Admin', 'link').click()
-  await a.by('收款设置').click()
+  await a.by('站点设置').click()
   await a.field('结算币种').selectOption('HKD')
   await a.field('收款说明').fill('Local integration test only')
   for (const check of await a.p.getByRole('checkbox').all()) await check.check()
@@ -488,17 +488,71 @@ test('Chromium: public policies, guest contact and private operator inbox', asyn
   await page.goto(url + '/#privacy')
   await page.getByRole('heading', { name: 'Privacy policy', exact: true }).waitFor()
   const links = page.locator('footer nav a')
-  assert.equal(await links.count(), 6)
+  assert.equal(await links.count(), 7)
   for (const link of await links.all()) {
     const title = await link.locator('span').first().innerText()
     await link.click()
     await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
+  const docs = [
+    'terms',
+    'acceptable-use',
+    'copyright',
+    'privacy',
+    'cookies',
+    'processing',
+    'security',
+    'data-requests',
+    'export',
+    'about',
+    'report',
+    'contact',
+  ]
+  await page.goto(url + '/legal/')
+  const directory = page.getByRole('navigation', { name: 'Legal documents' })
+  await directory.waitFor()
+  assert.deepEqual(
+    await directory.locator('a').evaluateAll((links) => links.map((a) => a.pathname)),
+    docs.map((id) => '/legal/' + id),
+  )
+  for (const id of docs) {
+    const path = '/legal/' + id
+    const link = directory.locator('a[href="' + path + '"]')
+    const title = await link.locator('span').first().innerText()
+    await link.click()
+    await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor()
+    assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), path)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path)
+    await page.goBack()
+    await directory.waitFor()
+  }
+  for (const id of ['about', 'privacy', 'terms', 'cookies', 'copyright', 'contact']) {
+    await page.goto(url + '/#' + id)
+    await page.locator('link[rel=canonical][href="/legal/' + id + '"]').waitFor({ state: 'attached' })
+  }
+  await page.setViewportSize({ width: 1280, height: 800 })
+  for (const id of docs) {
+    await page.goto(url + '/legal/' + id)
+    await directory.locator('a[aria-current="page"][href="/legal/' + id + '"]').waitFor()
+    await page.locator('article h1').waitFor()
+    if (id !== 'contact') assert.ok((await page.locator('article section h2').count()) >= 2)
+    assert.equal(await page.title(), (await page.locator('article h1').innerText()) + ' · DataSite')
+  }
+  await page.setViewportSize({ width: 320, height: 720 })
+  for (const [id, topic] of [
+    ['copyright', '版权与内容纠错'],
+    ['security', '接口与账号'],
+    ['data-requests', '隐私与数据请求'],
+  ]) {
+    await page.goto(url + '/legal/' + id)
+    await page.locator('article a[href^="/legal/contact?reason="]').click()
+    assert.equal(await page.getByLabel('Topic').inputValue(), topic)
+  }
   const button = (name) => page.getByRole('button', { name, exact: true })
   const email = 'contact@example.org'
   const message = '用于测试的隐私请求 <em>example</em>'
-  await page.getByLabel('Topic').selectOption('隐私与数据请求')
+
   await page.getByLabel('Reply email').fill(email)
   await page.getByLabel('Message').fill(message)
   await button('Send message').click()
@@ -523,4 +577,61 @@ test('Chromium: public policies, guest contact and private operator inbox', asyn
   const fresh = await client().post('/api/contact', { email, topic: '其他', message }, 201)
   await (await mf.getWorker()).scheduled({ cron: '*/2 * * * *' })
   assert.deepEqual(await first('SELECT id FROM contact_messages'), fresh)
+})
+
+test('Chromium: admin publishes legal details independently of payments, then withdraws them', async (t) => {
+  const { register, url } = await createTestMarket(t, { browser: true })
+  const admin = await register('legal', true)
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const p = await browser.newPage({ viewport: { width: 390, height: 850 } })
+  const guest = await browser.newPage()
+  for (const page of [p, guest]) page.setDefaultTimeout(6500)
+  const click = (name) => p.getByRole('button', { name, exact: true }).click()
+  const fill = (name, value) => p.getByLabel(name, { exact: true }).fill(value)
+  await p.goto(url)
+  await click('Sign in')
+  await fill('Email', admin.email)
+  await fill('Sign-in key', admin.loginKey)
+  await p.getByRole('dialog').getByRole('button', { name: 'Sign in', exact: true }).click()
+  await p.getByRole('link', { name: 'Admin' }).click()
+  await click('站点设置')
+  await fill('公司法定全称', 'Example Legal Ltd')
+  await fill('公司注册地址', 'Example Road')
+  await fill('适用法律与司法管辖权', 'Example court')
+  await fill('合规认证及有效范围', 'Fixture certificate')
+  await fill('认证核验链接', 'https://example.org/evidence')
+  await fill('数据处理协议（DPA）版本及生效日期', '2026-12')
+  await fill('正式 DPA 链接', 'https://example.org/dpa')
+  await click('保存法务草稿')
+  await click('发布法务资料')
+  const confirm = async (name) => {
+    const button = p.getByRole('button', { name, exact: true })
+    await button.locator('xpath=ancestor::form').getByRole('checkbox').check()
+    await button.click()
+  }
+  await confirm('确认发布')
+  await p.getByText('法务资料已发布。').waitFor()
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  for (const [id, text] of [
+    ['about', 'Example Legal Ltd'],
+    ['privacy', 'Example Legal Ltd'],
+    ['contact', 'Example Legal Ltd'],
+    ['terms', 'Example court'],
+    ['security', 'Fixture certificate'],
+    ['processing', 'View DPA · 2026-12'],
+  ]) {
+    await guest.goto(url + '/legal/' + id)
+    await guest.getByText(text, { exact: true }).waitFor()
+  }
+  assert.equal(
+    await guest.getByRole('link', { name: /View DPA/ }).getAttribute('href'),
+    'https://example.org/dpa',
+  )
+  await click('撤下法务资料')
+  await confirm('确认撤下')
+  await p.getByText('法务资料已撤下，草稿已保留。').waitFor()
+  await guest.reload()
+  await guest.getByText('Hosting and storage', { exact: true }).waitFor()
+  assert.equal(await guest.getByRole('link', { name: /View DPA/ }).count(), 0)
 })

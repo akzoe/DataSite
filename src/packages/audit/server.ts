@@ -7,6 +7,9 @@ type Changes = {
   scope?: string
 }
 type Action =
+  | 'legal_save'
+  | 'legal_publish'
+  | 'legal_withdraw'
   | 'access_changed'
   | 'role_changed'
   | 'email_prepared'

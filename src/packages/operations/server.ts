@@ -1,3 +1,4 @@
+import { legalSettings, updateLegal } from './legal.server'
 import { history, orderDetail, reviews } from '../orders/server'
 import { Hono } from 'hono'
 import { type Site } from '../http/server'
@@ -15,6 +16,8 @@ ops.post('/reviews', reviews)
 
 ops.get('/', loadOperatorView)
 ops.post('/settings', configureFunding)
+ops.get('/settings/legal', legalSettings)
+ops.post('/settings/legal', updateLegal)
 ops.get('/directory/:group', listDirectory)
 ops.post('/sources', createSource)
 ops.post('/products', createOffer)

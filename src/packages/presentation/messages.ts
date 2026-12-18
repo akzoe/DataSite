@@ -1,6 +1,11 @@
 import { isAdminPage } from './index'
 
 const admin = {
+  legal_empty: '请至少填写一项法务资料。',
+  legal_company: '请同时填写公司全称和注册地址。',
+  legal_certificate: '请同时填写合规认证和公开核验链接。',
+  legal_dpa: '请同时填写 DPA 版本和协议链接。',
+  legal_changed: '法务资料已变更，请刷新后核对最新版本。',
   verification_invalid: '验证码无效或已过期。',
   verification_pending: '申请正在处理，请在 30 分钟后再试。',
   invalid_proof: '确认已失效，请重新生成密钥。',
@@ -85,6 +90,11 @@ const admin = {
 }
 
 const customer: Record<keyof typeof admin, string> = {
+  legal_empty: 'Add at least one legal detail.',
+  legal_company: 'Provide the company name and registered address together.',
+  legal_certificate: 'Provide the certification and verification link together.',
+  legal_dpa: 'Provide the DPA version and agreement link together.',
+  legal_changed: 'Legal details changed. Refresh to review the latest version.',
   verification_invalid: 'The verification code is invalid or has expired.',
   verification_pending: 'Your request is being processed. Try again in 30 minutes.',
   invalid_proof: 'The confirmation expired. Generate a new key.',

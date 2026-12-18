@@ -1,3 +1,4 @@
+import { publicLegal } from '../src/packages/operations/legal.server'
 import { pruneTickets } from '../src/packages/support/server'
 import { mailbox } from '../src/packages/identity/mailbox'
 import { reports } from '../src/packages/reporting/server'
@@ -35,7 +36,7 @@ app.get('/api/health', async (c) => {
     c.env.AUTH_SECRET &&
     c.env.DATA_KEY &&
     (await c.env.DB.prepare(
-      `SELECT id FROM settings WHERE id=1 AND
+      `SELECT id FROM settings WHERE id=1 AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='site_legal') AND
         EXISTS(SELECT 1 FROM trial_window WHERE id=1) AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='view' AND name='available_products')
         AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='trial_get_only')
         AND (SELECT count(*) FROM sqlite_schema WHERE name IN
@@ -49,6 +50,7 @@ app.get('/api/health', async (c) => {
 app.get('/api/catalog', catalog)
 app.get('/api/storefront', catalog)
 app.get('/api/status', status)
+app.get('/api/legal', publicLegal)
 app.post('/api/contact', contact)
 access.post('/restore', restore)
 app.route('/api/auth', access)

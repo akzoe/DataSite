@@ -293,6 +293,6 @@ test('Chromium: mailbox verification, key rotation, ending a session and restori
   await p.reload()
   await p.getByRole('link', { name: 'Admin' }).click()
   await show('暂无待处理留言。')
-  for (const name of ['收款设置', '数据源与商品', '成员与验证'])
+  for (const name of ['站点设置', '数据源与商品', '成员与验证'])
     assert.equal(await p.getByRole('button', { name }).count(), 0)
 })

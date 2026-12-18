@@ -1,3 +1,4 @@
+import { LegalSettingsPanel } from '@/components/LegalSettings'
 import { reviewDeposit } from '@/packages/deposits/client'
 import { useRecords } from '@/components/useRecords'
 import { Customers, Costs, Audit, Demand } from '@/components/Reports'
@@ -326,75 +327,78 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
         </>
       )}
       {tab === 'ops/settings' && (
-        <Panel title="正式收款">
-          <Form
-            key={JSON.stringify(settings)}
-            className="max-w-xl px-5 pb-6"
-            caption="保存设置"
-            submit={async (f) => {
-              await api('/api/ops/settings', {
-                currency: settings.currency || str(f, 'currency'),
-                instructions: str(f, 'instructions'),
-                active: f.has('active'),
-              })
-              await done('已保存收款设置。')
-            }}
-          >
-            <Field title="结算币种" hint="首次保存后币种锁定。测试点单独记账。">
-              <select
-                name="currency"
-                required
-                disabled={!!settings.currency}
-                defaultValue={settings.currency ?? ''}
-              >
-                <option value="">请选择正式币种</option>
-                {['HKD', 'USD', 'CNY', 'EUR', 'GBP', 'SGD'].map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            </Field>
-            <Field title="收款说明" hint="将向已登录的客户显示。不要填写密码或密钥。">
-              <textarea
-                name="instructions"
-                maxLength={800}
-                minLength={4}
-                required
-                rows={4}
-                defaultValue={
-                  !settings.instructions || isCardPending(settings.instructions)
-                    ? cardPending
-                    : settings.instructions
-                }
-              />
-            </Field>
-            {!settings.currency && (
+        <div className="space-y-6">
+          <LegalSettingsPanel />
+          <Panel title="正式收款">
+            <Form
+              key={JSON.stringify(settings)}
+              className="max-w-xl px-5 pb-6"
+              caption="保存设置"
+              submit={async (f) => {
+                await api('/api/ops/settings', {
+                  currency: settings.currency || str(f, 'currency'),
+                  instructions: str(f, 'instructions'),
+                  active: f.has('active'),
+                })
+                await done('已保存收款设置。')
+              }}
+            >
+              <Field title="结算币种" hint="首次保存后币种锁定。测试点单独记账。">
+                <select
+                  name="currency"
+                  required
+                  disabled={!!settings.currency}
+                  defaultValue={settings.currency ?? ''}
+                >
+                  <option value="">请选择正式币种</option>
+                  {['HKD', 'USD', 'CNY', 'EUR', 'GBP', 'SGD'].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field title="收款说明" hint="将向已登录的客户显示。不要填写密码或密钥。">
+                <textarea
+                  name="instructions"
+                  maxLength={800}
+                  minLength={4}
+                  required
+                  rows={4}
+                  defaultValue={
+                    !settings.instructions || isCardPending(settings.instructions)
+                      ? cardPending
+                      : settings.instructions
+                  }
+                />
+              </Field>
+              {!settings.currency && (
+                <label className="check">
+                  <input type="checkbox" required />
+                  我已确认币种，理解首次保存后无法修改。
+                </label>
+              )}
               <label className="check">
-                <input type="checkbox" required />
-                我已确认币种，理解首次保存后无法修改。
+                <input
+                  type="checkbox"
+                  name="active"
+                  disabled={!canActivate}
+                  defaultChecked={canActivate && !!settings.active}
+                />
+                向客户开放正式商品和收款
               </label>
-            )}
-            <label className="check">
-              <input
-                type="checkbox"
-                name="active"
-                disabled={!canActivate}
-                defaultChecked={canActivate && !!settings.active}
-              />
-              向客户开放正式商品和收款
-            </label>
-            {(!settings.instructions || isCardPending(settings.instructions)) && (
-              <p className="guide">
-                预设为 Airwallex
-                信用卡收款。开通后按充值申请创建固定金额的单次付款链接，内部参考号填申请编号。核实到账后用支付流水号入账。
-              </p>
-            )}
-            {!canActivate && (
-              <p className="guide">
-                当前仅开放试用。确认 Workers Paid 已生效并部署正式配置后，才能开启收款。
-              </p>
-            )}
-          </Form>
-        </Panel>
+              {(!settings.instructions || isCardPending(settings.instructions)) && (
+                <p className="guide">
+                  预设为 Airwallex
+                  信用卡收款。开通后按充值申请创建固定金额的单次付款链接，内部参考号填申请编号。核实到账后用支付流水号入账。
+                </p>
+              )}
+              {!canActivate && (
+                <p className="guide">
+                  当前仅开放试用。确认 Workers Paid 已生效并部署正式配置后，才能开启收款。
+                </p>
+              )}
+            </Form>
+          </Panel>
+        </div>
       )}
       {modal === 'directory' && (
         <DirectorySources currency={settings.currency} close={close} done={done} hosts={hosts} />

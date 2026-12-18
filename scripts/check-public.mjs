@@ -160,10 +160,10 @@ try {
   await page.getByRole('slider').press('ArrowRight')
   await page.locator('output').filter({ hasText: '$3.00' }).waitFor()
   await fit()
-  const trust = ['about', 'privacy', 'terms', 'cookies', 'copyright', 'contact']
+  const trust = ['', 'about', 'privacy', 'terms', 'cookies', 'copyright', 'contact']
   const before = downloads.length
   for (const id of trust) {
-    const link = page.locator('footer a[href$="#' + id + '"]')
+    const link = page.locator('footer a[href="/legal/' + id + '"]')
     const title = await link.locator('span').first().innerText()
     await link.click()
     await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor()
@@ -171,6 +171,18 @@ try {
     assert.doesNotMatch(await page.content(), /bright[ _-]*data/i)
   }
   await by('button', 'Send message').waitFor()
+  await page.goto(origin + '/legal/')
+  const legal = page.getByRole('navigation', { name: 'Legal documents' })
+  await legal.waitFor()
+  const documents = await legal.locator('a').evaluateAll((links) => links.map((link) => link.pathname))
+  assert.equal(new Set(documents).size, 12)
+  for (const path of documents) {
+    await page.goto(origin + path)
+    await page.locator('article h1').waitFor()
+    assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), path)
+    await fit()
+    assert.doesNotMatch(await page.content(), /bright[ _-]*data/i)
+  }
   assert.equal(downloads.length, before)
   assert.deepEqual(calls, [])
   assert.deepEqual(errors, [])
@@ -181,7 +193,7 @@ try {
         time: new Date().toISOString(),
         browser: browser.version(),
         checks,
-        trust,
+        documents,
         domains: domains.size,
         available,
         pilots,

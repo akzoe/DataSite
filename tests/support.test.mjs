@@ -104,6 +104,8 @@ test('Requested mailbox verification is scoped, time-limited and distinct from a
     assert.equal((await user.get('/api/me')).member.role, role)
     await user.get('/api/ops/staff', 403)
     await user.post('/api/ops/settings', {}, 403)
+    await user.get('/api/ops/settings/legal', 403)
+    await user.post('/api/ops/settings/legal', {}, 403)
     await user.post('/api/ops/staff/verification', { id: admin.id }, 403)
   }
   await product(admin)
@@ -182,4 +184,56 @@ test('Contact queue paginates beyond 30, links only owned orders, supports claim
   await exec('UPDATE contact_messages SET created_at=unixepoch()-90*86400 WHERE id=?', id)
   assert.equal(await read(), undefined)
   assert.equal((await first('SELECT count(*) n FROM discrepancies')).n, 0)
+})
+
+test('Legal settings keep drafts private, publish reviewed revisions and withdraw atomically', async (t) => {
+  const { register, client, first, exec } = await createTestMarket(t)
+  const admin = await register('legaladmin', true),
+    anon = client(),
+    buyer = await register('reader')
+  const path = '/api/ops/settings/legal'
+  await anon.get(path, 401)
+  await buyer.post(path, {}, 403)
+  const live = () => anon.get('/api/legal')
+  const empty = { published: null, publishedAt: null }
+  assert.deepEqual(await live(), empty)
+  const save = (revision, draft, status = 200) =>
+    admin.post(path, { action: 'save', revision, draft }, status)
+  const publish = (revision, status = 200) =>
+    admin.post(path, { action: 'publish', revision, confirmed: true }, status)
+  await publish(0, 400)
+  await save(0, { dpaUrl: 'http://example.org/dpa' }, 400)
+  await save(0, { evidenceUrl: 'https://user@example.org/' }, 400)
+  await save(0, { company: 'Private draft' })
+  assert.deepEqual(await live(), empty)
+  await publish(1, 400)
+  const draft = {
+    company: 'Example Inc',
+    address: '1 Sample Road',
+    jurisdiction: 'Fixture jurisdiction',
+    certifications: 'Example scope',
+    evidenceUrl: 'https://example.org/proof',
+    dpaVersion: 'v2',
+    dpaUrl: 'https://example.org/dpa',
+  }
+  await save(1, draft)
+  await admin.post(path, { action: 'publish', revision: 2 }, 400)
+  await publish(1, 409)
+  await publish(2)
+  assert.deepEqual((await live()).published, draft)
+  await save(3, { company: 'Private replacement' })
+  assert.deepEqual((await live()).published, draft)
+  assert.doesNotMatch(JSON.stringify(await live()), /Private/)
+  await save(3, {}, 409)
+  const withdraw = { action: 'withdraw', revision: 4, confirmed: true }
+  await exec(
+    "CREATE TRIGGER reject_legal BEFORE INSERT ON audit WHEN NEW.action='legal_withdraw' BEGIN SELECT RAISE(ABORT,'test'); END",
+  )
+  await admin.post(path, withdraw, 503)
+  assert.deepEqual((await live()).published, draft)
+  await exec('DROP TRIGGER reject_legal')
+  await admin.post(path, withdraw)
+  assert.deepEqual(await live(), empty)
+  assert.equal((await admin.get(path)).draft.company, 'Private replacement')
+  assert.equal((await first("SELECT count(*) n FROM audit WHERE subject='site_legal'")).n, 5)
 })

@@ -2,7 +2,7 @@ import { type Route, siteUrl } from './index'
 type Context = {
   operation?: { title: string; description: string; href: string }
   site?: { name: string; key: string; items: readonly unknown[] }
-  info?: { title: string }
+  info?: { title: string; summary: string; href: string }
   category?: { label: string }
   tab?: { label: string }
 }
@@ -32,10 +32,11 @@ export function pageInfo(
       ? 'DataSite · 数据商城'
       : 'DataSite · API Marketplace'
   const description =
+    info?.summary ??
     operation?.description ??
     (site
       ? `Explore ${site.items.length} ${site.name} ${site.items.length === 1 ? 'API' : 'APIs'}. Review parameters, responses, and code examples.`
       : initialDescription)
-  const href = operation?.href ?? (site ? siteUrl(site.key) : null)
+  const href = info?.href ?? operation?.href ?? (site ? siteUrl(site.key) : null)
   return { title, heading, description, href }
 }
