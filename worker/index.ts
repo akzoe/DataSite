@@ -40,9 +40,9 @@ app.get('/api/health', async (c) => {
         EXISTS(SELECT 1 FROM trial_window WHERE id=1) AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='view' AND name='available_products')
         AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='trial_get_only')
         AND (SELECT count(*) FROM sqlite_schema WHERE name IN
-          ('email_requests','input_rejections','recovery_keys','trial_pauses','contact_messages','trial_feedback','trial_audience','trial_feeds','trial_products','trial_calls','trial_eligible',
+          ('billing_profiles','team_members','team_invitations','usage_alerts','email_requests','input_rejections','recovery_keys','trial_pauses','contact_messages','trial_feedback','trial_audience','trial_feeds','trial_products','trial_calls','trial_eligible',
            'cost_records','current_costs','call_restrictions','api_operations','order_versions','order_snapshot','catalog_switches',
-           'switch_catalog','directory_eligible','interest_events','offer_demand','directory_feedback'))=23`,
+           'switch_catalog','directory_eligible','interest_events','offer_demand','directory_feedback'))=27`,
     ).first())
   )
   return c.json({ ready }, ready ? 200 : 503)
@@ -88,6 +88,7 @@ export default {
       env.DB.prepare(
         `DELETE FROM email_requests WHERE requested_at<=unixepoch()-${mailbox.retentionSeconds}`,
       ),
+      env.DB.prepare('DELETE FROM team_invitations WHERE expires_at<=unixepoch()'),
       env.DB.prepare('DELETE FROM input_rejections WHERE day<unixepoch()/86400-29'),
     ])
     if (result.released) console.warn(JSON.stringify({ event: 'expired_holds', ...result }))

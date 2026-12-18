@@ -11,7 +11,13 @@ const usd = (requests: number) =>
     maximumFractionDigits: 3,
   })
 
-export function Pricing({ quota, profile, start, paymentsOpen }: Actions & { paymentsOpen: boolean }) {
+export function Pricing({
+  quota,
+  profile,
+  start,
+  paymentsOpen,
+  embedded = false,
+}: Actions & { paymentsOpen: boolean; embedded?: boolean }) {
   const [requests, setRequests] = useState(10000)
   const trial = quotaInfo({ profile, quota })
   const plans = [
@@ -66,7 +72,7 @@ export function Pricing({ quota, profile, start, paymentsOpen }: Actions & { pay
   return (
     <section className="space-y-8">
       <div>
-        <h1 className="vbg-custom-title">Pricing and plans</h1>
+        {!embedded && <h1 className="vbg-custom-title">Pricing and plans</h1>}
         <p className="mt-3 text-base text-muted">
           {!paymentsOpen && 'Only the free trial is available right now. '}Use these prices to estimate
           search and scraping costs.

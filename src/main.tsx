@@ -9,7 +9,7 @@ import { Feedback, Field, Form, Modal, Secret } from '@/components/shared'
 import { Catalog, Docs, SitePage, ProductSearch } from '@/pages/Catalog'
 import { footerPages, legalPage } from '@/packages/presentation/legal'
 import { Pricing } from '@/pages/Pricing'
-import { Dashboard } from '@/pages/Dashboard'
+
 import { OperatorPanel } from '@/pages/Operations'
 import { str } from '@/packages/presentation/index'
 import { describe } from '@/packages/http/client'
@@ -35,6 +35,7 @@ import {
   confirmRegistration,
   type Prepared,
 } from '@/packages/identity/client'
+const Dashboard = lazy(() => import('@/pages/Dashboard'))
 const Trust = lazy(() => import('@/pages/Trust'))
 const Workspace = lazy(() => import('@/pages/Workspace'))
 const initialDescription = document.querySelector<HTMLMetaElement>('meta[name=description]')!.content
@@ -42,10 +43,15 @@ const initialDescription = document.querySelector<HTMLMetaElement>('meta[name=de
 const adminDescription =
   '通过 DataSite 接口获取搜索结果、商品详情、评论和公开数据。按网站查找接口，在线调试 GET 或 POST 请求，复制 cURL、Python 和 JavaScript 示例。'
 
+function marketSection({ path, section }: ReturnType<typeof route>) {
+  return path === 'dashboard/playground' ? path : section
+}
+
 function App() {
   const [current, navigate] = useState(route)
   const previous = useRef(location.href)
   const page = current.section
+  const marketPage = marketSection(current)
   const admin = page === 'ops'
   const text = (english: string, chinese: string) => (admin ? chinese : english)
   const [profile, who] = useState<Profile | null>(null)
@@ -55,7 +61,7 @@ function App() {
   const refresh = useCallback(
     () =>
       storefront.refresh(
-        route().section,
+        marketSection(route()),
         ({ market, state, me }) => {
           setStore(market)
           setStatus(state)
@@ -76,12 +82,12 @@ function App() {
     (current.order
       ? page === 'ops'
         ? operatorTabs.find((t) => t.path === 'ops/orders')
-        : accountTabs[0]
+        : accountTabs.find((t) => t.path === 'dashboard/calls')
       : undefined)
   const operation = current.item ? store?.resolveOffer(current.item) : undefined
   const site = current.site ? store?.offersForSite(current.site) : undefined
   useInterest(profile, current.query, operation?.product)
-  const needsMarket = requiresCatalog(page)
+  const needsMarket = requiresCatalog(marketPage)
   const detail = !!current.item || page === 'apis' || page === 'sites'
   const { title, heading, description, href } = pageInfo(
     current,
@@ -167,7 +173,7 @@ function App() {
   }, [])
   useEffect(() => {
     void refresh()
-  }, [page, refresh])
+  }, [marketPage, refresh])
   function start() {
     if (profile) location.hash = 'dashboard'
     else open('register')
@@ -395,12 +401,8 @@ function App() {
           </section>
         ) : page === 'ops' && !profile?.member.operator ? (
           <p role="alert">此账号没有运营权限。</p>
-        ) : current.order && profile ? (
-          <OrderDetails
-            id={current.order}
-            operator={page === 'ops'}
-            key={profile.member.id + current.path}
-          />
+        ) : current.order && admin && profile ? (
+          <OrderDetails id={current.order} operator key={profile.member.id + current.path} />
         ) : page === 'pricing' ? (
           <Pricing {...common} paymentsOpen={!!status.currency} />
         ) : page === 'docs' ? (
@@ -414,13 +416,18 @@ function App() {
             refresh={refresh}
           />
         ) : page === 'dashboard' && profile ? (
-          <Dashboard
-            quota={common.quota}
-            path={current.path}
-            key={profile.member.id}
-            profile={profile}
-            refresh={refresh}
-          />
+          <Suspense fallback={<p role="status">Loading dashboard…</p>}>
+            <Dashboard
+              order={current.order}
+              market={store}
+              start={start}
+              quota={common.quota}
+              path={current.path}
+              key={profile.member.id}
+              profile={profile}
+              refresh={refresh}
+            />
+          </Suspense>
         ) : (
           <Catalog {...common} market={store!} current={current} />
         )}

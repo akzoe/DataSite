@@ -1,3 +1,8 @@
+import { billingInfo } from './billing.server'
+import { customerTeam } from './team.server'
+import { editProfile } from './edit.server'
+import { alertSettings } from './alerts.server'
+import { customerMetrics } from '../reporting/customer.server'
 import { surveyEligibility, surveyFlags, feedback, recordInterest } from '../demand/server'
 import { statement } from '../reporting/server'
 import { historyPage } from '../pagination/server'
@@ -26,6 +31,7 @@ customers.get('/', async (c) => {
     mine(`SELECT EXISTS(SELECT 1 FROM payments p WHERE p.user_id=?1 AND p.nonce='TRIAL') AS claimed,
       EXISTS(SELECT 1 FROM call_restrictions WHERE user_id=?1) AS restricted,
       (SELECT count(*) FROM calls WHERE sponsored=1 AND user_id=?1) AS used,
+      coalesce((SELECT threshold FROM usage_alerts WHERE user_id=?1),90) AS alertThreshold,
       ${surveyEligibility},
       EXISTS(SELECT 1 FROM operators WHERE role IN ('admin','finance') AND user_id<>?1) AS reviewer`),
   ])
@@ -48,6 +54,7 @@ customers.get('/', async (c) => {
       payments: paymentsPage.next,
     },
     canRequestTransfer: trial.results[0]?.reviewer === 1,
+    alertThreshold: trial.results[0].alertThreshold,
     sponsoredUsed: trial.results[0]?.used,
     restricted: trial.results[0]?.restricted === 1,
     trialClaimed: trial.results[0]?.claimed === 1,
@@ -67,3 +74,9 @@ customers.post('/keys', issueKey)
 customers.delete('/keys/:id', revokeKey)
 customers.post('/trial', claimTrial)
 customers.post('/payments', requestDeposit)
+
+customers.post('/metrics', customerMetrics)
+customers.post('/profile', editProfile)
+customers.post('/alerts', alertSettings)
+customers.on(['GET', 'POST'], '/billing', billingInfo)
+customers.on(['GET', 'POST'], '/team', customerTeam)

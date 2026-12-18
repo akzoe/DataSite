@@ -70,7 +70,7 @@ export function Paged<T>({
   )
 }
 
-function OrderRows({ rows, operator }: { rows: Call[]; operator: boolean }) {
+export function OrderRows({ rows, operator }: { rows: Call[]; operator: boolean }) {
   return (
     <ul className="divide-y">
       {rows.map((row) => (
@@ -122,18 +122,20 @@ export function OrderSearch({
   first,
   operator = false,
   initial = '',
+  initialQuery = '',
 }: {
   first?: Page<Call>
   operator?: boolean
   initial?: string
+  initialQuery?: string
 }) {
   const [{ search, attempt, customer, unit }, set] = useState({
-    search: '',
+    search: initialQuery,
     attempt: 0,
     customer: initial,
     unit: '',
   })
-  const [text, edit] = useState('')
+  const [text, edit] = useState(initialQuery)
   const [scope, scopeTo] = useState(initial)
   const [currency, choose] = useState('')
   const filtered = !!(search || customer || unit)
@@ -352,8 +354,8 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
   }, [id, operator, version])
   const o = data?.order
   return (
-    <section className="mx-auto max-w-4xl space-y-5">
-      <a className="btn btn-link px-0" href={operator ? '/#ops/orders' : '/#dashboard'}>
+    <section className="mx-auto w-full min-w-0 max-w-4xl space-y-5">
+      <a className="btn btn-link px-0" href={operator ? '/#ops/orders' : '/#dashboard/calls'}>
         <ArrowLeft />
         {operator ? '返回订单查询' : 'Back to API calls'}
       </a>

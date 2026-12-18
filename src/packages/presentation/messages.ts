@@ -1,6 +1,9 @@
 import { isAdminPage } from './index'
 
 const admin = {
+  team_verification_required: '请先验证邮箱。',
+  team_changed: '团队信息已变更，请刷新。',
+  billing_changed: '账单信息已变更，请刷新。',
   legal_empty: '请至少填写一项法务资料。',
   legal_company: '请同时填写公司全称和注册地址。',
   legal_certificate: '请同时填写合规认证和公开核验链接。',
@@ -90,6 +93,9 @@ const admin = {
 }
 
 const customer: Record<keyof typeof admin, string> = {
+  team_verification_required: 'Verify your email before joining a team.',
+  team_changed: 'Team membership or invitation changed. Refresh to check its status.',
+  billing_changed: 'Billing information changed. Refresh before saving again.',
   legal_empty: 'Add at least one legal detail.',
   legal_company: 'Provide the company name and registered address together.',
   legal_certificate: 'Provide the certification and verification link together.',

@@ -23,7 +23,7 @@ test('Chromium: manage a source and product, register a customer, issue and use 
     await field('Email').fill(email)
     await field('Sign-in key').fill(loginKey)
     await click('Sign in', dialog)
-    await find('API keys')
+    await button('Sign out').waitFor()
   }
   await desktop.goto(url)
   assert.equal(await desktop.evaluate(() => document.documentElement.lang), 'en-US')
@@ -104,6 +104,7 @@ test('Chromium: manage a source and product, register a customer, issue and use 
   await link('Dashboard')
   await find('0.97 test credits')
   await find(result.requestId)
+  await link('View all keys')
   await click('Revoke')
   await click('Confirm revocation')
   await find('Revoked')
@@ -113,7 +114,10 @@ test('Chromium: manage a source and product, register a customer, issue and use 
   await find('Sign in to view Transactions')
   await inputs('browser@example.org', loginKey)
   await find('0.97 test credits')
-  await desktop.getByRole('button', { name: 'Transactions', pressed: true }).waitFor()
+  await desktop
+    .locator('nav[aria-label="Dashboard sections"] a[aria-current=page]')
+    .getByText('Transactions')
+    .waitFor()
   assert.equal((await first('SELECT count(*) n FROM discrepancies')).n, 0)
   await desktop.setViewportSize({ width: 375, height: 812 })
   for (const route of ['Dashboard', 'All APIs', 'Docs']) {
@@ -184,6 +188,14 @@ test('Chromium: two separate sessions complete an operator-reviewed HKD top-up a
   await a.text('款项已入账。').waitFor()
   await b.by('Refresh').click()
   await b.text('Credited').waitFor()
+  await b.field('Go to dashboard page').selectOption('dashboard/invoices')
+  const [download] = await Promise.all([
+    b.p.waitForEvent('download'),
+    b.by('Download receipt', 'link').click(),
+  ])
+  assert.equal(download.suggestedFilename(), 'DataSite-receipt-' + invoice.id + '.txt')
+  assert.equal(await download.failure(), null)
+  await b.p.getByLabel('Go to dashboard page').selectOption('dashboard/keys')
   await b.by('Create key').click()
   await b.field('Name').fill('Live integration')
   await b.field('Balance').selectOption('HKD')

@@ -7,6 +7,7 @@ import type { Wallet } from '../ledger/models'
 import type { Entry } from '../ledger/models'
 export type Profile = {
   canRequestTransfer: boolean
+  alertThreshold: number
   sponsoredUsed: number
   trialClaimed: boolean
   restricted: boolean

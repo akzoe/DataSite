@@ -175,23 +175,34 @@ export function Account({
     }
   }, [version, member])
   return (
-    <div className="space-y-4 border-t p-4 sm:p-6">
+    <div className="space-y-5">
       <Feedback error={error} />
       {notice && (
         <p role="status" className="text-sm text-ink">
           {notice}
         </p>
       )}
-      <p className="text-sm wrap-anywhere">
-        Account ID <code>{member.id}</code> <CopyValue value={member.id} />
-      </p>
+      {error && (
+        <button className="btn btn-outline" onClick={() => reload('')}>
+          Retry
+        </button>
+      )}
+      {!data && !error && (
+        <p role="status" className="guide">
+          Loading security settings…
+        </p>
+      )}
       {data && (
         <>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-5 lg:grid-cols-2">
             <Panel title="Email verification">
               <div className="space-y-3 px-5 pb-5">
                 <p className="guide wrap-anywhere">
                   {member.email} · {member.emailVerified ? 'Verified' : 'Unverified'}
+                </p>
+                <p className="guide">
+                  Verification confirms access to your mailbox. You still need your sign-in key to log
+                  in.
                 </p>
                 {!member.emailVerified && (
                   <>
@@ -279,6 +290,9 @@ export function Account({
               )
             }
           >
+            <p className="guide px-5 pb-4">
+              End unfamiliar sessions here. Signing out a session leaves your API keys active.
+            </p>
             <Table head={['Session', 'Signed in', 'Expires', 'Actions']}>
               {data.sessions.map((session) => (
                 <tr key={session.id}>

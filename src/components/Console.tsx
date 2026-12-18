@@ -56,7 +56,7 @@ function Receipt({ info, op }: { info: ResponseInfo; op: Operation }) {
         </a>
       ) : (
         !result && (
-          <a href="/#dashboard" className="inline-block text-ink underline">
+          <a href="/#dashboard/calls" className="inline-block text-ink underline">
             View request history
           </a>
         )
@@ -111,7 +111,7 @@ export function Console({
       ) : step === 'restricted' ? (
         <p className="guide">
           New requests are suspended for this account.{' '}
-          <a className="underline" href="/#dashboard">
+          <a className="underline" href="/#dashboard/calls">
             View order history
           </a>
         </p>

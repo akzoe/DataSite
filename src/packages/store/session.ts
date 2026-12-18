@@ -6,7 +6,7 @@ import { type Status } from '../store/models'
 import { type Profile } from '../profile/model'
 import { marketplace, type Market } from './client'
 export function requiresCatalog(page: string) {
-  return ['catalog', 'home', 'sites', 'apis', 'docs'].includes(page)
+  return ['catalog', 'home', 'sites', 'apis', 'docs', 'dashboard/playground'].includes(page)
 }
 type Snapshot = { market?: Market; state: Status; me: Profile | null }
 export function createStorefront(load = loadMarket, request = api) {

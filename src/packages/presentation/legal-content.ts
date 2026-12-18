@@ -141,6 +141,14 @@ export const sections: Record<DocumentId, { heading: string; paragraphs: string[
       ],
     },
     {
+      heading: 'Billing details, teams and alerts',
+      paragraphs: [
+        'If you save billing information, we encrypt the contact name, billing email, address and optional tax ID. You can remove these details in Billing information. Removing the billing contact leaves transaction records intact.',
+        'Team invitations use verified account emails. An invitee can see the team name and the sender’s email. Pending invitations show the recipient email to the owner and expire after seven days. Members see display names and the combined number of calls during shared membership in the last 30 days. Joining does not share API keys, order contents or balances.',
+        'Your dashboard can show an alert based on how much of your trial allowance you have used. We save your threshold on your account. You can turn it off under Your plan.',
+      ],
+    },
+    {
       heading: 'Support and optional surveys',
       paragraphs: [
         'When you contact us, we collect your reply email, topic and message. We record a message ID, submission time and handling history. If you contact us from an order, we check that the order belongs to you before linking it to your message.',

@@ -26,13 +26,50 @@ export function scraperTab(id: string) {
   return scraperTabs[5]
 }
 
-export const accountTabs = [
-  { path: 'dashboard', label: 'API calls' },
-  { path: 'dashboard/usage', label: 'Usage and billing' },
-  { path: 'dashboard/ledger', label: 'Transactions' },
-  { path: 'dashboard/account', label: 'Account and security' },
-  { path: 'dashboard/payments', label: 'Top-up requests' },
+export const accountGroups = [
+  {
+    name: 'Workspace',
+    links: [
+      { path: 'dashboard', label: 'Overview' },
+      { path: 'dashboard/keys', label: 'Manage API keys' },
+      { path: 'dashboard/calls', label: 'API calls' },
+      { path: 'dashboard/playground', label: 'Playground' },
+    ],
+  },
+  {
+    name: 'API metrics',
+    links: [
+      { path: 'dashboard/metrics', label: 'Request volume' },
+      { path: 'dashboard/engines', label: 'Usage by API' },
+      { path: 'dashboard/timing', label: 'Response times' },
+      { path: 'dashboard/success', label: 'Success rates' },
+      { path: 'dashboard/users', label: 'Usage by key' },
+    ],
+  },
+  {
+    name: 'Plan and billing',
+    links: [
+      { path: 'dashboard/plan', label: 'Your plan' },
+      { path: 'dashboard/change-plan', label: 'Compare plans' },
+      { path: 'dashboard/credits', label: 'Extra credits' },
+      { path: 'dashboard/usage', label: 'Usage and billing' },
+      { path: 'dashboard/billing', label: 'Billing information' },
+      { path: 'dashboard/methods', label: 'Payment methods' },
+      { path: 'dashboard/invoices', label: 'Invoices and receipts' },
+      { path: 'dashboard/payments', label: 'Top-up requests' },
+      { path: 'dashboard/ledger', label: 'Transactions' },
+    ],
+  },
+  {
+    name: 'Account',
+    links: [
+      { path: 'dashboard/profile', label: 'Edit profile' },
+      { path: 'dashboard/account', label: 'Account and security' },
+      { path: 'dashboard/team', label: 'Team' },
+    ],
+  },
 ]
+export const accountTabs = accountGroups.flatMap((group) => group.links)
 export const operatorTabs = [
   { path: 'ops', label: '充值审核' },
   { path: 'ops/products', label: '数据源与商品' },

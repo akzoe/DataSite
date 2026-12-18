@@ -25,7 +25,7 @@ async function open(env: Env, context: string, sealed: string) {
   return Buffer.from(raw).toString()
 }
 
-function scoped(purpose: 'call' | 'source' | 'contact') {
+function scoped(purpose: 'call' | 'source' | 'contact' | 'billing') {
   return {
     save: (env: Env, id: string, plain: string) => seal(env, purpose + ':' + id, plain),
     read: (env: Env, id: string, cipher: string) => open(env, purpose + ':' + id, cipher),
@@ -34,3 +34,4 @@ function scoped(purpose: 'call' | 'source' | 'contact') {
 export const receipts = scoped('call')
 export const credentials = scoped('source')
 export const messages = scoped('contact')
+export const billingProfiles = scoped('billing')
