@@ -15,7 +15,8 @@ export const costInput = (n: number | null) => (n === null ? '' : (n / 1_000_000
 const precision = (currency: string) => (currency === 'USD' ? 3 : 2)
 export const scale = (currency: string) => 10 ** precision(currency)
 export const directoryOffer = { currency: 'USD', price: 3, unitsPerCurrency: scale('USD') } as const
-export const cardPending = '信用卡收款尚未开通。请勿付款或提交卡号、有效期或安全码。'
+export const cardPending = 'Airwallex 信用卡收款尚未开通。请勿付款或提交卡号、有效期或安全码。'
+export const isCardPending = (instructions: string) => instructions.includes('信用卡收款尚未开通')
 
 export function amount(n: number, currency: string) {
   const digits = precision(currency)
