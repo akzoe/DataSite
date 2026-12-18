@@ -262,7 +262,7 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
             </h1>
             <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
               <span className="font-medium text-ink">
-                {available.toLocaleString('en-US')} 个已开放 API
+                {available.toLocaleString('zh-CN')} 个已开放 API
               </span>
               <span>GET / POST</span>
               <span>成功结果保留 24 小时</span>

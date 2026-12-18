@@ -6,7 +6,7 @@ import { sponsorship } from '../packages/trials/index'
 import { type Actions } from '@/packages/store/client'
 
 const usd = (requests: number) =>
-  ((requests * directoryOffer.price) / directoryOffer.unitsPerCurrency).toLocaleString('en-US', {
+  ((requests * directoryOffer.price) / directoryOffer.unitsPerCurrency).toLocaleString('zh-CN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 3,
   })
@@ -116,7 +116,7 @@ export function Pricing({ quota, profile, start, paymentsOpen }: Actions & { pay
           </output>
         </div>
         <label className="mt-5 block text-sm" htmlFor="volume">
-          每月成功调用次数 · {requests.toLocaleString('en-US')}
+          每月成功调用次数 · {requests.toLocaleString('zh-CN')}
         </label>
         <input
           id="volume"
@@ -134,8 +134,8 @@ export function Pricing({ quota, profile, start, paymentsOpen }: Actions & { pay
         </div>
       </section>
       <p className="guide">
-        搜索与采集器共用全站 {quota.total.toLocaleString('en-US')} 次试用机会，剩余{' '}
-        {trial.shared.toLocaleString('en-US')}{' '}
+        搜索与采集器共用全站 {quota.total.toLocaleString('zh-CN')} 次试用机会，剩余{' '}
+        {trial.shared.toLocaleString('zh-CN')}{' '}
         次。试用次数不按月重置。地震、人口和气象预警接口只扣测试点，不占试用次数。
       </p>
     </section>

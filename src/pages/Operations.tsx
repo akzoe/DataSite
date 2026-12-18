@@ -29,7 +29,7 @@ import {
   Table,
   Title,
 } from '@/components/shared'
-import { amount, currencyName, units } from '@/packages/money/index'
+import { amount, currencyName, units, cardPending, isCardPending } from '@/packages/money/index'
 import { str, when } from '@/packages/presentation/index'
 import { api, describe } from '@/packages/http/client'
 import { type DirectoryItem, type Product } from '@/packages/store/models'
@@ -360,7 +360,11 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
                 minLength={4}
                 required
                 rows={4}
-                defaultValue={settings.instructions ?? ''}
+                defaultValue={
+                  !settings.instructions || isCardPending(settings.instructions)
+                    ? cardPending
+                    : settings.instructions
+                }
               />
             </Field>
             {!settings.currency && (
@@ -376,8 +380,14 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
                 disabled={!canActivate}
                 defaultChecked={canActivate && !!settings.active}
               />
-              向客户开放正式商品和人工转账
+              向客户开放正式商品和收款
             </label>
+            {(!settings.instructions || isCardPending(settings.instructions)) && (
+              <p className="guide">
+                预设为 Airwallex
+                信用卡收款。开通后按充值申请创建固定金额的单次付款链接，内部参考号填申请编号。核实到账后用支付流水号入账。
+              </p>
+            )}
             {!canActivate && (
               <p className="guide">
                 当前仅开放试用。确认 Workers Paid 已生效并部署正式配置后，才能开启收款。

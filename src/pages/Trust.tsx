@@ -9,7 +9,6 @@ export const pages = [
   {
     id: 'about',
     title: '关于我们',
-    name: 'About',
     intro: 'DataSite 是面向开发者的数据商城。你可以按网站查找接口，在线调试，再将查询代码接入应用。',
     sections: [
       [
@@ -33,7 +32,6 @@ export const pages = [
   {
     id: 'privacy',
     title: '隐私政策',
-    name: 'Privacy Policy',
     intro: 'DataSite 负责本网站及 API 服务中的个人信息处理。浏览公开目录和阅读文档无需注册。',
     sections: [
       [
@@ -65,7 +63,6 @@ export const pages = [
   {
     id: 'terms',
     title: '服务条款',
-    name: 'Terms of Service',
     intro:
       '本条款适用于你使用 DataSite 网站、控制台及 API 的行为。服务提供方为 DataSite。请在注册或发起请求前阅读。',
     sections: [
@@ -97,8 +94,7 @@ export const pages = [
   },
   {
     id: 'cookies',
-    title: 'Cookie 政策',
-    name: 'Cookie Policy',
+    title: '浏览器存储政策',
     intro:
       'DataSite 使用 Cookie 维持登录，并在当前标签页暂存待确认的请求编号，方便中断后重试。浏览公开目录无需登录。',
     sections: [
@@ -108,7 +104,7 @@ export const pages = [
       ],
       [
         '标签页中的请求编号',
-        '在线试用时，DataSite 使用 sessionStorage 按账号与接口暂存待确认的请求编号，以便刷新后重试。此项不保存 API 密钥或查询参数。关闭标签页或清除站点数据可能导致编号丢失，重试前请先核对订单。',
+        '在线试用时，DataSite 使用浏览器会话存储（sessionStorage）按账号与接口暂存待确认的请求编号，以便刷新后重试。此项不保存 API 密钥或查询参数。关闭标签页或清除站点数据可能导致编号丢失，重试前请先核对订单。',
       ],
       [
         '管理与清除',
@@ -123,7 +119,6 @@ export const pages = [
   {
     id: 'copyright',
     title: '版权声明',
-    name: 'Copyright',
     intro: 'DataSite 对本站自行创作的页面内容和接口文档保留相应权利。',
     sections: [
       [
@@ -143,7 +138,6 @@ export const pages = [
   {
     id: 'contact',
     title: '联系我们',
-    name: 'Contact',
     intro:
       '如需咨询接口、核对账单、提交隐私请求或版权申诉，请留下可接收回复的邮箱。普通留言无需登录，关联订单时请登录下单账号。',
     sections: [],
@@ -165,7 +159,7 @@ function Contact() {
       ? '咨询' +
         (plan === '月付' ? '包月' : '企业') +
         '方案，预计每月成功调用 ' +
-        volume.toLocaleString('en-US') +
+        volume.toLocaleString('zh-CN') +
         ' 次。\n'
       : ''
   const [receipt, setReceipt] = useState('')
@@ -243,9 +237,6 @@ export function Trust({ page }: { page: (typeof pages)[number] }) {
       </nav>
       <article className="min-w-0 space-y-8 wrap-anywhere">
         <header className="space-y-3 border-b pb-6">
-          <p lang="en" className="text-sm text-muted">
-            {page.name}
-          </p>
           <h1 className="vbg-custom-title">{page.title}</h1>
           {page.sections.length > 0 && (
             <p className="text-xs text-muted">DataSite · 更新于 2026 年 12 月 18 日</p>

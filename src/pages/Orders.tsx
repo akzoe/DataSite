@@ -1,3 +1,4 @@
+import { customerTitle } from '@/packages/store/client'
 import { listOrders, readOrder, downloadResult } from '@/packages/orders/client'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, RefreshCw, Search } from 'lucide-react'
@@ -82,7 +83,7 @@ function OrderRows({ rows, operator }: { rows: Call[]; operator: boolean }) {
                 className="font-medium text-ink after:absolute after:inset-0 hover:underline"
                 href={orderUrl(row.id, operator)}
               >
-                {row.title}
+                {operator ? row.title : customerTitle(row)}
               </a>
               <State state={row.state} />
               <span className="text-xs text-muted">{when(row.created_at)}</span>
@@ -244,7 +245,7 @@ export function OrderSearch({
           {filtered ? '没有匹配的订单' : '还没有调用记录'}
           {!operator && !search && (
             <a href="/#catalog" className="text-ink underline">
-              浏览 API
+              浏览接口
             </a>
           )}
         </Empty>
@@ -364,7 +365,7 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
         <>
           <section className="space-y-4 rounded-lg border bg-canvas p-5 wrap-anywhere">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="font-medium">{o.title}</h2>
+              <h2 className="font-medium">{operator ? o.title : customerTitle(o)}</h2>
               <State state={o.state} /> <code className="text-xs text-muted">接口版本 {o.contract}</code>
             </div>
             <dl className="grid gap-4 text-sm sm:grid-cols-2">

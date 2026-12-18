@@ -2,7 +2,7 @@ import { type Route, siteUrl } from './index'
 type Context = {
   operation?: { title: string; description: string; href: string }
   site?: { name: string; key: string; items: readonly unknown[] }
-  info?: { title: string; name: string }
+  info?: { title: string }
   category?: { label: string }
   tab?: { label: string }
 }
@@ -26,9 +26,7 @@ export function pageInfo(
           ? ''
           : undefined)
   const heading = title
-    ? [current.order ? '订单详情' : tab?.label, title, info?.name, 'DataSite']
-        .filter(Boolean)
-        .join(' · ')
+    ? [current.order ? '订单详情' : tab?.label, title, 'DataSite'].filter(Boolean).join(' · ')
     : 'DataSite · 数据商城'
   const description =
     operation?.description ??

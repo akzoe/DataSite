@@ -279,7 +279,14 @@ test('One cent covers three USD 0.003 calls, with no rounding, replay charge or 
   const { register, client, first, observed } = await createTestMarket(t)
   const admin = await register('ops', true)
   const buyer = await register('buyer')
-  await admin.post('/api/ops/settings', { currency, instructions: cardPending, active: true }, 409)
+  await admin.post('/api/ops/settings', { currency, instructions: cardPending, active: false })
+  const preset = (await admin.get('/api/ops')).settings
+  assert.equal(preset.active, 0)
+  assert.match(preset.instructions, /Airwallex/)
+  for (const instructions of [cardPending, '信用卡收款尚未开通。请勿付款或提交卡号、有效期或安全码。']) {
+    const blocked = await admin.post('/api/ops/settings', { currency, instructions, active: true }, 409)
+    assert.equal(blocked.error, 'card_pending')
+  }
   await admin.post('/api/ops/settings', { currency, instructions: 'Local fixture', active: true })
   const { directoryOffer } = await buyer.get('/api/catalog')
   assert.deepEqual(directoryOffer, { currency, price: 3, unitsPerCurrency: 1000 })

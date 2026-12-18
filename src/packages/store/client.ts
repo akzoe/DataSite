@@ -1,3 +1,4 @@
+import { dataTitle } from './titles'
 import { parseOperation } from '../operation/index.ts'
 import { type Product, type Status } from '../store/models'
 import { type Profile } from '../profile/model'
@@ -72,14 +73,14 @@ const methods: Record<string, string> = {
   search_url: '搜索页网址',
   best_sellers_url: '畅销榜',
   keyword: '关键词',
-  upc: 'UPC',
+  upc: '商品条码（UPC）',
   brand: '品牌',
   keywords: '关键词',
   seller: '卖家',
   profile_url: '主页网址',
   shop_url: '店铺网址',
   venue: '场地',
-  sku: 'SKU',
+  sku: '商品编码（SKU）',
   input_filter: '筛选条件',
   input_filters: '筛选条件',
   filter_url: '筛选页网址',
@@ -108,6 +109,15 @@ const methods: Record<string, string> = {
   podcast_url: '播客网址',
   domain: '域名',
 }
+export function customerTitle({ title, sponsored }: { title: string; sponsored: number }) {
+  if (!sponsored) return title
+  const [raw, action, key] = title.split(' · ')
+  if (action === '按网址采集') return dataTitle(raw) + ' · ' + action
+  if (action === '按条件发现' && key)
+    return dataTitle(raw) + ' · ' + (methods[key.replaceAll(' ', '_')] ?? action)
+  return title.replace('Beta', '测试版')
+}
+
 const engines = new Set([
   'google',
   'images',
@@ -123,6 +133,12 @@ const engines = new Set([
 const toolTitles: Record<string, string> = {
   google: 'Google 网页搜索',
   async: 'Google 异步搜索',
+  bing: 'Bing 网页搜索',
+  yahoo: 'Yahoo 网页搜索',
+  duckduckgo: 'DuckDuckGo 网页搜索',
+  yandex: 'Yandex 网页搜索',
+  baidu: '百度网页搜索',
+  naver: 'Naver 网页搜索',
   company: '公司搜索',
   people: '人员搜索',
 }
@@ -165,7 +181,7 @@ function describe(product: Product): Operation {
     domain ?? (engines.has(id) ? 'google' : ['company', 'people'].includes(id) ? 'business' : id)
   const brand = brands[site] ?? site
   const raw = product.title.split(' · ')[0].trim()
-  const object = labels[code] ?? raw.replace(/\bglobal dataset\b/i, 'Global')
+  const object = labels[code] ?? (domain ? dataTitle(raw) : raw)
   const key = mode?.replace('discover_by_', '')
   let method = mode === 'collect_by_url' ? '按网址' : (methods[key] ?? raw)
   if (['npmjs.com', 'pypi.org'].includes(domain) && mode === 'collect_by_url') method = '包名'

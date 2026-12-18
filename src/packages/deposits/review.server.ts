@@ -1,4 +1,4 @@
-import { cardPending } from '../money/index'
+import { isCardPending } from '../money/index'
 import { z } from 'zod'
 import { currency, fiat, money } from '../money/validation.server'
 import { body, type Ctx, fail, label, sql } from '../http/server'
@@ -77,7 +77,7 @@ export async function configureFunding(c: Ctx) {
     }),
   )
   requireEnabled(c.env, form.active ? 'activate' : 'pause', form.currency)
-  if (form.active && form.instructions === cardPending) fail(409, 'card_pending')
+  if (form.active && isCardPending(form.instructions)) fail(409, 'card_pending')
   const [saved] = await c.env.DB.batch<Record<string, unknown>>([
     sql(
       c.env.DB,
