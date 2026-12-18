@@ -8,7 +8,7 @@
 
 ## 网站信息
 
-[关于我们](https://datasite.moneycome.workers.dev/#about) · [隐私政策](https://datasite.moneycome.workers.dev/#privacy) · [服务条款](https://datasite.moneycome.workers.dev/#terms) · [Cookie 政策](https://datasite.moneycome.workers.dev/#cookies) · [版权声明](https://datasite.moneycome.workers.dev/#copyright) · [联系我们](https://datasite.moneycome.workers.dev/#contact)
+[关于我们](https://datasite.moneycome.workers.dev/#about) · [隐私政策](https://datasite.moneycome.workers.dev/#privacy) · [服务条款](https://datasite.moneycome.workers.dev/#terms) · [浏览器存储政策](https://datasite.moneycome.workers.dev/#cookies) · [版权声明](https://datasite.moneycome.workers.dev/#copyright) · [联系我们](https://datasite.moneycome.workers.dev/#contact)
 
 ## 试用
 

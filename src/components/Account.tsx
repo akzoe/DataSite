@@ -162,7 +162,7 @@ export function Account({
         </p>
       )}
       <p className="text-sm wrap-anywhere">
-        账号 ID <code>{member.id}</code> <CopyValue value={member.id} />
+        账号编号 <code>{member.id}</code> <CopyValue value={member.id} />
       </p>
       {data && (
         <>

@@ -408,9 +408,6 @@ function App() {
                 className="group text-sm text-ink aria-[current=page]:font-medium"
               >
                 <span className="group-hover:underline">{p.title}</span>
-                <span lang="en" className="mt-1 block text-xs font-normal text-muted">
-                  {p.name}
-                </span>
               </a>
             ))}
           </nav>

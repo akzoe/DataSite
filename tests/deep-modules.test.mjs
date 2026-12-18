@@ -287,3 +287,21 @@ test('approval must match the exact contents at apply time before any IO', async
   await assert.rejects(applyRelease(touch, { get: touch }, plan, reviewed, 'check'))
   assert.equal(calls, 0)
 })
+
+test('Chinese catalogue labels keep original names searchable and preserve receipt titles', async () => {
+  const { marketplace, customerTitle } = await import('../src/packages/store/client.ts')
+  const products = offers.map((o) => ({ ...o, directoryId: o.id, currency: 'TST' }))
+  const market = marketplace(products)
+  assert.equal(market.items.length, offers.length)
+  for (const op of market.items) {
+    assert.match(op.title, /\p{Script=Han}/u, op.id)
+    assert.doesNotMatch(op.title, /\b(?:products?|reviews|listings|profiles|posts)\b/i)
+  }
+  const first = products.find((p) => p.title.startsWith('1A Auto Products · 按网址'))
+  const op = market.resolveOffer(first.id)
+  assert.equal(op.title, '1A Auto 商品 · 按网址')
+  assert.ok(op.search.includes('1a auto products'))
+  assert.equal(customerTitle({ ...first, sponsored: 1 }), '1A Auto 商品 · 按网址采集')
+  assert.equal(customerTitle({ ...first, sponsored: 0 }), first.title)
+  assert.equal(first.title, '1A Auto Products · 按网址采集')
+})
