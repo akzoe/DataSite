@@ -57,7 +57,7 @@ test('Chromium: discover, sign up in place, copy, run, retrieve, diagnose, pause
   await p.getByText(/目前仅开放免费试用/).waitFor()
   await p.getByRole('slider').press('Home')
   await p.getByRole('slider').press('ArrowRight')
-  await p.locator('output').filter({ hasText: '$3.00' }).waitFor()
+  await p.locator('output').filter({ hasText: '3.00 美元 / 月' }).waitFor()
   await link('咨询包月')
   assert.match(await field('留言内容').inputValue(), /咨询包月方案，预计每月成功调用 1,000 次/)
   assert.equal(catalogs.length, 0)

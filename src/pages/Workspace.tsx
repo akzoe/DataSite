@@ -2,6 +2,7 @@ import { sponsored, offerStatus, quotaInfo } from '@/packages/trials/client'
 import { siteUrl } from '@/packages/navigation/index'
 import { prepareInput, toggleDraft } from '@/packages/inputs/draft'
 import { useState } from 'react'
+import { messages } from '@/packages/presentation/messages'
 import { ChevronRight, FileCode2, Terminal } from 'lucide-react'
 import { CopyValue, Field } from '@/components/shared'
 import { Console } from '@/components/Console'
@@ -11,7 +12,7 @@ import type { Method } from '@/packages/requests/wire'
 import { requestExample, type Language } from '@/packages/requests/examples'
 import {
   useContract,
-  descriptions,
+  outputLabel,
   inputHelp,
   inputLabel,
   issueText,
@@ -29,7 +30,9 @@ export default function Workspace(props: Props) {
   if (error)
     return (
       <div className="space-y-3">
-        <p role="alert">参数与返回字段加载失败。{error}</p>
+        <p role="alert">
+          参数与返回字段加载失败。{/[\u3400-\u9fff]/.test(error) ? error : '请稍后重试。'}
+        </p>
         <button className="btn btn-outline" onClick={retry}>
           重试
         </button>
@@ -64,7 +67,7 @@ function Parameter({
   const title = inputLabel(op, field)
   const hint = [
     name,
-    kinds[type] ?? type,
+    kinds[type] ?? '其他类型（' + type + '）',
     required ? '必填' : '可选',
     type === 'url'
       ? op.site + ' 或其子域名'
@@ -187,6 +190,7 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
   const [all, set] = useState(false)
   const { sample, output, row, path, type } = spec
   const fields = all ? output : output.slice(0, 8)
+  const reason = spec.scrape ? 'no_results' : 'invalid_payload'
   return (
     <section className="min-w-0 space-y-3 border-t pt-5">
       <h2 className="text-xl font-medium">返回结果</h2>
@@ -220,11 +224,9 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
               >
                 <dt className="min-w-0 wrap-anywhere">
                   <code className="text-xs">{name}</code>
-                  {descriptions[name] && (
-                    <span className="ml-2 text-xs text-muted">{descriptions[name]}</span>
-                  )}
+                  <span className="ml-2 text-xs text-muted">{outputLabel(op, name)}</span>
                 </dt>
-                <dd className="text-xs text-muted">{kinds[kind] ?? kind}</dd>
+                <dd className="text-xs text-muted">{kinds[kind] ?? '其他类型（' + kind + '）'}</dd>
               </div>
             ))}
           </dl>
@@ -259,8 +261,9 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
       <details className="border-t pt-3 text-sm leading-6 text-ink">
         <summary className="cursor-pointer font-medium text-ink">失败原因、费用与重试</summary>
         <p className="mt-2">
-          400 请按 <code>field</code> 和 <code>reason</code> 修改参数。401 检查 API 密钥，402
-          检查余额，403 查看账号状态和剩余试用次数。未受理的请求不扣费，也不占次数。
+          400 请根据字段名 <code>field</code> 和错误原因 <code>reason</code> 修改参数。
+          <code>required</code> 表示缺少必填项。401 检查 API 密钥，402 检查余额，403
+          查看账号状态和剩余试用次数。未受理的请求不扣费，也不占次数。
         </p>
         {op.product.parameter && (
           <pre className="mt-2 rounded-lg bg-subtle p-3 whitespace-pre">
@@ -286,7 +289,7 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
           {JSON.stringify(
             {
               error: 'upstream_failed',
-              reason: spec.scrape ? 'no_results' : 'invalid_payload',
+              reason,
               charged: 0,
               released: op.product.price,
               currency: op.product.currency,
@@ -296,11 +299,11 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
             2,
           )}
         </pre>
-        {spec.scrape && (
-          <p className="mb-2">
-            <code>no_results</code> 表示没有找到记录。请检查目标页面或放宽筛选条件。
-          </p>
-        )}
+        <p className="mb-2">
+          <code>{reason}</code>：{messages[reason]}
+          <code>released</code> 是退回的冻结金额（最小计价单位），<code>attempts</code>{' '}
+          是占用的试用次数。
+        </p>
         <p>
           网络中断或收到 429、503 时，先在控制台查询原订单，再用原编号重试。409 <code>in_progress</code>{' '}
           表示仍在处理，等 2 秒后再试。410 表示结果已过期，仍可查账。

@@ -439,6 +439,7 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
             {o.failure && (
               <div className="rounded-lg bg-warning p-3 text-sm leading-6 text-warning">
                 <p>{messages[o.failure] ?? messages.upstream_failed}</p>
+                {!operator && '失败原因代码：'}
                 <code className="text-xs">{o.failure}</code>
               </div>
             )}

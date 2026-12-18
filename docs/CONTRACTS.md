@@ -4,6 +4,8 @@
 
 ## 商城与接口
 
+- **前台语言**。商城、接口文档和客户订单使用简体中文。保留品牌、原文检索、协议字段、响应样本和订单快照，运营后台沿用原始数据。更新目录时核对[商品译名](../src/packages/store/titles.ts)和[返回字段释义](../src/packages/inputs/output-labels.json)。[中文覆盖测试](../tests/customer-titles.test.mjs)检查字段遗漏，[浏览器测试](../tests/browser.test.mjs)核对展开字段和页面标题。
+
 - **找商品**。[App](../src/main.tsx) 按 [route](../src/packages/navigation/index.ts) 打开站点和接口页。[loadMarket](../src/packages/store/client.ts) 合并静态目录与 `/api/storefront`，由 `marketplace` 归组。目录加载失败会清除缓存，允许再试。[catalog](../src/packages/store/server.ts) 还服务 `/api/catalog`。前者单列试用清单和可用状态，后者列出可调用商品。查漏项时对照两条路由和 [available_products](../migrations/0010_market_access.sql)。
 - **改报价或上下架**。[运营路由](../src/packages/operations/server.ts) 管来源、商品和暂停。[目录脚本](../scripts/sponsor.mjs) 切换试用版本。[switch_catalog 与 order_snapshot](../migrations/0013_catalog.sql) 分别在切换和受理时生效。商城只公开全站、站点或单品暂停范围，不展示运营原因。保留同一操作的不同报价路径、各层暂停和历史订单版本。切换与回退按[目录发布步骤](OPERATIONS.md#bright-data)执行。
 - **改字段**。[刷新脚本](../scripts/refresh-catalog.mjs) 用运营身份生成 `tmp/directory.json`。[离线编译器](../scripts/compile-contracts.mjs) 再结合外部字段快照生成 [目录](../public/directory.json)、[输入](../shared/inputs.json)和[输出与示例](../src/lib/output-fields.json)。从生成器查差异。交叉检查 [parameterIssue](../src/packages/inputs/index.ts)、[字段说明](../src/packages/inputs/client.ts)、[接口页](../src/pages/Workspace.tsx) 和 [requestExample](../src/packages/requests/examples.ts)。未知字段保留 JSON 输入。无原始快照时不能确认重建一致。

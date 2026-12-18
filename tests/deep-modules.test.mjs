@@ -302,6 +302,6 @@ test('Chinese catalogue labels keep original names searchable and preserve recei
   assert.equal(op.title, '1A Auto 商品 · 按网址')
   assert.ok(op.search.includes('1a auto products'))
   assert.equal(customerTitle({ ...first, sponsored: 1 }), '1A Auto 商品 · 按网址采集')
-  assert.equal(customerTitle({ ...first, sponsored: 0 }), first.title)
+  assert.equal(customerTitle({ ...first, sponsored: 0 }), '1A Auto 商品 · 按网址采集')
   assert.equal(first.title, '1A Auto Products · 按网址采集')
 })

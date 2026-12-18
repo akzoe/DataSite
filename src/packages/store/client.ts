@@ -1,4 +1,4 @@
-import { dataTitle } from './titles'
+import { dataDescription, dataTitle } from './titles'
 import { parseOperation } from '../operation/index.ts'
 import { type Product, type Status } from '../store/models'
 import { type Profile } from '../profile/model'
@@ -43,6 +43,7 @@ const brands: Record<string, string> = {
 }
 const synonyms: Record<string, string> = {
   'amazon.com': '亚马逊',
+  'walmart.com': '沃尔玛',
   'google.com': '谷歌',
   google: '谷歌 搜索引擎',
   'linkedin.com': '领英',
@@ -110,12 +111,12 @@ const methods: Record<string, string> = {
   domain: '域名',
 }
 export function customerTitle({ title, sponsored }: { title: string; sponsored: number }) {
-  if (!sponsored) return title
   const [raw, action, key] = title.split(' · ')
   if (action === '按网址采集') return dataTitle(raw) + ' · ' + action
   if (action === '按条件发现' && key)
     return dataTitle(raw) + ' · ' + (methods[key.replaceAll(' ', '_')] ?? action)
-  return title.replace('Beta', '测试版')
+  if (sponsored && Object.hasOwn(toolOrders, title)) return toolOrders[title]
+  return dataTitle(title).replace('（Beta）', '（测试版）')
 }
 
 const engines = new Set([
@@ -141,6 +142,15 @@ const toolTitles: Record<string, string> = {
   naver: 'Naver 网页搜索',
   company: '公司搜索',
   people: '人员搜索',
+}
+const toolOrders: Record<string, string> = {
+  'Google · JSON': toolTitles.google,
+  'Bing · JSON': toolTitles.bing,
+  'Yahoo · HTML': toolTitles.yahoo,
+  'DuckDuckGo · HTML': toolTitles.duckduckgo,
+  'Yandex · HTML': toolTitles.yandex,
+  '百度 · HTML': toolTitles.baidu,
+  'Naver · HTML': toolTitles.naver,
 }
 const searchTerms = [
   [/product|sku|shopping/i, '商品 产品 电商'],
@@ -181,9 +191,9 @@ function describe(product: Product): Operation {
     domain ?? (engines.has(id) ? 'google' : ['company', 'people'].includes(id) ? 'business' : id)
   const brand = brands[site] ?? site
   const raw = product.title.split(' · ')[0].trim()
-  const object = labels[code] ?? (domain ? dataTitle(raw) : raw)
+  const object = labels[code] ?? (domain ? dataTitle(raw) : (toolTitles[id] ?? dataTitle(raw)))
   const key = mode?.replace('discover_by_', '')
-  let method = mode === 'collect_by_url' ? '按网址' : (methods[key] ?? raw)
+  let method = mode === 'collect_by_url' ? '按网址' : (methods[key] ?? object)
   if (['npmjs.com', 'pypi.org'].includes(domain) && mode === 'collect_by_url') method = '包名'
   if (code === 'gd_lyrexgxc24b3d4imjt')
     method = mode === 'collect_by_url' ? '文件网址' : key === 'url' ? '仓库网址' : '搜索页网址'
@@ -192,9 +202,9 @@ function describe(product: Product): Operation {
   const title = domain
     ? label + ' · ' + method
     : product.slug.startsWith('try-') || !product.slug
-      ? (toolTitles[id] ?? product.title)
-      : product.title
-  let description = product.description
+      ? (toolTitles[id] ?? dataTitle(product.title))
+      : dataTitle(product.title)
+  let description = dataDescription(product.description)
   if (domain)
     description = '按' + method.replace(/^按/, '') + '查询 ' + domain + '，成功时返回一条结构化记录。'
   if (id === pilots[0]) description = '输入关键词，获取网页标题、链接和搜索排名。'
@@ -210,16 +220,21 @@ function describe(product: Product): Operation {
     description = '输入关键词，读取搜索结果页的 HTML。'
   if (id === 'async') description = '输入关键词，DataSite 会等待搜索任务完成并返回结果。'
   if (id === 'company' || id === 'people')
-    description = '用自然语言描述筛选条件，匹配一条' + (id === 'company' ? '公司' : '人员') + '记录。'
+    description =
+      '用自然语言描述筛选条件，匹配一条' +
+      (id === 'company' ? '公司' : '人员') +
+      '记录。此功能需额外开通测试版权限。'
   const words = searchTerms.filter(([re]) => re.test(product.title)).map(([, term]) => term)
   const search = [
     brand,
     site,
     synonyms[site],
+    synonyms[site] && synonyms[site].split(' ')[0] + object.replace(brand, '').trim(),
     object,
     title,
     method,
     product.title,
+    product.description,
     description,
     product.source,
     product.slug,

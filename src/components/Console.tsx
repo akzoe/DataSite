@@ -5,6 +5,7 @@ import { interpretReceipt, type ResponseInfo } from '@/packages/calls/receipt'
 import { useState } from 'react'
 import { ArrowRight, Check, KeyRound } from 'lucide-react'
 import { str } from '@/packages/presentation/index'
+import { messages } from '@/packages/presentation/messages'
 import { api } from '@/packages/http/client'
 import { amount } from '@/packages/money/index'
 import { orderUrl } from '@/packages/navigation/index'
@@ -14,6 +15,7 @@ import { CopyValue, Field, Form, Secret } from './shared'
 
 function Receipt({ info, op }: { info: ResponseInfo; op: Operation }) {
   const { result, failure, nonce, message, code } = info
+  const reason = failure?.reason ?? code
   const order = result?.requestId ?? failure?.requestId
   const billing = interpretReceipt(info, sponsored(op.product))
   return (
@@ -30,9 +32,16 @@ function Receipt({ info, op }: { info: ResponseInfo; op: Operation }) {
         <div className="space-y-1">
           <p className="font-medium text-error">{message}</p>
           {code && (
-            <code className="text-xs text-muted">
-              HTTP {info.status} · {failure?.reason ?? code}
-            </code>
+            <>
+              <code className="text-xs text-muted">
+                HTTP {info.status} · {reason}
+              </code>
+              {reason && !messages[reason] && (
+                <p className="text-xs text-muted">
+                  暂无此失败原因的中文说明，请将错误信息{order ? '和订单编号' : ''}提供给支持人员。
+                </p>
+              )}
+            </>
           )}
         </div>
       )}

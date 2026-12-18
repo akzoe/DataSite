@@ -14,7 +14,7 @@ export function pageInfo(
   const page = current.section
   const title =
     operation?.title ??
-    (site ? site.name + ' API' : undefined) ??
+    (site ? site.name + ' 接口' : undefined) ??
     info?.title ??
     category?.label ??
     (tab && (page === 'ops' ? '运营管理' : '控制台')) ??
@@ -31,7 +31,7 @@ export function pageInfo(
   const description =
     operation?.description ??
     (site
-      ? site.name + ' 的 ' + site.items.length + ' 个 API。选择数据类型，查看参数、响应和调用示例。'
+      ? site.name + ' 的 ' + site.items.length + ' 个接口。选择数据类型，查看参数、响应和调用示例。'
       : initialDescription)
   const href = operation?.href ?? (site ? siteUrl(site.key) : null)
   return { title, heading, description, href }

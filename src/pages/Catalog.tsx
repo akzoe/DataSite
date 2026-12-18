@@ -256,13 +256,13 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
         <section className="vbg-custom-hero">
           <div>
             <h1>
-              用 API 获取
+              通过接口获取
               <br />
               网页数据。
             </h1>
             <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
               <span className="font-medium text-ink">
-                {available.toLocaleString('zh-CN')} 个已开放 API
+                已开放 {available.toLocaleString('zh-CN')} 个接口
               </span>
               <span>GET / POST</span>
               <span>成功结果保留 24 小时</span>
@@ -290,7 +290,7 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
         {menu}
         {!!market.quick.length && (
           <section>
-            <SectionLink title="快速接入" href="/#docs" label="第一次调用 API" />
+            <SectionLink title="快速接入" href="/#docs" label="第一次调用接口" />
             <Cards quick items={singles(market.quick)} actions={actions} />
           </section>
         )}
@@ -418,7 +418,7 @@ export function SitePage({ site, ...actions }: Actions & { site: Group }) {
       <section className="min-w-0">
         <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="vbg-custom-title wrap-anywhere">{site.name} API</h1>
+            <h1 className="vbg-custom-title wrap-anywhere">{site.name} 接口</h1>
             <p className="mt-2 text-sm text-muted">
               {site.key.includes('.') ? site.key + ' · ' : ''}
               {objects.length} 类数据 · {site.items.length} 个接口

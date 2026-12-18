@@ -1,7 +1,7 @@
 import { parseOperation } from '../operation/index.ts'
 export const categories = [
   { path: 'catalog', label: '全部商品' },
-  { path: 'catalog/available', label: '可调用 API' },
+  { path: 'catalog/available', label: '可调用接口' },
   { path: 'catalog/search', label: '搜索与网页' },
   { path: 'catalog/scrapers', label: '采集器' },
   { path: 'catalog/public', label: '公开数据' },

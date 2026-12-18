@@ -377,7 +377,7 @@ test('Chromium: browse the data directory without calling upstream and replace a
   await page.getByRole('link', { name: '价格', exact: true }).click()
   await page.getByRole('slider').press('Home')
   await page.getByRole('slider').press('ArrowRight')
-  await page.locator('output').filter({ hasText: '$3.00' }).waitFor()
+  await page.locator('output').filter({ hasText: '3.00 美元 / 月' }).waitFor()
   await page.getByRole('link', { name: '商城首页' }).first().click()
   assert.equal(await page.locator('a[href$="#catalog/datasets"]').count(), 0)
   const methods = page.getByRole('navigation', { name: '采集方式' })
@@ -425,6 +425,13 @@ test('Chromium: browse the data directory without calling upstream and replace a
   await page.locator('article a[href="/sites/1aauto.com"]').waitFor()
   assert.equal(await page.locator('article').count(), 1)
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  const github = 'scrape:gd_lyrexgxc24b3d4imjt:collect_by_url:github.com'
+  await page.goto(url + '/apis/d/' + encodeURIComponent(github))
+  await button(/^查看全部 \d+ 个字段$/).click()
+  const issues = page.locator('dt').filter({ hasText: 'num_issues' })
+  assert.match(await issues.innerText(), /议题数/)
+  await page.goBack()
+  await page.locator('article a[href="/sites/1aauto.com"]').waitFor()
   const currency = 'USD'
   await admin.post('/api/ops/settings', { currency, instructions: 'Test only', active: true })
   const { id } = await admin.post(
@@ -447,11 +454,16 @@ test('Chromium: browse the data directory without calling upstream and replace a
   await page.reload()
   await page.getByRole('link', { name: '清除搜索' }).click()
   await category(/^采集器 [1-9]/).waitFor()
-  await category('可调用 API 1').click()
-  await page.getByRole('heading', { level: 1, name: /可调用 API/ }).waitFor()
+  await category('可调用接口 1').click()
+  await page.getByRole('heading', { level: 1, name: /可调用接口/ }).waitFor()
   assert.equal(await page.locator('article').count(), 1)
-  await page.getByRole('link', { name: 'Google Search', exact: true }).click()
+  await page.getByRole('link', { name: 'Google 搜索', exact: true }).click()
   await page.getByText('成功扣 0.003 USD', { exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => document.title), 'Google 搜索 · DataSite')
+  assert.match(
+    await page.evaluate(() => document.querySelector('meta[name="description"]').content),
+    /输入关键词/,
+  )
   await page.goto(url + '/#catalog/available?item=api%3Agoogle-search')
   await page.waitForURL(url + '/apis/google-search')
   await button('注册并试用').click()

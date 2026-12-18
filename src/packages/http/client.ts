@@ -18,7 +18,7 @@ export class ServerError extends Error {
   ) {
     super(
       (messages[detail.reason ?? code] ?? messages[code] ?? '请求未完成，请稍后重试。') +
-        (field ? ' (' + field + ')' : ''),
+        (field ? '（字段：' + field + '）' : ''),
     )
   }
 }

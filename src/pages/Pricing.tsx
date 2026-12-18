@@ -31,11 +31,7 @@ export function Pricing({ quota, profile, start, paymentsOpen }: Actions & { pay
       name: '按量计费',
       price: '$' + usd(1000),
       unit: '每 1,000 次成功调用',
-      details: [
-        amount(directoryOffer.price, 'USD') + ' / 次',
-        '不足千次按实际次数计算',
-        '重取原订单结果不另计费',
-      ],
+      details: ['每次 ' + usd(1) + ' 美元', '不足千次按实际次数计算', '重取原订单结果不另计费'],
       action: '估算费用',
       href: null,
     },
@@ -112,7 +108,7 @@ export function Pricing({ quota, profile, start, paymentsOpen }: Actions & { pay
             htmlFor="volume"
             className="text-[2rem] leading-10 font-medium tracking-tight tabular-nums"
           >
-            ${usd(requests)} <span className="text-sm font-normal">USD / 月</span>
+            {usd(requests)} <span className="text-sm font-normal">美元 / 月</span>
           </output>
         </div>
         <label className="mt-5 block text-sm" htmlFor="volume">

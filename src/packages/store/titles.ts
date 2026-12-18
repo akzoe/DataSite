@@ -1,10 +1,13 @@
 // Translate the data type, keeping the source's own spelling and the stored order title intact.
 const types: Record<string, string> = {
   products: '商品',
+  'complete products': '完整商品信息',
+  'category products': '分类商品',
   product: '商品',
   'products unified schema': '商品（统一格式）',
   'products global dataset': '全球商品',
   'products search': '商品搜索',
+  'product search': '商品搜索',
   'products search us': '美国商品搜索',
   'products search (gmv)': '商品搜索（GMV）',
   'products zipcodes': '按邮编查询商品',
@@ -14,7 +17,25 @@ const types: Record<string, string> = {
   'products tw': '台湾商品',
   'sellers info': '卖家信息',
   'product reviews': '商品评论',
+  'product details': '商品详情',
+  'product information': '商品信息',
+  'products details': '商品详情',
+  'products information': '商品信息',
   'company reviews': '公司评价',
+  'company details': '公司详情',
+  'company profile': '公司资料',
+  'business details': '企业详情',
+  'hotel details': '酒店详情',
+  'property details': '房源详情',
+  'properties details': '房源详情',
+  'profile details': '个人资料',
+  'profile information': '个人资料',
+  'search results': '搜索结果',
+  'search page': '搜索页',
+  details: '详情',
+  detail: '详情',
+  information: '信息',
+  info: '信息',
   reviews: '评论',
   search: '搜索',
   'shopping search': '购物搜索',
@@ -88,6 +109,11 @@ const types: Record<string, string> = {
   shop: '店铺',
 }
 const special: Record<string, string> = {
+  'Apple App Store': 'Apple App Store 应用',
+  'Google Play Store': 'Google Play 应用',
+  eBay: 'eBay 商品',
+  npmjs: 'npm 软件包',
+  pypi: 'PyPI 软件包',
   'World population': '世界人口',
   'World zipcodes': '全球邮编',
   'US lawyers directory': '美国律师名录',
@@ -97,10 +123,17 @@ const special: Record<string, string> = {
 export function dataTitle(raw: string) {
   const name = raw.trim().replace(/\s+/g, ' ').replace('X (formerly Twitter)', 'X（原 Twitter）')
   if (Object.hasOwn(special, name)) return special[name]
+  if (Object.hasOwn(types, name.toLowerCase())) return types[name.toLowerCase()]
   for (const sep of name.matchAll(/\s+/g)) {
     const type = name.slice(sep.index + 1).toLowerCase()
     if (Object.hasOwn(types, type))
       return name.slice(0, sep.index).replace(/\s*[-–]$/, '') + ' ' + types[type]
   }
   return name
+}
+
+export function dataDescription(text: string) {
+  // Only translate recognized templates. Free-form merchant terms must remain intact.
+  const type = /^Fetches (.+) from the source\.$/i.exec(text)?.[1].toLowerCase()
+  return type && Object.hasOwn(types, type) ? '从数据源获取' + types[type] + '。' : text
 }
