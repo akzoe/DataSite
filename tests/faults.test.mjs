@@ -94,6 +94,56 @@ test('Failed reservation and settlement writes have distinct, retry-safe outcome
   }
 })
 
+test('Database settlement guard rejects capture after the hold expires while allowing release', async (t) => {
+  const { register, first, exec } = await createTestMarket(t, { live: false })
+  const admin = await register('manager', true)
+  const user = await register('consumer')
+  await product(admin, { price: 7 })
+  await user.post('/api/me/trial', {}, 201)
+  const { id: keyId } = await user.post('/api/me/keys', { label: 'Guard', currency: 'TST' }, 201)
+  const insert = (id, age) =>
+    exec(
+      `INSERT INTO calls(id,user_id,key_id,currency,slug,price,nonce,fingerprint,created_at)
+      VALUES(?,?,?,'TST','places',7,?,'fixture',unixepoch()-?)`,
+      id,
+      user.id,
+      keyId,
+      'nonce-' + id,
+      age,
+    )
+  await insert('expired', 121)
+  await assert.rejects(
+    exec(
+      "UPDATE calls SET state='succeeded',result='sealed',finished_at=unixepoch() WHERE id='expired'",
+    ),
+    /invalid_settlement/,
+  )
+  assert.deepEqual(await first("SELECT state,result,failure FROM calls WHERE id='expired'"), {
+    state: 'reserved',
+    result: null,
+    failure: null,
+  })
+  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 93, held: 7 })
+  assert.equal(
+    (await first("SELECT count(*) AS n FROM ledger WHERE event_id='expired' AND kind='capture'")).n,
+    0,
+  )
+  await exec(
+    "UPDATE calls SET state='released',failure='expired_hold',finished_at=unixepoch() WHERE id='expired'",
+  )
+  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 100, held: 0 })
+  await insert('fresh', 60)
+  await exec(
+    "UPDATE calls SET state='succeeded',result='sealed',finished_at=unixepoch() WHERE id='fresh'",
+  )
+  assert.deepEqual(await first("SELECT state,result,failure FROM calls WHERE id='fresh'"), {
+    state: 'succeeded',
+    result: 'sealed',
+    failure: null,
+  })
+  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 93, held: 0 })
+})
+
 test('Manual recovery and its audit entry commit together', async (t) => {
   const { register, first, exec } = await createTestMarket(t)
   const admin = await register('manager', true)

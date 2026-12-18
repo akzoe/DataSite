@@ -24,10 +24,10 @@
 
 ## 调用与交付
 
-1. [在线试用](../src/components/Console.tsx) 在当前标签页用 `sessionStorage` 保存待确认编号。[consume](../src/packages/calls/server.ts) 接收 GET 和 POST，拒绝 HEAD。有效密钥下先按用户、币种和请求编号查 `calls`，再比较密钥 ID、路径和输入。相同请求可跨方法重放，不同指纹返回冲突。回执不明时保留原编号，查订单后再决定是否新建。
+1. [在线试用](../src/components/Console.tsx) 在当前标签页用 `sessionStorage` 保存待确认编号。[consume](../src/packages/calls/server.ts) 接收 GET 和 POST，拒绝 HEAD。有效密钥下先按用户、币种和请求编号查 `calls`，再比较密钥 ID、路径和输入。相同请求可跨方法重放，不同指纹返回冲突。回执不明时保留原编号，查订单后再决定是否新建。首次限流发生在受理之前，服务端明确零扣款并清除待确认号。已有待确认号时，重试被拒只说明本次未受理，须保留原编号查单。浏览器存储清除失败仍保留本次确认结果并提示可用新号，重新加载后旧号再次出现时按原订单重放。
 2. 新请求先校验商品与参数。写 `calls` 时复核权限、价格、余额和[试用限额](../src/packages/trials/index.ts)。受理后冻结金额，目录试用同时占次数。失败退冻结额，已占次数保留。公开示例不占目录次数。
 3. 按来源走 [prepareBright](../src/packages/delivery/lib/provider.server.ts) 或 [prepareDelivery](../src/packages/delivery/server.ts)。普通来源先查状态、格式和字段。[validateDelivery](../src/packages/delivery/feeds.ts) 对[三个完整地址](../src/packages/delivery/sources.ts)追加内容校验，其他地址返回 false，继续通用交付。改地址同时核对 [trial_feeds](../migrations/0006_trial_window.sql)、[交付要求](OPERATIONS.md#账务和恢复)及[误扣记录](CHECKPOINT.md#delivery-guard)。
-4. 结果加密后才能从 `reserved` 转入 `succeeded`。交付失败转入 `released`。写入结果不明时以数据库为准。定时和人工入口共用 `recover` 释放过期冻结、清理结果和会话。`reply` 与 [savedResult](../src/packages/orders/server.ts) 按保留期读取，结果过期不撤销扣款。查历史时区分请求编号和服务端订单 ID。
+4. 结果加密后才能从 `reserved` 转入 `succeeded`。交付失败转入 `released`。写入结果不明时以数据库为准。定时和人工入口共用 `recover` 释放过期冻结、清理结果和会话。`reply` 与 [savedResult](../src/packages/orders/server.ts) 按保留期读取，结果过期不撤销扣款。[0019](../migrations/0019_settlement_window.sql) 在数据库层拒绝超过 120 秒的成功结算，仍允许释放过期冻结。查历史时区分请求编号和服务端订单 ID。
 
 验证用 [delivery](../tests/delivery.test.mjs) 对照内容、原始结果、重放和账本，[upstream](../tests/upstream.test.mjs) 查方法与来源分支，[concurrency](../tests/concurrency.test.mjs) 和 [sponsorship](../tests/sponsorship.test.mjs) 查并发与限额，[faults](../tests/faults.test.mjs) 查写入中断，[browser](../tests/browser.test.mjs) 查丢失回执后刷新。
 

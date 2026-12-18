@@ -9,20 +9,34 @@ export function callSession(
   send = api,
 ) {
   const marker = 'datasite:pending:' + account + ':' + slug
+  let outstanding: string | null | undefined
+  let ignored: string | null = null
 
-  let outstanding: string | null = null
-  function pending() {
+  function storedPending() {
     try {
-      outstanding ??= storage().getItem(marker)
+      const saved = storage().getItem(marker)
+      return saved && saved !== ignored ? saved : null
     } catch {
-      /* submitCall requires working storage. */
+      return null
     }
+  }
+  function pending() {
+    if (outstanding === undefined) outstanding = storedPending()
     return outstanding
   }
   function discard(nonce: string) {
-    const store = storage()
-    if (store.getItem(marker) === nonce) store.removeItem(marker)
-    if (outstanding === nonce) outstanding = null
+    if (pending() !== nonce) return true
+    let cleared = false
+    try {
+      const store = storage()
+      if (store.getItem(marker) === nonce) store.removeItem(marker)
+      cleared = store.getItem(marker) !== nonce
+    } catch {
+      /* The current tab can move on even when persistent storage is read-only. */
+    }
+    outstanding = null
+    ignored = nonce
+    return cleared
   }
   async function submitCall(method: Method, key: string, value?: string) {
     let previous: string | null
@@ -30,11 +44,14 @@ export function callSession(
     try {
       const store = storage()
       const saved = store.getItem(marker)
+      if (outstanding === undefined) outstanding = saved === ignored ? null : saved
+      if (outstanding === null && saved && saved !== ignored) outstanding = saved
       if (saved && outstanding && saved !== outstanding) throw new Error()
-      previous = outstanding ?? saved
+      previous = outstanding ?? null
       nonce = previous ?? crypto.randomUUID()
       store.setItem(marker, nonce)
       outstanding = nonce
+      ignored = null
     } catch {
       throw new Error(
         'Your browser could not save the request ID. Enable session storage or use the code example.',
@@ -56,7 +73,7 @@ export function callSession(
       )
       if (!confirmedReceipt(result, slug))
         throw new Error('The receipt is incomplete. Retry with the original request ID.')
-      info = { result, nonce, replayed }
+      info = { result, nonce, replayed, retrying: !!previous }
       confirmed = true
     } catch (error) {
       const server = error instanceof ServerError ? error : undefined
@@ -69,20 +86,15 @@ export function callSession(
       info = {
         nonce,
         replayed: server?.replayed ?? replayed,
+        retrying: !!previous,
         message: describe(error),
         failure: server?.detail,
         code: server?.code,
         status: server?.status,
       }
     }
-    if (confirmed) {
-      try {
-        discard(nonce)
-      } catch {
-        /* Keep the original number when storage becomes read-only. */
-      }
-    }
-    return { info, pending: confirmed ? pending() : nonce, refresh: info.status !== 429 }
+    const cleanupFailed = confirmed && !discard(nonce)
+    return { info, pending: confirmed ? pending() : nonce, refresh: info.status !== 429, cleanupFailed }
   }
   return { pending, discard, submitCall }
 }

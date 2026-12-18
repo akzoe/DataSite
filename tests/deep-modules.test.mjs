@@ -65,12 +65,102 @@ test('lost reply, rate limit, cleared storage and replay keep one isolated nonce
   const limited = await run(session)
   assert.equal(limited.refresh, false)
   assert.equal(limited.pending, pending)
+  assert.equal(limited.cleanupFailed, false)
+  assert.match(
+    interpretReceipt(limited.info, true),
+    /This attempt was rejected\. No charge for this attempt\. Check the original order/,
+  )
   data.clear()
   const success = await run(session)
   assert.equal(success.pending, null)
   assert.match(interpretReceipt(success.info, true), /0\.003 USD.*no additional charge/i)
   assert.deepEqual(sent, [pending, pending, pending])
   assert.equal(data.size, 0)
+})
+test('rate gate marks a fresh 429 as unaccepted and the client clears its ID', async () => {
+  const { default: worker } = await import('../worker/index.ts')
+  const response = await worker.fetch(
+    new Request('https://example.test/v1/places', { method: 'POST' }),
+    {
+      API_LIMIT: { limit: async () => ({ success: false }) },
+    },
+  )
+  assert.equal(response.status, 429)
+  assert.deepEqual(await response.json(), { error: 'rate_limited', charged: 0, attempts: 0 })
+  let saved = null
+  let sends = 0
+  const storage = () => ({
+    getItem: () => saved,
+    setItem: (_, value) => (saved = value),
+    removeItem: () => (saved = null),
+  })
+  const session = callSession('a', 'b', storage, async () => {
+    sends++
+    throw new ServerError('rate_limited', 429, undefined, { charged: 0, attempts: 0 })
+  })
+  const outcome = await session.submitCall('POST', 'secret')
+  assert.equal(sends, 1)
+  assert.equal(outcome.pending, null)
+  assert.equal(outcome.cleanupFailed, false)
+  assert.equal(session.pending(), null)
+  assert.equal(saved, null)
+  assert.equal(interpretReceipt(outcome.info, true), 'Request rejected. No charge. No trial calls used.')
+})
+test('confirmed outcomes stay confirmed and new requests ignore an undeletable old marker', async () => {
+  let saved = null
+  const sent = []
+  const storage = () => ({
+    getItem: () => saved,
+    setItem: (_, value) => (saved = value),
+    removeItem: () => {
+      throw new Error('Storage is read-only')
+    },
+  })
+  const receipt = { requestId: 'order', product: 'abc', currency: 'USD', charged: 3, data: {} }
+  const session = callSession('user', 'abc', storage, async (_, __, ___, headers) => {
+    sent.push(headers['Idempotency-Key'])
+    return receipt
+  })
+  const first = await session.submitCall('POST', 'test')
+  assert.equal(first.info.result?.requestId, 'order')
+  assert.equal(first.cleanupFailed, true)
+  assert.equal(first.pending, null)
+  assert.equal(session.pending(), null)
+  assert.equal(saved, sent[0])
+  assert.equal(session.discard(sent[0]), true)
+  const second = await session.submitCall('POST', 'test')
+  assert.notEqual(sent[1], sent[0])
+  assert.equal(second.pending, null)
+  assert.equal(second.cleanupFailed, true)
+  assert.equal(saved, sent[1])
+  assert.equal(session.pending(), null)
+})
+test('discard clears the current tab when storage refuses deletion', async () => {
+  let saved = null
+  const sent = []
+  const storage = () => ({
+    getItem: () => saved,
+    setItem: (_, value) => (saved = value),
+    removeItem: () => {
+      throw new Error('Storage is read-only')
+    },
+  })
+  let offline = true
+  const session = callSession('user', 'abc', storage, async (_, __, ___, headers) => {
+    sent.push(headers['Idempotency-Key'])
+    if (offline) throw new Error('offline')
+    return { requestId: 'order', product: 'abc', currency: 'USD', charged: 3, data: {} }
+  })
+  const pending = await session.submitCall('POST', 'test')
+  assert.equal(pending.pending, sent[0])
+  assert.equal(session.discard(pending.pending), false)
+  assert.equal(session.pending(), null)
+  assert.equal(saved, sent[0])
+  offline = false
+  const next = await session.submitCall('POST', 'test')
+  assert.notEqual(sent[1], sent[0])
+  assert.equal(next.pending, null)
+  assert.equal(saved, sent[1])
 })
 test('draft round-trip preserves structured input and rejects lossy edits', () => {
   const fields = ['number', 'boolean', 'array', 'object'].map((type) => ({ name: type, type }))

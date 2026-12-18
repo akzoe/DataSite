@@ -13,6 +13,9 @@ import { type Actions, type Operation } from '@/packages/store/client'
 import type { Method } from '@/packages/requests/wire'
 import { CopyValue, Field, Form, Secret } from './shared'
 
+const storageNotice =
+  'Browser storage could not be cleared. This tab will use a new request ID. If the old ID returns after a reload, check its order before retrying.'
+
 function Receipt({ info, op }: { info: ResponseInfo; op: Operation }) {
   const { result, failure, nonce, message, code } = info
   const reason = failure?.reason ?? code
@@ -90,12 +93,15 @@ export function Console({
   const [info, show] = useState<ResponseInfo>()
   const [secret, save] = useState('')
   const [key, fill] = useState('')
+  const [notice, warnStorage] = useState('')
   const { step, limited, funds, held } = accessFor(actions, p, pending, key)
   async function submit() {
     show(undefined)
+    warnStorage('')
     const outcome = await calls.submitCall(method, key, value)
     remember(outcome.pending)
     show(outcome.info)
+    if (outcome.cleanupFailed) warnStorage(storageNotice)
     if (outcome.refresh) void refresh()
   }
   return (
@@ -186,9 +192,10 @@ export function Console({
                 type="button"
                 className="underline"
                 onClick={() => {
-                  calls.discard(pending)
+                  const cleared = calls.discard(pending)
                   remember(null)
                   show(undefined)
+                  warnStorage(cleared ? '' : storageNotice)
                 }}
               >
                 I checked the order. Use a new ID and charge me again on success.
@@ -205,6 +212,11 @@ export function Console({
             </p>
           )}
         </Form>
+      )}
+      {notice && (
+        <p role="status" className="mt-3 text-xs leading-5 text-muted">
+          {notice}
+        </p>
       )}
       {secret && (
         <Secret

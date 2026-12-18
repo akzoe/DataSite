@@ -3,6 +3,7 @@ import type { Failure } from '../http/client'
 export type ResponseInfo = {
   nonce: string
   replayed: boolean
+  retrying?: boolean
   result?: { requestId: string; product: string; charged: number; currency: string; data: unknown }
   failure?: Failure
   message?: string
@@ -11,7 +12,7 @@ export type ResponseInfo = {
 }
 
 export function interpretReceipt(info: ResponseInfo, isSponsored: boolean) {
-  const { result, failure, replayed, code } = info
+  const { result, failure, replayed, retrying, code } = info
   const cost = result ? amount(result.charged, result.currency) : null
   const released = failure?.released
   const attempts = failure?.attempts ?? (isSponsored ? 1 : 0)
@@ -36,7 +37,10 @@ export function interpretReceipt(info: ResponseInfo, isSponsored: boolean) {
   else if (code === 'in_progress')
     billing =
       'The order is still processing. The charge is pending. Check the order with the original ID.'
-  else if (failure?.attempts === 0) billing = 'Request rejected. No charge. No trial calls used.'
+  else if (failure?.attempts === 0)
+    billing = retrying
+      ? 'This attempt was rejected. No charge for this attempt. Check the original order before creating another request ID.'
+      : 'Request rejected. No charge. No trial calls used.'
   else if (code === 'idempotency_conflict')
     billing =
       'No new order was created. Check the endpoint, API key, and parameters for the original request ID.'

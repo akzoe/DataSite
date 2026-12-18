@@ -70,7 +70,7 @@ app.notFound((c) => c.json({ error: 'not_found' }, 404))
 app.onError((e, c) => {
   const unaccepted = c.req.path.startsWith('/v1/') ? { charged: 0, attempts: 0 } : {}
   if (e instanceof Problem) {
-    const rejected = e.status < 500 && e.status !== 429 && e.code !== 'idempotency_conflict'
+    const rejected = e.status < 500 && e.code !== 'idempotency_conflict'
     return c.json({ error: e.code, ...e.issue, ...(rejected ? unaccepted : {}) }, e.status)
   }
   if (e instanceof ZodError)

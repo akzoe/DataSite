@@ -241,7 +241,10 @@ test('Chromium: losing a paid response, reloading and hitting a temporary limit 
   await p.route('**/v1/places', async (route) => {
     clicks.push(route.request().headers()['idempotency-key'])
     if (clicks.length === 1 || clicks.length === 3)
-      return route.fulfill({ status: 429, json: { error: 'rate_limited' } })
+      return route.fulfill({
+        status: 429,
+        json: { error: 'rate_limited', charged: 0, attempts: 0 },
+      })
     if (clicks.length === 2) {
       const response = await route.fetch()
       assert.equal(response.status(), 200)
@@ -267,37 +270,149 @@ test('Chromium: losing a paid response, reloading and hitting a temporary limit 
     p.getByRole('region', { name: 'Try this API' }).locator('button[type="submit"]').click()
   await open()
   await submit()
-  await p.getByText(/Too many requests/).waitFor()
-  assert.equal(await p.evaluate(() => Object.values(sessionStorage).join()), clicks[0])
+  await p.getByText('Request rejected. No charge. No trial calls used.', { exact: true }).waitFor()
+  assert.equal(await p.evaluate(() => sessionStorage.length), 0)
   await submit()
   await p
     .getByRole('alert')
     .filter({ hasText: /Connection lost/ })
     .waitFor()
   assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 89, held: 0 })
-  assert.equal(await p.evaluate(() => Object.values(sessionStorage).join()), clicks[0])
+  assert.equal(await p.evaluate(() => Object.values(sessionStorage).join()), clicks[1])
   await p.reload()
   await field('API key').fill(key)
   await field('Parameter · q').fill('HK')
   await submit()
-  await p.getByText(/Too many requests/).waitFor()
+  await p
+    .getByText(/This attempt was rejected\. No charge for this attempt\. Check the original order/)
+    .waitFor()
+  await p.getByText(/The last request is still unconfirmed/).waitFor()
+  assert.equal(await p.evaluate(() => Object.values(sessionStorage).join()), clicks[1])
   await submit()
   const receipt = JSON.parse(await p.getByTestId('result').innerText())
   assert.equal(clicks.length, 4)
-  assert.equal(new Set(clicks).size, 1)
+  assert.equal(new Set(clicks).size, 2)
+  assert.ok(clicks.slice(1).every((id) => id === clicks[1]))
   assert.equal(observed.length, 1)
   assert.deepEqual(await first('SELECT id,nonce,state FROM calls'), {
     id: receipt.requestId,
-    nonce: clicks[0],
+    nonce: clicks[1],
     state: 'succeeded',
   })
   assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 89, held: 0 })
   assert.equal(await p.evaluate(() => sessionStorage.length), 0)
   await p.getByRole('link', { name: 'Dashboard', exact: true }).click()
-  await p.getByText(clicks[0], { exact: true }).waitFor()
-  console.log('Lost response, reload, 429 and retry:', clicks.length, 'attempts, one charge')
+  await p.getByText(clicks[1], { exact: true }).waitFor()
+  console.log('Lost response, reload, 429 and retry:', clicks.length, 'attempts, two IDs, one charge')
 })
-
+test('Chromium: storage cleanup failures keep confirmation and discard responsive', async (t) => {
+  const { url, register, first, observed } = await createTestMarket(t, {
+    browser: true,
+    live: false,
+  })
+  const { product } = await import('../src/packages/verification/market.mjs')
+  const staff = await register('operator', true)
+  const user = await register('customer')
+  await product(staff, { price: 11 })
+  await user.post('/api/me/trial', {}, 201)
+  const { key } = await user.post('/api/me/keys', { label: 'Local', currency: 'TST' }, 201)
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' })
+  p.setDefaultTimeout(6000)
+  const errors = []
+  p.on('pageerror', (error) => errors.push(error.name))
+  let dropNext = true
+  let sent = 0
+  await p.route('**/v1/places', async (route) => {
+    sent++
+    const response = await route.fetch()
+    assert.equal(response.status(), 200)
+    if (dropNext) {
+      dropNext = false
+      return route.abort('failed')
+    }
+    return route.fulfill({ response })
+  })
+  const field = (name) => p.getByLabel(name, { exact: true })
+  await p.goto(url)
+  await p.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await field('Email').fill(user.email)
+  await field('Sign-in key').fill(user.loginKey)
+  await p.getByRole('dialog').getByRole('button', { name: 'Sign in', exact: true }).click()
+  await p.getByRole('link', { name: 'All APIs', exact: true }).click()
+  await p.getByRole('link', { name: 'Places', exact: true }).click()
+  const submit = () =>
+    p.getByRole('region', { name: 'Try this API' }).locator('button[type="submit"]').click()
+  const fill = async () => {
+    await field('API key').fill(key)
+    await field('Parameter · q').fill('HK')
+  }
+  const blockDeletion = () =>
+    p.evaluate(() => {
+      const original = Storage.prototype.removeItem
+      Storage.prototype.removeItem = function (name) {
+        if (this === sessionStorage) throw new DOMException('Storage write denied', 'QuotaExceededError')
+        return original.call(this, name)
+      }
+    })
+  await fill()
+  await submit()
+  await p
+    .getByRole('alert')
+    .filter({ hasText: /Connection lost/ })
+    .waitFor()
+  const firstId = await p.evaluate(() => Object.values(sessionStorage)[0])
+  await blockDeletion()
+  await submit()
+  await p.getByText('Request succeeded', { exact: true }).waitFor()
+  await p.getByText(/Browser storage could not be cleared/).waitFor()
+  assert.equal(await p.getByText(/The last request is still unconfirmed/).count(), 0)
+  assert.equal(await p.evaluate(() => Object.values(sessionStorage)[0]), firstId)
+  assert.deepEqual(errors, [])
+  await p.reload()
+  await fill()
+  await p.getByText(/The last request is still unconfirmed/).waitFor()
+  await submit()
+  await p.getByText('Request succeeded', { exact: true }).waitFor()
+  assert.equal(await p.evaluate(() => sessionStorage.length), 0)
+  dropNext = true
+  await submit()
+  await p
+    .getByRole('alert')
+    .filter({ hasText: /Connection lost/ })
+    .waitFor()
+  const secondId = await p.evaluate(() => Object.values(sessionStorage)[0])
+  assert.notEqual(secondId, firstId)
+  await blockDeletion()
+  await p.getByRole('button', { name: /I checked the order/ }).click()
+  await p.getByText(/Browser storage could not be cleared/).waitFor()
+  assert.equal(await p.getByText(/The last request is still unconfirmed/).count(), 0)
+  assert.equal(await p.evaluate(() => Object.values(sessionStorage)[0]), secondId)
+  assert.deepEqual(errors, [])
+  await p.reload()
+  await fill()
+  await p.getByText(/The last request is still unconfirmed/).waitFor()
+  await submit()
+  await p.getByText('Request succeeded', { exact: true }).waitFor()
+  assert.equal(await p.evaluate(() => sessionStorage.length), 0)
+  assert.equal(sent, 5)
+  assert.equal(observed.length, 2)
+  assert.deepEqual(
+    await first("SELECT count(*) AS orders,sum(state='succeeded') AS succeeded FROM calls"),
+    {
+      orders: 2,
+      succeeded: 2,
+    },
+  )
+  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 78, held: 0 })
+  assert.deepEqual(errors, [])
+  console.log(
+    'Read-only storage, confirmation, explicit discard and reload:',
+    sent,
+    'requests, two charges',
+  )
+})
 test('Chromium: a customer requests test points and a second operator session approves without real funds', async (t) => {
   const { url, register, first } = await createTestMarket(t, { browser: true, live: false })
   const { reviewTestCredit } = await import('../src/packages/verification/transfer.mjs')
