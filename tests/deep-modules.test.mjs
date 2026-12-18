@@ -34,7 +34,7 @@ test('no dispatch without readable and writable request storage', async () => {
       () => storage,
       async () => sent++,
     )
-    await assert.rejects(session.submitCall('GET', 'secret'), /请求编号/)
+    await assert.rejects(session.submitCall('GET', 'secret'), /request ID/i)
   }
   assert.equal(sent, 0)
 })
@@ -55,7 +55,7 @@ test('lost reply, rate limit, cleared storage and replay keep one isolated nonce
   }
   const run = (s) => s.submitCall('GET', 'secret', 'private')
   const { info, pending } = await run(callSession('a', 'b', storage, send))
-  assert.match(interpretReceipt(info, true), /尚未确认/)
+  assert.match(interpretReceipt(info, true), /Charge status unknown/)
   assert.ok(pending)
   assert.deepEqual([...data.values()], [pending])
   assert.doesNotMatch(JSON.stringify([...data]), /secret|private/)
@@ -68,7 +68,7 @@ test('lost reply, rate limit, cleared storage and replay keep one isolated nonce
   data.clear()
   const success = await run(session)
   assert.equal(success.pending, null)
-  assert.match(interpretReceipt(success.info, true), /0.003 USD.*未重复扣费/)
+  assert.match(interpretReceipt(success.info, true), /0\.003 USD.*no additional charge/i)
   assert.deepEqual(sent, [pending, pending, pending])
   assert.equal(data.size, 0)
 })
@@ -255,7 +255,7 @@ test('ambiguous 200 replies never confirm payment or discard the retry number', 
     const { pending, info } = await session.submitCall('GET', 'test')
     assert.ok(pending && pending === saved)
     assert.equal(info.result, undefined)
-    assert.match(interpretReceipt(info, true), /尚未确认/)
+    assert.match(interpretReceipt(info, true), /Charge status unknown/)
   }
 })
 test('JSON text, omitted fields and field order survive form switching or stay in JSON', () => {
@@ -288,20 +288,34 @@ test('approval must match the exact contents at apply time before any IO', async
   assert.equal(calls, 0)
 })
 
-test('Chinese catalogue labels keep original names searchable and preserve receipt titles', async () => {
-  const { marketplace, customerTitle } = await import('../src/packages/store/client.ts')
+test('English catalog and order labels keep original names searchable and preserve receipt titles', async () => {
+  const { marketplace, customerTitle, customerSource } = await import('../src/packages/store/client.ts')
   const products = offers.map((o) => ({ ...o, directoryId: o.id, currency: 'TST' }))
   const market = marketplace(products)
   assert.equal(market.items.length, offers.length)
   for (const op of market.items) {
-    assert.match(op.title, /\p{Script=Han}/u, op.id)
-    assert.doesNotMatch(op.title, /\b(?:products?|reviews|listings|profiles|posts)\b/i)
+    const order = customerTitle({ ...op.product, sponsored: 1 })
+    for (const label of [
+      op.title,
+      op.description,
+      op.object,
+      op.brand,
+      op.method,
+      order,
+      customerSource(op.product.source),
+    ]) {
+      assert.ok(label, op.id)
+      assert.doesNotMatch(label, /\p{Script=Han}/u, op.id)
+    }
   }
+  const amazon = market.resolveOffer('scrape:gd_l7q7dkf244hwjntr0:collect_by_url:amazon.com')
+  assert.match(amazon.search, /亚马逊商品详情/)
+  assert.match(amazon.search, /amazon products/)
   const first = products.find((p) => p.title.startsWith('1A Auto Products · 按网址'))
   const op = market.resolveOffer(first.id)
-  assert.equal(op.title, '1A Auto 商品 · 按网址')
+  assert.equal(op.title, '1A Auto Products · By URL')
   assert.ok(op.search.includes('1a auto products'))
-  assert.equal(customerTitle({ ...first, sponsored: 1 }), '1A Auto 商品 · 按网址采集')
-  assert.equal(customerTitle({ ...first, sponsored: 0 }), '1A Auto 商品 · 按网址采集')
+  assert.equal(customerTitle({ ...first, sponsored: 1 }), '1A Auto Products · By URL')
+  assert.equal(customerTitle({ ...first, sponsored: 0 }), '1A Auto Products · By URL')
   assert.equal(first.title, '1A Auto Products · 按网址采集')
 })

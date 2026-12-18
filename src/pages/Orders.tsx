@@ -5,7 +5,7 @@ import { ArrowLeft, RefreshCw, Search } from 'lucide-react'
 import { CopyValue, Empty, Feedback, Form, Panel, State, Table, Title } from '@/components/shared'
 import { amount } from '@/packages/money/index'
 import { messages } from '@/packages/presentation/messages'
-import { when } from '@/packages/presentation/index'
+import { isAdminPage, when } from '@/packages/presentation/index'
 import { describe } from '@/packages/http/client'
 import { type Call, type Cursor, type Order, type Page } from '@/packages/orders/models'
 import { type Entry } from '@/packages/ledger/models'
@@ -24,6 +24,7 @@ export function Paged<T>({
   const [busy, wait] = useState(false)
   const [error, warn] = useState('')
   const page = pages.at(-1) ?? first
+  const operator = isAdminPage()
   async function next() {
     if (!page.next || busy) return
     wait(true)
@@ -42,7 +43,7 @@ export function Paged<T>({
       <Feedback error={error} />
       {(page.next || pages.length > 0) && (
         <nav
-          aria-label="记录分页"
+          aria-label={operator ? '记录分页' : 'Record pagination'}
           className="flex flex-wrap items-center justify-center gap-2 border-t p-3 text-sm"
         >
           <button
@@ -53,15 +54,15 @@ export function Paged<T>({
               set(pages.slice(0, -1))
             }}
           >
-            上一页
+            {operator ? '上一页' : 'Previous'}
           </button>
-          <span>第 {pages.length + 1} 页</span>
+          <span>{operator ? `第 ${pages.length + 1} 页` : `Page ${pages.length + 1}`}</span>
           <button
             className="btn btn-outline btn-sm"
             disabled={busy || !page.next}
             onClick={() => void next()}
           >
-            {busy ? '加载中' : '下一页'}
+            {operator ? (busy ? '加载中' : '下一页') : busy ? 'Loading…' : 'Next'}
           </button>
         </nav>
       )}
@@ -94,10 +95,10 @@ function OrderRows({ rows, operator }: { rows: Call[]; operator: boolean }) {
               </p>
             )}
             <p className="text-xs leading-5 text-muted">
-              订单 <code>{row.id}</code>
+              {operator ? '订单' : 'Order'} <code>{row.id}</code>
             </p>
             <p className="text-xs leading-5 text-muted">
-              请求 <code>{row.nonce}</code>
+              {operator ? '请求' : 'Request'} <code>{row.nonce}</code>
             </p>
             {row.failure && (
               <p className="text-xs text-warning">{messages[row.failure] ?? messages.upstream_failed}</p>
@@ -106,10 +107,10 @@ function OrderRows({ rows, operator }: { rows: Call[]; operator: boolean }) {
           <div className="space-y-2 sm:text-right">
             <p>
               {row.state === 'reserved'
-                ? '冻结 ' + amount(row.price, row.currency)
-                : '实扣 ' + amount(row.charged, row.currency)}
+                ? (operator ? '冻结 ' : 'On hold ') + amount(row.price, row.currency)
+                : (operator ? '实扣 ' : 'Charged ') + amount(row.charged, row.currency)}
             </p>
-            <p className="text-xs text-ink">订单详情 →</p>
+            <p className="text-xs text-ink">{operator ? '订单详情' : 'Order details'} →</p>
           </div>
         </li>
       ))}
@@ -177,12 +178,12 @@ export function OrderSearch({
         <input
           className="input flex-1"
           type="search"
-          aria-label="查找订单"
+          aria-label={operator ? '查找订单' : 'Search orders'}
           maxLength={200}
           autoComplete="off"
           value={text}
           onChange={(e) => edit(e.target.value)}
-          placeholder="订单编号、请求编号或接口路径"
+          placeholder={operator ? '订单编号、请求编号或接口路径' : 'Order ID, request ID, or API path'}
         />
         {operator && (
           <>
@@ -212,7 +213,7 @@ export function OrderSearch({
         )}
         <button className="btn btn-outline">
           <Search />
-          查询
+          {operator ? '查询' : 'Search'}
         </button>
         {filtered && (
           <button
@@ -225,7 +226,7 @@ export function OrderSearch({
               find('', true)
             }}
           >
-            清除
+            {operator ? '清除' : 'Clear'}
           </button>
         )}
         {operator && (
@@ -238,14 +239,20 @@ export function OrderSearch({
         <Feedback error={error} />
       ) : !data ? (
         <p role="status" className="p-5 text-sm">
-          加载订单…
+          {operator ? '加载订单…' : 'Loading orders…'}
         </p>
       ) : !data.items.length ? (
         <Empty>
-          {filtered ? '没有匹配的订单' : '还没有调用记录'}
+          {operator
+            ? filtered
+              ? '没有匹配的订单'
+              : '还没有调用记录'
+            : filtered
+              ? 'No matching orders'
+              : 'No API calls yet. '}
           {!operator && !search && (
             <a href="/#catalog" className="text-ink underline">
-              浏览接口
+              Browse APIs
             </a>
           )}
         </Empty>
@@ -273,13 +280,23 @@ export function Ledger({
 }) {
   return (
     <Table
-      head={[
-        utc ? '时间（UTC）' : '时间',
-        '类型',
-        '可用余额变化',
-        '冻结额变化',
-        ...(links ? ['关联编号'] : []),
-      ]}
+      head={
+        isAdminPage()
+          ? [
+              utc ? '时间（UTC）' : '时间',
+              '类型',
+              '可用余额变化',
+              '冻结额变化',
+              ...(links ? ['关联编号'] : []),
+            ]
+          : [
+              utc ? 'Time (UTC)' : 'Time',
+              'Type',
+              'Change in available balance',
+              'Change in amount on hold',
+              ...(links ? ['Reference ID'] : []),
+            ]
+      }
     >
       {entries.map((row) => (
         <tr key={row.seq}>
@@ -338,10 +355,10 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
     <section className="mx-auto max-w-4xl space-y-5">
       <a className="btn btn-link px-0" href={operator ? '/#ops/orders' : '/#dashboard'}>
         <ArrowLeft />
-        返回{operator ? '订单查询' : '调用记录'}
+        {operator ? '返回订单查询' : 'Back to API calls'}
       </a>
       <Title
-        title="订单详情"
+        title={operator ? '订单详情' : 'Order details'}
         action={
           <button
             className="btn btn-outline"
@@ -353,33 +370,37 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
             }}
           >
             <RefreshCw />
-            刷新
+            {operator ? '刷新' : 'Refresh'}
           </button>
         }
       />
       {error ? (
         <Feedback error={error} />
       ) : !o ? (
-        <p role="status">加载订单…</p>
+        <p role="status">{operator ? '加载订单…' : 'Loading order…'}</p>
       ) : (
         <>
           <section className="space-y-4 rounded-lg border bg-canvas p-5 wrap-anywhere">
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="font-medium">{operator ? o.title : customerTitle(o)}</h2>
-              <State state={o.state} /> <code className="text-xs text-muted">接口版本 {o.contract}</code>
+              <State state={o.state} />{' '}
+              <code className="text-xs text-muted">
+                {operator ? '接口版本' : 'API version'} {o.contract}
+              </code>
             </div>
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-muted">订单编号</dt>
+                <dt className="text-muted">{operator ? '订单编号' : 'Order ID'}</dt>
                 <dd>
-                  <code className="text-xs">{o.id}</code> <CopyValue value={o.id} label="复制订单号" />
+                  <code className="text-xs">{o.id}</code>{' '}
+                  <CopyValue value={o.id} label={operator ? '复制订单号' : 'Copy order ID'} />
                 </dd>
               </div>
               <div>
-                <dt className="text-muted">请求编号 · Idempotency-Key</dt>
+                <dt className="text-muted">{operator ? '请求编号' : 'Request ID'} · Idempotency-Key</dt>
                 <dd>
                   <code className="text-xs">{o.nonce}</code>{' '}
-                  <CopyValue value={o.nonce} label="复制请求编号" />
+                  <CopyValue value={o.nonce} label={operator ? '复制请求编号' : 'Copy request ID'} />
                 </dd>
               </div>
               {operator && (
@@ -403,68 +424,73 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
                 </div>
               )}
               <div>
-                <dt className="text-muted">API 密钥</dt>
+                <dt className="text-muted">{operator ? 'API 密钥' : 'API key'}</dt>
                 <dd>
                   {o.key_label} · <code>{o.key_prefix}</code>
                 </dd>
               </div>
               <div>
-                <dt className="text-muted">接口</dt>
+                <dt className="text-muted">{operator ? '接口' : 'API path'}</dt>
                 <dd>
                   <code>/v1/{o.slug}</code>
                 </dd>
               </div>
               <div>
-                <dt className="text-muted">受理时间</dt>
+                <dt className="text-muted">{operator ? '受理时间' : 'Accepted at'}</dt>
                 <dd>{when(o.created_at)}</dd>
               </div>
               <div>
-                <dt className="text-muted">结算时间</dt>
-                <dd>{o.finished_at ? when(o.finished_at) : '仍在处理'}</dd>
+                <dt className="text-muted">{operator ? '结算时间' : 'Settled at'}</dt>
+                <dd>{o.finished_at ? when(o.finished_at) : operator ? '仍在处理' : 'Processing'}</dd>
               </div>
               <div>
-                <dt className="text-muted">费用</dt>
+                <dt className="text-muted">{operator ? '费用' : 'Cost'}</dt>
                 <dd>
                   {o.state === 'reserved'
-                    ? '冻结 ' + amount(o.price, o.currency)
-                    : '实扣 ' + amount(o.charged, o.currency)}
-                  {o.state === 'released' && ' · 已退回 ' + amount(o.price, o.currency)}
+                    ? (operator ? '冻结 ' : 'On hold ') + amount(o.price, o.currency)
+                    : (operator ? '实扣 ' : 'Charged ') + amount(o.charged, o.currency)}
+                  {o.state === 'released' &&
+                    (operator ? ' · 已退回 ' : ' · Released ') + amount(o.price, o.currency)}
                 </dd>
               </div>
               <div>
-                <dt className="text-muted">试用次数</dt>
-                <dd>{o.sponsored ? '占用 1 次' : '不占次数'}</dd>
+                <dt className="text-muted">{operator ? '试用次数' : 'Trial calls used'}</dt>
+                <dd>{operator ? (o.sponsored ? '占用 1 次' : '不占次数') : o.sponsored ? 1 : 0}</dd>
               </div>
             </dl>
             {o.failure && (
               <div className="rounded-lg bg-warning p-3 text-sm leading-6 text-warning">
                 <p>{messages[o.failure] ?? messages.upstream_failed}</p>
-                {!operator && '失败原因代码：'}
+                {!operator && 'Error code '}
                 <code className="text-xs">{o.failure}</code>
               </div>
             )}
             {o.state === 'reserved' && (
               <p className="guide">
-                订单处理中，费用已冻结。请稍后刷新，重试时沿用原请求编号、密钥、接口和参数。
+                {operator
+                  ? '订单处理中，费用已冻结。请稍后刷新，重试时沿用原请求编号、密钥、接口和参数。'
+                  : 'Your order is processing. The funds are on hold. Refresh in a moment. If you retry, use the same request ID, API key, endpoint, and parameters.'}
               </p>
             )}
             {o.state === 'succeeded' && (
               <div className="space-y-3 border-t pt-4">
                 <p className="guide">
                   {o.retrievable
-                    ? '结果保留至 ' + when(o.expires_at!)
-                    : '结果已过 24 小时保留期，仍可查询订单和账单。'}
+                    ? (operator ? '结果保留至 ' : 'Result available until ') + when(o.expires_at!)
+                    : operator
+                      ? '结果已过 24 小时保留期，仍可查询订单和账单。'
+                      : 'The result expired after 24 hours. You can still view the order and statement.'}
                 </p>
                 {!operator &&
                   !!o.retrievable &&
                   (!result ? (
                     <Form
-                      caption="取回结果 · 不重复扣费"
+                      caption="Retrieve result at no extra charge"
                       submit={async () => show(JSON.stringify(await downloadResult(id), null, 2))}
                     />
                   ) : (
                     <>
-                      <CopyValue value={result} label="复制结果" />
+                      <CopyValue value={result} label="Copy result" />
                       <pre className="max-h-96 rounded-lg bg-subtle p-4" data-testid="saved-result">
                         {result}
                       </pre>
@@ -474,7 +500,7 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
             )}
             <div className="flex flex-wrap gap-3">
               <a className="btn btn-outline" href={'/apis/' + o.slug}>
-                打开接口
+                {operator ? '打开接口' : 'Open API'}
               </a>
               {operator ? (
                 <a
@@ -485,12 +511,12 @@ export function OrderDetails({ id, operator }: { id: string; operator: boolean }
                 </a>
               ) : (
                 <a href={'/#contact?order=' + encodeURIComponent(o.id)} className="btn btn-outline">
-                  就此订单联系支持
+                  Contact support about this order
                 </a>
               )}
             </div>
           </section>
-          <Panel title="账本流水">
+          <Panel title={operator ? '账本流水' : 'Transactions'}>
             <Ledger entries={data!.ledger} links={false} />
           </Panel>
         </>

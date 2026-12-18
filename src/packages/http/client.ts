@@ -1,4 +1,5 @@
 import { callTimeoutSeconds } from '../requests/wire'
+import { isAdminPage } from '../presentation/index'
 import { messages } from '../presentation/messages'
 export type Failure = {
   reason?: string
@@ -17,13 +18,16 @@ export class ServerError extends Error {
     public replayed = false,
   ) {
     super(
-      (messages[detail.reason ?? code] ?? messages[code] ?? '请求未完成，请稍后重试。') +
-        (field ? '（字段：' + field + '）' : ''),
+      (messages[detail.reason ?? code] ??
+        messages[code] ??
+        (isAdminPage() ? '请求未完成，请稍后重试。' : 'The request failed. Try again later.')) +
+        (field ? (isAdminPage() ? '（字段：' + field + '）' : ' (field: ' + field + ')') : ''),
     )
   }
 }
 export function describe(error: unknown) {
-  return error instanceof Error ? error.message : '网络异常，请稍后重试。'
+  if (error instanceof Error) return error.message
+  return isAdminPage() ? '网络异常，请稍后重试。' : 'Network error. Try again later.'
 }
 export async function api<T = unknown>(
   path: string,
@@ -42,10 +46,18 @@ export async function api<T = unknown>(
       signal: AbortSignal.timeout(path.startsWith('/v1/') ? callTimeoutSeconds * 1000 : 18000),
     })
   } catch {
-    throw new Error('网络中断，请保留当前页面并重试原请求。')
+    throw new Error(
+      isAdminPage()
+        ? '网络中断，请保留当前页面并重试原请求。'
+        : 'Connection lost. Keep this page open and retry the original request.',
+    )
   }
   const value = await res.json().catch(() => {
-    throw new Error('服务暂时无法响应，请保留请求编号。')
+    throw new Error(
+      isAdminPage()
+        ? '服务暂时无法响应，请保留请求编号。'
+        : 'The service cannot respond right now. Keep your request ID.',
+    )
   })
   onHeaders?.(res.headers)
   if (!res.ok)

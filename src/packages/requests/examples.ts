@@ -35,7 +35,7 @@ export function requestExample(endpoint: string, method: Method, language: Langu
         : query.map(([k, v]) => '  -G --data-urlencode ' + shell(k + '=' + v))),
     ]
     return [
-      ': "${DATASITE_KEY:?请先设置环境变量 DATASITE_KEY}"',
+      ': "${DATASITE_KEY:?Set the DATASITE_KEY environment variable first.}"',
       'REQUEST_ID="${DATASITE_REQUEST_ID:-}"',
       'if [ -z "$REQUEST_ID" ]; then',
       '  REQUEST_ID=$(uuidgen 2>/dev/null ||',
@@ -52,7 +52,7 @@ export function requestExample(endpoint: string, method: Method, language: Langu
       'from urllib.error import HTTPError',
       ...(query.length > 0 ? ['from urllib.parse import urlencode'] : []),
       '',
-      'if not os.getenv("DATASITE_KEY"): sys.exit("请先设置环境变量 DATASITE_KEY")',
+      'if not os.getenv("DATASITE_KEY"): sys.exit("Set the DATASITE_KEY environment variable first.")',
       'request_id = os.getenv("DATASITE_REQUEST_ID") or str(uuid.uuid4())',
       'print("Idempotency-Key:", request_id, file=sys.stderr)',
       'url = ' + JSON.stringify(endpoint),
@@ -76,7 +76,7 @@ export function requestExample(endpoint: string, method: Method, language: Langu
   return [
     'async function main() {',
     '  const key = process.env.DATASITE_KEY',
-    '  if (!key) throw new Error("请先设置环境变量 DATASITE_KEY")',
+    '  if (!key) throw new Error("Set the DATASITE_KEY environment variable first.")',
     '  const id = process.env.DATASITE_REQUEST_ID || crypto.randomUUID()',
     '  console.error("Idempotency-Key:", id)',
     '  const url = new URL(' + JSON.stringify(endpoint) + ')',

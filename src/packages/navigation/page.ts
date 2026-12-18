@@ -14,24 +14,27 @@ export function pageInfo(
   const page = current.section
   const title =
     operation?.title ??
-    (site ? site.name + ' 接口' : undefined) ??
+    (site ? site.name + ' APIs' : undefined) ??
     info?.title ??
     category?.label ??
-    (tab && (page === 'ops' ? '运营管理' : '控制台')) ??
+    (tab && (page === 'ops' ? '运营管理' : 'Dashboard')) ??
     (current.path === 'pricing'
-      ? '价格与套餐'
+      ? 'Pricing and plans'
       : current.path === 'docs'
-        ? '开发文档'
+        ? 'Developer docs'
         : current.path === 'home'
           ? ''
           : undefined)
+  const orderTitle = page === 'ops' ? '订单详情' : 'Order details'
   const heading = title
-    ? [current.order ? '订单详情' : tab?.label, title, 'DataSite'].filter(Boolean).join(' · ')
-    : 'DataSite · 数据商城'
+    ? [current.order ? orderTitle : tab?.label, title, 'DataSite'].filter(Boolean).join(' · ')
+    : page === 'ops'
+      ? 'DataSite · 数据商城'
+      : 'DataSite · API Marketplace'
   const description =
     operation?.description ??
     (site
-      ? site.name + ' 的 ' + site.items.length + ' 个接口。选择数据类型，查看参数、响应和调用示例。'
+      ? `Explore ${site.items.length} ${site.name} ${site.items.length === 1 ? 'API' : 'APIs'}. Review parameters, responses, and code examples.`
       : initialDescription)
   const href = operation?.href ?? (site ? siteUrl(site.key) : null)
   return { title, heading, description, href }

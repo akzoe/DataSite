@@ -43,7 +43,7 @@ export function Dashboard({
   const [rotation, rotate] = useState<Credential>()
   const [secret, setSecret] = useState('')
   const [notice, tell] = useState('')
-  const tab = accountTabs.find((t) => t.path === path)?.label ?? accountTabs[0].label
+  const tab = accountTabs.find((t) => t.path === path)?.path ?? accountTabs[0].path
   const paymentsTab = () => {
     location.hash = 'dashboard/payments'
   }
@@ -62,7 +62,7 @@ export function Dashboard({
     set(settings ? 'deposit' : 'test-credit')
   }
   async function apply(form: FormData) {
-    if (!deposit.current) throw new Error('请重新打开申请表。')
+    if (!deposit.current) throw new Error('Reopen the request form and try again.')
     const message = await deposit.current(str(form, 'amount'))
     paymentsTab()
     await done(message)
@@ -72,7 +72,7 @@ export function Dashboard({
   return (
     <div className="space-y-6">
       <Title
-        title="控制台"
+        title="Dashboard"
         text={
           <span className="break-all">
             {member.name} · {member.email}
@@ -81,15 +81,15 @@ export function Dashboard({
         action={
           <button className="btn btn-outline" onClick={() => void refresh()}>
             <RefreshCw />
-            刷新
+            Refresh
           </button>
         }
       />
       {profile.restricted && (
         <p role="alert" className="text-sm text-warning">
-          账号已暂停新调用。已有订单仍可查询。
+          New API calls are paused for your account. You can still view past orders.{' '}
           <a className="underline" href="/#contact">
-            联系支持
+            Contact support
           </a>
         </p>
       )}
@@ -100,7 +100,7 @@ export function Dashboard({
         >
           {notice}
           <button className="ml-auto underline" onClick={() => tell('')}>
-            知道了
+            Dismiss
           </button>
         </div>
       )}
@@ -115,21 +115,23 @@ export function Dashboard({
             >
               <div>
                 <h2 className="flex items-center gap-2 text-sm text-muted">
-                  <Wallet className="size-4" /> {testing ? '测试点余额' : '可用余额'}
+                  <Wallet className="size-4" /> {testing ? 'Test credit balance' : 'Available balance'}
                 </h2>
                 <div className="my-2 text-[2rem] leading-10 font-medium tracking-tight">
                   {amount(w?.available ?? 0, cur)}
                 </div>
-                <p className="text-sm text-muted">冻结 {amount(w?.held ?? 0, cur)}</p>
+                <p className="text-sm text-muted">On hold · {amount(w?.held ?? 0, cur)}</p>
                 {testing && (
                   <div className="mt-3 space-y-1 text-sm">
                     <p>
-                      搜索与采集器 · 个人剩余 {trial.personal} / {quota.perAccount} 次
+                      Search and scraping · Your remaining calls: {trial.personal} / {quota.perAccount}
                     </p>
                     <p className="text-muted">
-                      全站剩余 {trial.shared} / {quota.total} 次
+                      Calls left across all accounts: {trial.shared} / {quota.total}
                     </p>
-                    {trial.exhausted && <p>{trial.exhausted}。仍可查看历史订单或使用公开数据。</p>}
+                    {trial.exhausted && (
+                      <p>{trial.exhausted}. You can still view past orders or use public data.</p>
+                    )}
                   </div>
                 )}
               </div>
@@ -137,24 +139,26 @@ export function Dashboard({
                 <Form
                   submit={async () => {
                     await api('/api/me/trial', {})
-                    await done('已领取 1.00 测试点。请使用测试点对应的 API 密钥调用接口。')
+                    await done(
+                      'You claimed 1.00 test credit. Use an API key linked to your test credit balance.',
+                    )
                   }}
-                  caption="领取 1.00 测试点"
+                  caption="Claim 1.00 test credit"
                 />
               ) : !testing && settings && !profile.canRequestTransfer ? (
-                <span>暂无其他运营人员可审核充值</span>
+                <span>No other operator is available to review top-ups.</span>
               ) : !testing && settings ? (
                 <button className="btn btn-secondary" onClick={startDeposit}>
                   <Plus />
-                  申请充值
+                  Request a top-up
                 </button>
               ) : testing ? (
                 <a href={trial.exhausted ? '#catalog/public' : '#catalog'} className="btn btn-secondary">
-                  {trial.exhausted ? '查看公开数据' : '浏览接口'}
+                  {trial.exhausted ? 'View public data' : 'Browse APIs'}
                   <ArrowRight />
                 </a>
               ) : (
-                <span>收款暂停</span>
+                <span>Payments paused</span>
               )}
             </section>
           )
@@ -163,35 +167,35 @@ export function Dashboard({
       {!settings && (
         <div className="flex flex-wrap items-center gap-x-2 text-sm leading-6 text-muted">
           <Gift className="size-4 shrink-0" />
-          申请测试点只增加余额，不增加试用次数。
+          Extra test credits increase your balance but do not give you more trial calls.
           {payments.some((p) => p.state === 'pending' && p.currency === 'TST') ? (
             <button className="btn btn-link" onClick={paymentsTab}>
-              查看待审核的测试点申请
+              View pending test credit request
             </button>
           ) : (
             <button className="btn btn-link" onClick={startDeposit}>
-              申请测试点
+              Request test credits
             </button>
           )}
         </div>
       )}
       {settings && payments.some((p) => p.state === 'pending' && p.currency === settings.currency) && (
         <section className="rounded-lg border bg-canvas p-5">
-          <h2 className="font-medium">转账说明 · {settings.currency}</h2>
+          <h2 className="font-medium">Transfer instructions · {settings.currency}</h2>
           <p className="mt-2 text-sm leading-6 break-words whitespace-pre-line text-muted">
             {settings.instructions}
           </p>
           <button className="btn btn-link px-0" onClick={paymentsTab}>
-            查看充值申请和转账附言
+            View top-up requests and transfer references
           </button>
         </section>
       )}
       <Panel
-        title="API 密钥"
+        title="API keys"
         action={
           <button className="btn btn-primary" onClick={() => set('key')}>
             <Plus />
-            创建密钥
+            Create key
           </button>
         }
       >
@@ -203,7 +207,16 @@ export function Dashboard({
           >
             {(rows) => (
               <Table
-                head={['名称', '密钥前缀', '币种', '调用次数', '最近使用', '创建时间', '状态', '操作']}
+                head={[
+                  'Name',
+                  'Key prefix',
+                  'Currency',
+                  'Calls',
+                  'Last used',
+                  'Created',
+                  'Status',
+                  'Actions',
+                ]}
               >
                 {rows.map((k) => (
                   <tr key={k.id}>
@@ -215,15 +228,15 @@ export function Dashboard({
                     <td>{k.calls}</td>
                     <td>{k.last_used ? when(k.last_used) : '—'}</td>
                     <td>{when(k.created_at)}</td>
-                    <td>{k.revoked_at ? '已撤销' : '有效'}</td>
+                    <td>{k.revoked_at ? 'Revoked' : 'Active'}</td>
                     <td>
                       {!k.revoked_at && (
                         <>
                           <button className="btn btn-link btn-sm" onClick={() => rotate(k)}>
-                            轮换
+                            Rotate
                           </button>
                           <button className="btn btn-ghost btn-sm text-error" onClick={() => set(k)}>
-                            撤销
+                            Revoke
                           </button>
                         </>
                       )}
@@ -234,7 +247,7 @@ export function Dashboard({
             )}
           </Paged>
         ) : (
-          <Empty>还没有 API 密钥。创建后可在接口页调试，或在服务端使用。</Empty>
+          <Empty>No API keys yet. Create a key to try an API here or call it from your server.</Empty>
         )}
       </Panel>
       {profile.directoryFeedback && (
@@ -242,13 +255,13 @@ export function Dashboard({
       )}
       {profile.trialFeedback && <TrialFeedback key={member.id} account={member.id} />}
       <section className="min-w-0 border-b">
-        <h2 className="sr-only">交易明细</h2>
-        <nav aria-label="控制台栏目" className="mb-4 flex flex-wrap gap-x-5 border-b">
+        <h2 className="sr-only">Transaction details</h2>
+        <nav aria-label="Dashboard sections" className="mb-4 flex flex-wrap gap-x-5 border-b">
           {accountTabs.map(({ path, label: name }) => (
             <button
-              key={name}
+              key={path}
               className="vbg-custom-tab"
-              aria-pressed={tab === name}
+              aria-pressed={tab === path}
               onClick={() => {
                 location.hash = path
               }}
@@ -257,15 +270,15 @@ export function Dashboard({
             </button>
           ))}
         </nav>
-        {tab === '用量与账单' && (
+        {tab === 'dashboard/usage' && (
           <Statement
             key={ledger[0]?.seq}
             units={[...new Set([...currencies, ...wallets.map((w) => w.currency)])]}
           />
         )}
-        {tab === '账号与安全' && <Account member={member} refresh={refresh} />}
-        {tab === '调用记录' && <OrderSearch first={{ items: calls, next: profile.next.calls }} />}
-        {tab === '账本流水' &&
+        {tab === 'dashboard/account' && <Account member={member} refresh={refresh} />}
+        {tab === 'dashboard' && <OrderSearch first={{ items: calls, next: profile.next.calls }} />}
+        {tab === 'dashboard/ledger' &&
           (ledger.length ? (
             <Paged
               first={{ items: ledger, next: profile.next.ledger }}
@@ -275,9 +288,9 @@ export function Dashboard({
               {(entries) => <Ledger entries={entries} />}
             </Paged>
           ) : (
-            <Empty>领取测试点或完成充值后，可在这里核对余额变化。</Empty>
+            <Empty>Claim test credits or complete a top-up to see balance changes here.</Empty>
           ))}
-        {tab === '充值申请' &&
+        {tab === 'dashboard/payments' &&
           (payments.length ? (
             <Paged
               first={{ items: payments, next: profile.next.payments }}
@@ -285,7 +298,9 @@ export function Dashboard({
               load={(after) => api('/api/me/history', { kind: 'payments', after })}
             >
               {(rows) => (
-                <Table head={['申请时间', '金额', '状态', '说明', '转账附言 / 申请编号']}>
+                <Table
+                  head={['Requested', 'Amount', 'Status', 'Note', 'Transfer reference / request ID']}
+                >
                   {rows.map((row) => (
                     <tr key={row.id}>
                       <td>{when(row.created_at)}</td>
@@ -293,7 +308,7 @@ export function Dashboard({
                       <td>
                         <State state={row.state} />
                       </td>
-                      <td>{row.trial ? '首次领取测试点' : row.note || '—'}</td>
+                      <td>{row.trial ? 'Initial test credits' : row.note || '—'}</td>
                       <td>
                         <code>{row.id}</code>
                         {row.state === 'pending' && <CopyValue value={row.id} />}
@@ -304,7 +319,7 @@ export function Dashboard({
               )}
             </Paged>
           ) : (
-            <Empty>暂无充值申请</Empty>
+            <Empty>No top-up requests yet.</Empty>
           ))}
       </section>
 
@@ -314,18 +329,18 @@ export function Dashboard({
           close={() => rotate(undefined)}
           done={async () => {
             rotate(undefined)
-            await done('新 API 密钥已生效。')
+            await done('Your new API key is active.')
           }}
         />
       )}
       {modal === 'key' && (
         <Modal
-          title="创建 API 密钥"
-          description="为每个项目单独创建密钥。请选用与接口计价单位一致的余额。"
+          title="Create API key"
+          description="Create a separate key for each project. Choose a balance that matches the API’s billing currency."
           onClose={() => set(null)}
         >
           <Form
-            caption="生成密钥"
+            caption="Generate key"
             submit={async (form) => {
               const result = await issueKey(str(form, 'label'), str(form, 'currency'))
               setSecret(result.key)
@@ -333,8 +348,8 @@ export function Dashboard({
               await refresh()
             }}
           >
-            <Field title="名称" name="label" maxLength={40} placeholder="例如，数据看板" />
-            <Field title="使用余额">
+            <Field title="Name" name="label" maxLength={40} placeholder="e.g., Analytics dashboard" />
+            <Field title="Balance">
               <select name="currency">
                 {units(settings?.currency).map((v) => (
                   <option value={v} key={v}>
@@ -351,27 +366,32 @@ export function Dashboard({
           value={secret}
           onDone={() => {
             setSecret('')
-            tell('密钥已创建。可在接口页调试，或在自己的服务端调用。')
+            tell('API key created. Try it on the API page or use it from your server.')
           }}
         />
       )}
       {modal && typeof modal === 'object' && (
         <Modal
           confirm
-          title="撤销这把密钥？"
-          description={modal.label + ' · ' + modal.prefix + '… 撤销后，这把密钥将立即失效，无法恢复。'}
+          title="Revoke this API key?"
+          description={
+            modal.label +
+            ' · ' +
+            modal.prefix +
+            '… This key will stop working immediately. You cannot undo this action.'
+          }
           onClose={() => set(null)}
         >
           <Form
-            caption="确认撤销"
+            caption="Confirm revocation"
             destructive
             submit={async () => {
               await revokeKey(modal.id)
-              await done('密钥已撤销。')
+              await done('API key revoked.')
             }}
             secondary={
               <button className="btn btn-outline" type="button" onClick={() => set(null)}>
-                取消
+                Cancel
               </button>
             }
           />
@@ -379,11 +399,11 @@ export function Dashboard({
       )}
       {((modal === 'test-credit' && !settings) || (modal === 'deposit' && settings)) && (
         <Modal
-          title={settings ? '申请充值' : '申请测试点'}
+          title={settings ? 'Request a top-up' : 'Request test credits'}
           description={
             settings
-              ? '请先提交申请，再按收款说明转账，备注申请编号。运营人员核实到账后会更新余额。'
-              : '审核通过后，测试点将计入余额。搜索与采集的试用次数保持不变。'
+              ? 'Submit your request first. Follow the transfer instructions and include the request ID as the reference. We will update your balance after we verify the payment.'
+              : 'Once approved, the credits will appear in your balance. Your trial limit for search and scraping will stay the same.'
           }
           onClose={() => set(null)}
         >
@@ -392,8 +412,11 @@ export function Dashboard({
               {settings.instructions}
             </p>
           )}
-          <Form caption={settings ? '提交充值申请' : '提交测试申请'} submit={apply}>
-            <Money title={settings ? '金额 · ' + settings.currency : '申请数量 · 测试点'} />
+          <Form
+            caption={settings ? 'Submit top-up request' : 'Submit test credit request'}
+            submit={apply}
+          >
+            <Money title={settings ? 'Amount · ' + settings.currency : 'Amount · test credits'} />
           </Form>
         </Modal>
       )}

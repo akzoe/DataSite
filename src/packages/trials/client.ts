@@ -5,26 +5,40 @@ export function quotaInfo({ quota, profile }: Pick<Actions, 'profile' | 'quota'>
   const shared = Math.max(0, quota.total - quota.used)
   const personal = Math.max(0, quota.perAccount - (profile?.sponsoredUsed ?? 0))
   const remaining = Math.min(shared, personal)
-  const exhausted = shared === 0 ? '全站试用次数已用完' : personal === 0 ? '本账号试用次数已用完' : ''
+  const calls = (n: number) => (n === 1 ? '1 call' : n + ' calls')
+  const exhausted =
+    shared === 0
+      ? 'No trial calls left sitewide'
+      : personal === 0
+        ? 'No trial calls left for this account'
+        : ''
   const summary =
     exhausted ||
     (profile
-      ? '剩余 ' + remaining + ' 次'
+      ? calls(remaining) + ' left'
       : shared < quota.perAccount
-        ? '全站仅余 ' + shared + ' 次'
-        : '每账号累计 ' + quota.perAccount + ' 次')
+        ? 'Only ' + calls(shared) + ' left sitewide'
+        : calls(quota.perAccount) + ' per account')
   return { shared, personal, remaining, exhausted, summary }
 }
 
 export function offerStatus(p: Product, context: 'card' | 'detail' = 'card') {
   if (!p.unavailable) return ''
-  if (!p.slug) return context === 'detail' ? '暂未开放调用' : '仅展示'
-  return '已暂停'
+  if (!p.slug) return context === 'detail' ? 'Not yet available' : 'Preview only'
+  return 'Paused'
 }
 export function pauseMessage(p: Product) {
-  if (!p.slug) return '此接口暂未开放调用。'
-  const subject = p.pause === 'all' ? '全站试用' : p.pause === 'site' ? '该站点试用' : '此接口'
-  return subject + '已暂停。成功后 24 小时内仍可在控制台取回结果。'
+  if (!p.slug) return 'This API is not yet available.'
+  const subject =
+    p.pause === 'all'
+      ? 'Sitewide trial access'
+      : p.pause === 'site'
+        ? 'Trial access for this site'
+        : 'This API'
+  return (
+    subject +
+    ' is paused. You can still retrieve results from the Dashboard for 24 hours after each successful call.'
+  )
 }
 export function accessFor(
   actions: Pick<Actions, 'profile' | 'quota'>,

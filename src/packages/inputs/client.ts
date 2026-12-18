@@ -5,7 +5,6 @@ import { scraperFields, type InputField } from './index'
 import { type Operation, pilots } from '../store/client'
 import { messages } from '../presentation/messages'
 import fieldUrl from '../../lib/output-fields.json?url'
-import outputLabels from './output-labels.json'
 
 export type Values = Record<string, string>
 export type Fields = [string, string][]
@@ -44,289 +43,219 @@ const samples: Record<string, { input: Record<string, string>; data: unknown }> 
 const examples: Record<string, string> = {
   trends: 'HK',
   reviews: '0x808fba02425dad8f:0x6c296c66619367e0',
-  maps: '香港艺术馆',
-  company: '伦敦的咖啡烘焙商',
-  people: '香港的软件工程师',
+  maps: 'Hong Kong Museum of Art',
+  company: 'Coffee roasters in London',
+  people: 'Software engineers in Hong Kong',
 }
 const tools: Record<string, string> = {
-  geo: '地区代码',
-  fid: '地点标识 fid',
-  q: '搜索关键词',
-  query: '查询条件',
+  geo: 'Region code',
+  fid: 'Place ID (fid)',
+  q: 'Search keywords',
+  query: 'Search criteria',
 }
 export const kinds: Record<string, string> = {
-  url: 'HTTPS 网址',
-  text: '文本',
-  string: '文本',
-  number: '数字',
-  boolean: '布尔值',
-  date: '日期',
-  country: '国家或地区',
-  price: '金额',
-  object: '对象',
-  array: '数组',
-  image: '图片',
-  input: '原始输入',
-  warning: '警告',
-  warning_code: '警告代码',
-  error: '错误',
-  html2markdown: 'HTML 转 Markdown',
-  html2text: 'HTML 转纯文本',
-  html2html: 'HTML 格式',
-  html2ldjson: 'JSON-LD 结构化数据',
+  url: 'HTTPS URL',
+  text: 'Text',
+  string: 'Text',
+  number: 'Number',
+  boolean: 'Boolean',
+  date: 'Date',
+  country: 'Country or region',
+  price: 'Amount',
+  object: 'Object',
+  array: 'Array',
+  image: 'Image',
+  input: 'Original input',
+  warning: 'Warning',
+  warning_code: 'Warning code',
+  error: 'Error',
+  html2markdown: 'HTML to Markdown',
+  html2text: 'HTML to plain text',
+  html2html: 'HTML',
+  html2ldjson: 'JSON-LD structured data',
+}
+
+const acronyms = new Set([
+  'api',
+  'asin',
+  'cid',
+  'ean',
+  'gtin',
+  'html',
+  'http',
+  'https',
+  'id',
+  'ids',
+  'isbn',
+  'json',
+  'mpn',
+  'sku',
+  'upc',
+  'url',
+  'urls',
+  'usd',
+  'utc',
+  'zip',
+])
+function fieldLabel(name: string) {
+  const words = name
+    .trim()
+    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
+    .split(/[_.\s-]+/)
+  return words
+    .map((word, i) => {
+      const lower = word.toLowerCase()
+      if (lower === 'ids' || lower === 'urls') return lower.slice(0, -1).toUpperCase() + 's'
+      if (acronyms.has(lower)) return lower.toUpperCase()
+      if (lower === 'num') return i ? 'number' : 'Number'
+      return i ? lower : lower.charAt(0).toUpperCase() + lower.slice(1)
+    })
+    .join(' ')
 }
 const names: Record<string, string> = {
-  url: '目标网址',
-  repo_url: '仓库网址',
-  category_url: '分类页网址',
-  search_url: '搜索页网址',
-  sku: '商品 SKU',
-  upc: '商品 UPC',
-  keyword: '关键词',
-  keywords: '关键词',
-  url_pattern: '商品链接匹配规则',
-  'URL pattern': '商品链接匹配规则',
-  language: '语言',
-  asin: '商品 ASIN',
-  origin_url: '来源网址',
-  zipcode: '邮政编码',
-  zip_code: '邮政编码',
-  all_variations: '包含所有规格',
-  all_variation: '包含所有规格',
-  country: '国家或地区',
-  domain: '站点域名',
-  pages_to_search: '搜索页数',
-  location: '地点',
-  collect_child_categories: '包括子分类',
-  sort_by: '排序方式',
-  package_name: '包名',
-  start_date: '开始日期',
-  end_date: '结束日期',
-  check_in: '入住日期',
-  check_out: '退房日期',
-  max_reviews: '评论数量上限',
-  variation_specific: '只看选定规格',
-  reviews_to_not_include: '排除的评论',
-  page: '页码',
-  user_name: '用户名',
-  city: '城市',
-  profile_url: '主页网址',
-  keyword_search: '搜索关键词',
-  adults: '成人数',
-  children: '儿童数',
-  rooms: '房间数',
-  prompt: '提示词',
-  category: '分类',
-  currency: '币种',
-  place_id: '地点 ID',
-  date: '日期',
-  search_term: '搜索词',
-  website_url: '网站网址',
-  sort_filter: '排序规则',
-  index: '索引',
-  country_code: '国家代码',
-  first_listing_only: '仅首条结果',
-  num_of_adults: '成人数',
-  num_of_children: '儿童数',
-  num_of_infants: '婴儿数',
-  num_of_pets: '宠物数',
-  bought_past_month: '过去一个月购买量',
-  get_sponsored: '采集赞助内容',
-  bought_past_month_only: '仅采集过去一个月购买量',
-  days_back: '回溯天数',
-  num_of_posts: '帖子数量',
-  property_type: '房产类型',
-  discovery_input: '发现条件',
-  collect_reposts: '采集转发内容',
-  require_sources: '要求提供来源',
-  additional_prompt: '补充提示词',
-  web_search: '联网搜索',
-  geolocation: '地理位置',
-  premium: '高级选项',
-  pages_load: '加载页数',
-  get_all_replies: '获取全部回复',
-  limit_records: '记录数上限',
-  comments_sort: '评论排序',
-  include_comments: '包含评论',
-  posts_to_not_include: '排除的帖子',
-  include_profile_data: '包含个人资料',
-  user_to_not_include: '排除的用户',
-  num_of_reviews: '评论数',
-  upcoming_events_only: '仅限即将开始的活动',
-  radius: '半径',
-  date_listed: '上架日期',
-  ad_type: '广告类型',
-  pid: '商品标识',
-  pages: '页数',
-  industries: '行业列表',
-  'Job title': '职位名称',
-  max_search_results: '搜索结果上限',
-  days: '天数',
-  original_url: '原始网址',
-  date_posted: '发布日期',
-  hl: '界面语言',
-  origin: '出发地',
-  destination: '目的地',
-  departure: '去程',
-  return: '返程',
-  trip_type: '行程类型',
-  infants_in_seat: '占座婴儿数',
-  infants_on_lap: '不占座婴儿数',
-  cabin: '舱位',
-  check_in_date: '入住日期',
-  check_out_date: '退房日期',
-  guest_number: '入住人数',
-  accommodation_type: '住宿类型',
-  CID: '地点标识',
-  lat: '纬度',
-  long: '经度',
-  zoom_level: '缩放级别',
-  uule: '地理位置编码',
-  start_page: '起始页',
-  end_page: '结束页',
-  brd_mobile: '移动端模式',
-  include_paginated_html: '包含分页源码',
-  tbs: '搜索筛选条件',
-  tbm: '搜索类型',
-  nfpr: '拼写更正选项',
-  collapse_aio: '折叠智能摘要',
-  udm_web: '网页搜索模式',
-  deep_discovery: '深度发现',
-  days_limit: '天数上限',
-  store_number: '门店编号',
-  begin_page: '起始页',
-  shipping_type: '配送方式',
-  limitations: '限制条件',
-  max_product: '商品数上限',
-  hotel_type: '酒店类型',
-  input_type: '输入类型',
-  value: '输入值',
-  comment: '评论',
-  industry: '行业',
-  state: '州或省份',
-  posted_by: '发布者',
-  pay: '薪酬',
-  location_radius: '地理范围半径',
-  exclude_comments: '排除评论',
-  post_type: '帖子类型',
-  posts_count: '帖子数',
-  followers: '粉丝',
-  following: '关注',
-  views: '浏览量',
-  video_play_count: '视频播放量',
-  all_reels: '全部短视频',
-  include_pinned_posts: '包含置顶帖子',
-  exclude_variations: '排除其他规格',
-  number_sold: '销量',
-  first_name: '名',
-  last_name: '姓',
-  num_connections: '联系人数',
-  only_authored_posts: '仅限本人发布的帖子',
-  limit: '数量上限',
-  time_range: '时间范围',
-  job_type: '工作类型',
-  experience_level: '工作经验要求',
-  remote: '远程工作',
-  company: '公司',
-  selective_search: '条件搜索',
-  jobs_to_not_include: '排除的职位',
-  lon: '经度',
-  distance_max: '最大距离',
-  filter: '筛选条件',
-  split_property_type: '按房产类型拆分',
-  split_price_range: '按价格区间拆分',
-  limit_pages: '页数上限',
-  load_all_replies: '加载全部回复',
-  comment_limit: '评论数上限',
-  sort_by_time: '按时间排序',
-  building_type: '建筑类型',
-  condominium_rental: '公寓出租',
-  collect_replies: '采集回复',
-  num_of_comments: '评论数',
-  search_keyword: '搜索关键词',
-  what_to_collect: '采集内容',
-  include_pinned_post: '包含置顶帖子',
-  URL: '目标网址',
-  position: '位置',
-  sorting_type: '排序方式',
-  children_age: '儿童年龄',
-  origin_code: '出发地代码',
-  destination_code: '目的地代码',
-  departure_date: '出发日期',
-  infants: '婴儿数',
-  child_ages: '儿童年龄',
-  hotel_id: '酒店标识',
-  destination_match: '目的地匹配',
-  num_of_reviews_limit: '评论数上限',
-  most_recent: '最新优先',
-  author_linkedin_url: '作者领英主页',
-  viewers: '观众',
-  genre_tags: '类型标签',
-  search_keywords: '搜索关键词',
-  license: '许可协议',
-  store_id: '店铺标识',
-  tab: '标签页',
-  collect_all_highlights: '采集全部精选内容',
-  include_reposts: '包含转发内容',
-  max_number_of_posts: '帖子数上限',
-  unrecommended_reviews: '未推荐的评论',
-  load_replies: '加载回复',
-  subscribers: '订阅者',
-  transcription_language: '转写语言',
-  all_tabs: '全部标签页',
-  hashtag: '话题标签',
-  include_shorts: '包含短视频',
-  upload_date: '上传日期',
-  type: '类型',
-  duration: '时长',
-  features: '特征',
-  order_by: '排序依据',
-  time_period: '时间段',
-  seo_category_id: '搜索优化分类标识',
-  listingCategory: '列表分类',
-  HomeType: '住宅类型',
-  days_on_zillow: '上架天数',
-  exact_address: '详细地址',
-  include_offmarket: '包含已下架房源',
+  url: 'Target URL',
+  URL: 'Target URL',
+  repo_url: 'Repository URL',
+  category_url: 'Category URL',
+  search_url: 'Search URL',
+  sku: 'Product SKU',
+  upc: 'Product UPC',
+  keyword: 'Keyword',
+  keywords: 'Keywords',
+  url_pattern: 'Product URL pattern',
+  'URL pattern': 'Product URL pattern',
+  asin: 'Product ASIN',
+  origin_url: 'Source URL',
+  zipcode: 'ZIP code',
+  all_variations: 'Include all variants',
+  all_variation: 'Include all variants',
+  country: 'Country or region',
+  collect_child_categories: 'Include subcategories',
+  check_in: 'Check-in date',
+  check_out: 'Check-out date',
+  check_in_date: 'Check-in date',
+  check_out_date: 'Check-out date',
+  max_reviews: 'Maximum reviews',
+  variation_specific: 'Selected variant only',
+  reviews_to_not_include: 'Reviews to exclude',
+  user_name: 'Username',
+  keyword_search: 'Search keywords',
+  bought_past_month: 'Purchases in the past month',
+  bought_past_month_only: 'Only purchases in the past month',
+  get_sponsored: 'Include sponsored content',
+  discovery_input: 'Discovery criteria',
+  limit_records: 'Maximum records',
+  posts_to_not_include: 'Posts to exclude',
+  user_to_not_include: 'User to exclude',
+  pid: 'Product ID',
+  hl: 'Interface language',
+  infants_in_seat: 'Infants with a seat',
+  infants_on_lap: 'Infants on a lap',
+  guest_number: 'Number of guests',
+  CID: 'Place ID (CID)',
+  lat: 'Latitude',
+  long: 'Longitude',
+  lon: 'Longitude',
+  uule: 'Encoded location (UULE)',
+  brd_mobile: 'Mobile mode',
+  tbs: 'Search filters',
+  tbm: 'Search type',
+  nfpr: 'Spelling correction',
+  collapse_aio: 'Collapse AI Overview',
+  udm_web: 'Web search mode',
+  days_limit: 'Maximum days',
+  max_product: 'Maximum products',
+  state: 'State or province',
+  num_connections: 'Number of connections',
+  only_authored_posts: 'Original posts only',
+  jobs_to_not_include: 'Jobs to exclude',
+  distance_max: 'Maximum distance',
+  split_property_type: 'Split by property type',
+  split_price_range: 'Split by price range',
+  limit_pages: 'Maximum pages',
+  children_age: 'Ages of children',
+  num_of_reviews_limit: 'Maximum reviews',
+  author_linkedin_url: 'Author LinkedIn URL',
+  seo_category_id: 'SEO category ID',
+  days_on_zillow: 'Days on Zillow',
+  include_offmarket: 'Include off-market listings',
 }
-const descriptions: Record<string, string> = outputLabels
+const descriptions: Record<string, string> = {
+  asin: 'Amazon Standard Identification Number',
+  parent_asin: 'Parent product ASIN',
+  sku: 'Stock keeping unit',
+  upc: 'Universal Product Code',
+  gtin: 'Global Trade Item Number',
+  mpn: 'Manufacturer part number',
+  id: 'Record ID',
+  rank: 'Position in search results',
+  link: 'Result URL',
+  url: 'Source URL',
+  organic: 'Organic search results',
+  final_price: 'Final price in the listed currency',
+  reviews_count: 'Review count',
+  code_language: 'Programming language',
+  num_issues: 'Issue count',
+  num_lines: 'Line count',
+  input: 'Original request parameters',
+  timestamp: 'Collection time',
+  html: 'Original page HTML',
+  markdown: 'Page content in Markdown',
+  'properties.mag': 'Earthquake magnitude',
+  'properties.time': 'Event time in milliseconds since the Unix epoch',
+  'geometry.coordinates': 'Longitude, latitude, and depth in kilometers',
+  countryiso3code: 'Three-letter country or region code',
+}
 export function outputLabel(op: Operation, name: string) {
   if (op.product.official && op.product.slug === 'population') {
-    if (name === 'date') return '年份'
-    if (name === 'value') return '人口数（人）'
+    if (name === 'date') return 'Year'
+    if (name === 'value') return 'Population (people)'
   }
-  if (name === 'volume' && op.site === 'finance.yahoo.com') return '成交量'
-  if (name === 'size' && op.site === 'github.com') return '文件大小，含单位'
-  return Object.hasOwn(descriptions, name) ? descriptions[name] : '来源自定义字段'
+  if (op.product.official && op.product.slug === 'weather-alerts') {
+    if (name === 'total') return 'Total active alerts'
+    if (name === 'land') return 'Land alerts'
+    if (name === 'marine') return 'Marine alerts'
+    if (name === 'regions') return 'Alerts by region'
+  }
+  if (name === 'volume' && op.site === 'finance.yahoo.com') return 'Trading volume'
+  if (op.site === 'github.com') {
+    if (name === 'size') return 'File size including units'
+    if (name === 'code') return 'File contents by line'
+  }
+  return Object.hasOwn(descriptions, name) ? descriptions[name] : fieldLabel(name)
 }
 export function inputHelp(op: Operation, f: InputField) {
-  if (f.name === 'value' && op.id === 'trends') return '两位大写字母，例如 HK。'
-  if (f.name === 'value' && op.id === 'reviews') return '使用地点的 fid，例如 ' + examples.reviews + '。'
+  if (f.name === 'value' && op.id === 'trends') return 'Use two uppercase letters, such as HK.'
+  if (f.name === 'value' && op.id === 'reviews')
+    return 'Enter the place ID (fid), such as ' + examples.reviews + '.'
   if (f.name === 'url' && op.id === pilots[1])
-    return '使用含 /dp/ 和商品编号的详情页，搜索页请切换到关键词查询。'
-  if (f.name === 'url' && op.method === '站点地图')
-    return '填写站点地图文件的网址，通常以 .xml 或 .xml.gz 结尾。'
-  if (f.name === 'repo_url') return '仓库主页，例如 https://github.com/facebook/react。'
-  if (f.name === 'upc') return '按文本填写，保留开头的零。'
+    return 'Use a product URL with /dp/ and the product ID. For search pages, switch to keyword search.'
+  if (f.name === 'url' && op.method === 'Sitemap')
+    return 'Enter the sitemap URL. It usually ends in .xml or .xml.gz.'
+  if (f.name === 'repo_url') return 'Use a repository URL, such as https://github.com/facebook/react.'
+  if (f.name === 'upc') return 'Enter the code as text to keep leading zeros.'
   if (f.name === 'all_variations' || f.name === 'all_variation')
-    return '控制是否采集不同颜色、尺寸等规格。'
-  if (f.type === 'date') return '格式为 YYYY-MM-DD。'
-  if (f.type === 'array') return '填写 JSON 数组，文本项须用双引号。'
-  if (f.type === 'object') return '填写 JSON 对象，字段名须用双引号。'
+    return 'Include other colors, sizes, and variants.'
+  if (f.type === 'date') return 'Use YYYY-MM-DD.'
+  if (f.type === 'array') return 'Enter a JSON array. Use double quotes for strings.'
+  if (f.type === 'object') return 'Enter a JSON object. Use double quotes for field names.'
   return ''
 }
 export function inputLabel(op: Operation, f: InputField) {
   if (f.name === 'value' && op.category !== 'scrapers')
-    return (op.id ? tools[op.product.parameter ?? ''] : undefined) ?? '参数 · ' + op.product.parameter
+    return (
+      (op.id ? tools[op.product.parameter ?? ''] : undefined) ?? 'Parameter · ' + op.product.parameter
+    )
   if (f.name === 'url') {
-    if (op.id === pilots[1] || op.source === 'gd_le8e811kzy4ggddlq') return '商品页网址'
-    if (op.id === pilots[2]) return '文件页网址'
-    if (op.method === '站点地图') return '站点地图网址'
-    if (op.method.endsWith('网址')) return op.method
-    if (op.source === 'gd_lwdb4vjm1ehb499uxs') return '站点网址'
+    if (op.id === pilots[1] || op.source === 'gd_le8e811kzy4ggddlq') return 'Product URL'
+    if (op.id === pilots[2]) return 'File URL'
+    if (op.method === 'Sitemap') return 'Sitemap URL'
+    if (op.method !== 'By URL' && op.method.endsWith(' URL')) return op.method
+    if (op.source === 'gd_lwdb4vjm1ehb499uxs') return 'Site URL'
   }
-  if (f.name === 'category_url' && op.method === '畅销榜') return '畅销榜网址'
-  return names[f.name.trim()] ?? '输入参数'
+  if (f.name === 'category_url' && op.method === 'Best sellers') return 'Best sellers URL'
+  const name = f.name.trim()
+  return Object.hasOwn(names, name) ? names[name] : fieldLabel(name)
 }
 
 export function resultPath(field: string) {
@@ -348,17 +277,17 @@ function contract(op: Operation, ref?: Reference) {
   let example: Record<string, unknown> = available?.[1] ?? {}
   if (sample) example = sample.input
   else if (op.source === 'gd_le8e811kzy4ggddlq') example = { url: productUrl }
-  else if (!scrape && p.parameter && id) example = { value: examples[id] ?? '香港咖啡' }
+  else if (!scrape && p.parameter && id) example = { value: examples[id] ?? 'Hong Kong coffee' }
   const path = resultPath(p.field)
   let output = available && ref ? ref.groups[available[0]] : []
   let row = path
-  let type = '由来源定义'
+  let type = 'Defined by the source'
   if (scrape || id === 'company' || id === 'people') {
     row += '[0]'
-    type = '数组，成功时含一条记录'
+    type = 'Array with one record on success'
   } else if (id === 'google' || id === 'async' || id === 'bing') {
     row += '.organic[0]'
-    type = '对象，以下为自然搜索结果的常见字段'
+    type = 'Object with common organic search fields'
     output = [
       ['title', 'text'],
       ['link', 'url'],
@@ -367,13 +296,13 @@ function contract(op: Operation, ref?: Reference) {
     ]
   } else if (['yahoo', 'duckduckgo', 'naver', 'baidu', 'yandex'].includes(id)) {
     output = [['html', 'text']]
-    type = '对象'
+    type = 'Object'
   } else if (id === 'web') {
     output = [['markdown', 'text']]
-    type = '对象'
-  } else if (id) type = 'JSON 对象，字段随搜索结果变化'
+    type = 'Object'
+  } else if (id) type = 'JSON object with fields that vary by result'
   else if (p.official && p.slug === 'earthquakes') {
-    type = '地震事件数组，可为空'
+    type = 'Array of earthquake events. It may be empty.'
     row += '[0]'
     output = [
       ['properties.mag', 'number'],
@@ -381,7 +310,7 @@ function contract(op: Operation, ref?: Reference) {
       ['geometry.coordinates', 'array'],
     ]
   } else if (p.official && p.slug === 'population') {
-    type = '五条年度人口记录'
+    type = 'Five annual population records'
     row += '[0]'
     output = [
       ['date', 'text'],
@@ -390,7 +319,7 @@ function contract(op: Operation, ref?: Reference) {
     ]
   } else if (p.official && p.slug === 'weather-alerts') {
     row = 'data'
-    type = '整数'
+    type = 'Integer'
     output = [
       ['total', 'number'],
       ['land', 'number'],

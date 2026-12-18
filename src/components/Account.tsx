@@ -1,6 +1,6 @@
 import { canRequestCode } from '@/packages/identity/mailbox'
 import { useState, useEffect } from 'react'
-import { str, when } from '@/packages/presentation/index'
+import { isAdminPage, str, when } from '@/packages/presentation/index'
 import { api, describe } from '@/packages/http/client'
 import { type Credential } from '@/packages/keys/model'
 import { type Profile } from '@/packages/profile/model'
@@ -22,7 +22,7 @@ function KeyValue({ value }: { value: string }) {
       >
         {value}
       </code>
-      <CopyValue value={value} label="复制密钥" />
+      <CopyValue value={value} label={isAdminPage() ? '复制密钥' : 'Copy key'} />
     </>
   )
 }
@@ -39,12 +39,12 @@ export function Rotate({
   const target = { credential: credential.id }
   return (
     <Modal
-      title={'轮换 API 密钥 · ' + credential.label}
-      description="生成新密钥后，请在 10 分钟内保存并确认。确认后旧密钥立即失效，请同步更新项目配置。保留期内的结果仍可从订单取回。"
+      title={'Rotate API key · ' + credential.label}
+      description="Save and confirm the new key within 10 minutes. Your old key will stop working immediately after you confirm. Update your project settings. You can still retrieve unexpired results from your orders."
       onClose={close}
     >
       <Form
-        caption={step ? '我已保存，启用新密钥' : '生成替代密钥'}
+        caption={step ? 'I saved the key. Activate it' : 'Generate replacement key'}
         submit={async () => {
           if (!step) return set(await prepareChange(target))
           await confirmChange(target, step)
@@ -55,7 +55,7 @@ export function Rotate({
           <KeyValue value={step.key} />
         ) : (
           <p className="guide">
-            当前前缀 <code>{credential.prefix}…</code>
+            Current prefix <code>{credential.prefix}…</code>
           </p>
         )}
       </Form>
@@ -64,24 +64,41 @@ export function Rotate({
 }
 
 export function Restore({ close, done }: { close: () => void; done: () => void }) {
+  const admin = isAdminPage()
   const [prepared, set] = useState<{ step: Step; email: string; recovery: string }>()
   const [complete, finish] = useState(false)
   return (
     <Modal
-      title="恢复账号"
-      description="使用之前在控制台保存的一次性恢复密钥。恢复后所有浏览器都要重新登录，现有 API 密钥继续有效。"
+      title={admin ? '恢复账号' : 'Recover account'}
+      description={
+        admin
+          ? '使用之前在控制台保存的一次性恢复密钥。恢复后所有浏览器都要重新登录，现有 API 密钥继续有效。'
+          : 'Use the one-time recovery key you saved in your dashboard. After recovery, you must sign in again on all browsers. Your API keys will still work.'
+      }
       onClose={close}
     >
       {complete ? (
         <div className="space-y-4">
-          <p role="status">登录密钥已更换。登录后请重新生成恢复密钥。</p>
+          <p role="status">
+            {admin
+              ? '登录密钥已更换。登录后请重新生成恢复密钥。'
+              : 'Your sign-in key has changed. Generate a new recovery key after you sign in.'}
+          </p>
           <button className="btn btn-primary" onClick={done}>
-            使用新密钥登录
+            {admin ? '使用新密钥登录' : 'Sign in with the new key'}
           </button>
         </div>
       ) : (
         <Form
-          caption={prepared ? '我已保存，确认恢复' : '生成新登录密钥'}
+          caption={
+            prepared
+              ? admin
+                ? '我已保存，确认恢复'
+                : 'I saved the key. Recover account'
+              : admin
+                ? '生成新登录密钥'
+                : 'Generate new sign-in key'
+          }
           submit={async (f) => {
             if (prepared) {
               await confirmChange(prepared, prepared.step)
@@ -96,20 +113,24 @@ export function Restore({ close, done }: { close: () => void; done: () => void }
         >
           {prepared ? (
             <>
-              <p className="guide">将新登录密钥存入密码管理器，10 分钟内确认。</p>
+              <p className="guide">
+                {admin
+                  ? '将新登录密钥存入密码管理器，10 分钟内确认。'
+                  : 'Save your new sign-in key in a password manager and confirm within 10 minutes.'}
+              </p>
               <KeyValue value={prepared.step.key} />
             </>
           ) : (
             <>
               <Field
-                title="注册邮箱"
+                title={admin ? '注册邮箱' : 'Registered email'}
                 type="email"
                 name="email"
                 autoComplete="username"
                 maxLength={200}
               />
               <Field
-                title="恢复密钥"
+                title={admin ? '恢复密钥' : 'Recovery key'}
                 type="password"
                 name="recovery"
                 autoComplete="off"
@@ -162,71 +183,81 @@ export function Account({
         </p>
       )}
       <p className="text-sm wrap-anywhere">
-        账号编号 <code>{member.id}</code> <CopyValue value={member.id} />
+        Account ID <code>{member.id}</code> <CopyValue value={member.id} />
       </p>
       {data && (
         <>
           <div className="grid gap-4 md:grid-cols-2">
-            <Panel title="邮箱验证">
+            <Panel title="Email verification">
               <div className="space-y-3 px-5 pb-5">
                 <p className="guide wrap-anywhere">
-                  {member.email} · {member.emailVerified ? '已验证' : '未验证'}
+                  {member.email} · {member.emailVerified ? 'Verified' : 'Unverified'}
                 </p>
                 {!member.emailVerified && (
                   <>
                     <p className="guide">
-                      管理员会将验证码发送到注册邮箱，验证码自生成起 30 分钟内有效。
+                      An administrator will send a code to your registered email address. It expires 30
+                      minutes after it is generated.
                     </p>
                     {data.email && (
                       <Form
-                        caption="验证邮箱"
+                        caption="Verify email"
                         submit={async (f) => {
                           await api('/api/me/email/confirm', { code: str(f, 'code') })
                           await refresh()
-                          reload('邮箱已验证。')
+                          reload('Email verified.')
                         }}
                       >
-                        <Field name="code" title="邮箱验证码" autoComplete="one-time-code" />
+                        <Field
+                          name="code"
+                          title="Email verification code"
+                          autoComplete="one-time-code"
+                        />
                       </Form>
                     )}
                     {canRequestCode(data.email?.requested_at) ? (
                       <Form
-                        caption={data.email ? '重新申请验证码' : '申请邮箱验证'}
+                        caption={data.email ? 'Request another code' : 'Request email verification'}
                         submit={async () => {
                           await api('/api/me/email/request', {})
-                          reload('申请已提交，请留意注册邮箱。')
+                          reload('Request submitted. Check your email for the code.')
                         }}
                       />
                     ) : (
                       <p className="guide">
-                        {data.email?.issued_at ? '验证码已生成。' : '等待管理员发送。'}
+                        {data.email?.issued_at
+                          ? 'The code has been generated.'
+                          : 'Waiting for an administrator to send the code.'}
                       </p>
                     )}
                   </>
                 )}
               </div>
             </Panel>
-            <Panel title="恢复密钥">
+            <Panel title="Recovery key">
               <Form
                 className="px-5 pb-5"
-                caption={data.recovery ? '替换恢复密钥' : '生成恢复密钥'}
+                caption={data.recovery ? 'Replace recovery key' : 'Generate recovery key'}
                 submit={async (f) => {
                   const r = await api<{ key: string }>('/api/me/recovery', {
                     loginKey: str(f, 'loginKey'),
                   })
                   save(r.key)
-                  reload('已生成新的恢复密钥。')
+                  reload('New recovery key generated.')
                 }}
               >
                 <p className="guide">
-                  丢失登录密钥时凭此恢复账号。只能使用一次，请单独保存。
+                  Use this one-time key to recover your account if you lose your sign-in key. Store it
+                  separately.
                   {data.recovery
-                    ? '上次生成于 ' + when(data.recovery) + '，替换后旧恢复密钥立即失效。'
+                    ? ' Last generated on ' +
+                      when(data.recovery) +
+                      '. Replacing it immediately invalidates the old recovery key.'
                     : ''}
                 </p>
                 <Field
                   key={version}
-                  title="当前登录密钥"
+                  title="Current sign-in key"
                   type="password"
                   name="loginKey"
                   autoComplete="current-password"
@@ -235,32 +266,32 @@ export function Account({
             </Panel>
           </div>
           <Panel
-            title="登录会话"
+            title="Sign-in sessions"
             action={
               data.sessions.length > 1 && (
                 <Form
-                  caption="退出其他会话"
+                  caption="Sign out of other sessions"
                   submit={async () => {
                     await api('/api/me/sessions/end', {})
-                    reload('其他会话已退出。')
+                    reload('Other sessions signed out.')
                   }}
                 />
               )
             }
           >
-            <Table head={['会话', '登录时间', '到期时间', '操作']}>
+            <Table head={['Session', 'Signed in', 'Expires', 'Actions']}>
               {data.sessions.map((session) => (
                 <tr key={session.id}>
-                  <td>{session.current ? '当前会话' : '其他会话'}</td>
+                  <td>{session.current ? 'Current session' : 'Other session'}</td>
                   <td>{when(session.created_at / 1000)}</td>
                   <td>{when(session.expires_at / 1000)}</td>
                   <td>
                     {!session.current && (
                       <Form
-                        caption="结束会话"
+                        caption="End session"
                         submit={async () => {
                           await api('/api/me/sessions/end', { id: session.id })
-                          reload('会话已结束。')
+                          reload('Session ended.')
                         }}
                       />
                     )}
@@ -269,7 +300,10 @@ export function Account({
               ))}
             </Table>
             {data.more && (
-              <p className="guide p-4">仅列出最近 50 个会话。「退出其他会话」会结束全部其他会话。</p>
+              <p className="guide p-4">
+                Only the last 50 sessions appear here. Signing out of other sessions ends all sessions
+                except this one.
+              </p>
             )}
           </Panel>
         </>
@@ -277,14 +311,14 @@ export function Account({
       {backup && (
         <Modal
           locked
-          title="保存恢复密钥"
-          description="仅显示一次，建议存入密码管理器。"
+          title="Save your recovery key"
+          description="You will only see this key once. Save it in a password manager."
           onClose={() => save('')}
         >
           <div className="space-y-4">
             <KeyValue value={backup} />
             <button className="btn btn-primary" onClick={() => save('')}>
-              我已保存
+              I saved it
             </button>
           </div>
         </Modal>

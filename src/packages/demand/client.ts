@@ -4,10 +4,10 @@ import type { Profile } from '../profile/model'
 import type { Product } from '../store/models'
 import { api } from '../http/client'
 export const answers = {
-  direct: '我会免费直连官方接口',
-  accept: '我愿意按这个价格使用 DataSite',
-  price: '有需求，但这个价格太高',
-  fit: '这些功能不适合我的项目',
+  direct: 'I would use the official APIs directly for free',
+  accept: 'I would use DataSite at this price',
+  price: 'I need this service, but the price is too high',
+  fit: 'These features do not fit my project',
 }
 export type Answer = keyof typeof answers
 export type Saved = { choice: Answer | null; revision: number }

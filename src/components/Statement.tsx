@@ -6,10 +6,18 @@ import { Empty, Table, Field } from './shared'
 import { useRecords } from './useRecords'
 
 import { periodPattern } from '@/packages/reporting/period'
-export function Month({ value, change }: { value: string; change: (value: string) => void }) {
+export function Month({
+  value,
+  change,
+  title = '账期（UTC）',
+}: {
+  value: string
+  change: (value: string) => void
+  title?: string
+}) {
   return (
     <Field
-      title="账期（UTC）"
+      title={title}
       type="month"
       value={value}
       min="2000-01"
@@ -36,8 +44,8 @@ export function Statement({ units }: { units: string[] }) {
   return (
     <div className="space-y-4 border-t py-4 text-sm tabular-nums">
       <div className="flex flex-wrap items-end gap-3 px-5">
-        <Month value={month} change={(month) => set({ ...filter, month })} />
-        <Field title="账单币种">
+        <Month title="Billing month (UTC)" value={month} change={(month) => set({ ...filter, month })} />
+        <Field title="Billing currency">
           <select
             className="input"
             value={currency}
@@ -51,11 +59,11 @@ export function Statement({ units }: { units: string[] }) {
           </select>
         </Field>
         <button className="btn btn-outline" onClick={reload}>
-          更新账单
+          Refresh statement
         </button>
         {csv && (
           <a className="btn btn-link" {...csv}>
-            下载月结汇总 CSV
+            Download monthly summary (CSV)
           </a>
         )}
       </div>
@@ -73,13 +81,16 @@ export function Statement({ units }: { units: string[] }) {
                 ))}
               </dl>
             ) : (
-              <p className="guide">该币种尚未入账。</p>
+              <p className="guide">No credits have been posted in this currency.</p>
             )}
             <h3 className="font-medium">
-              受理 {usage?.requests} 次 · 成功 {usage?.succeeded ?? 0} 次 · 试用次数{' '}
+              Accepted {usage?.requests} · Successful {usage?.succeeded ?? 0} · Trial calls used{' '}
               {usage?.attempts ?? 0}
             </h3>
-            <p className="guide">用量按受理日归属，扣款与退回按入账日归属。跨月订单可能在下期结算。</p>
+            <p className="guide">
+              Usage counts on the date we accept a request. Charges and released funds appear on the date
+              they post. Orders placed at the end of the month may settle next month.
+            </p>
             <div className="flex flex-wrap gap-1">
               {Object.entries(groups).map(([k, label]) => (
                 <button
@@ -103,13 +114,13 @@ export function Statement({ units }: { units: string[] }) {
                 {(rows) => (
                   <Table
                     head={[
-                      groups[group].slice(1),
-                      '受理',
-                      '成功',
-                      '失败',
-                      '处理中',
-                      '试用次数',
-                      '已扣金额',
+                      groups[data.group],
+                      'Accepted',
+                      'Successful',
+                      'Failed',
+                      'Pending',
+                      'Trial calls used',
+                      'Charged',
                     ]}
                   >
                     {rows.map((r) => (
@@ -128,7 +139,9 @@ export function Statement({ units }: { units: string[] }) {
               </Paged>
             )
           ) : (
-            <Empty>{group === 'ledger' ? '本月没有流水' : '本月没有调用'}</Empty>
+            <Empty>
+              {group === 'ledger' ? 'No transactions this month' : 'No API calls this month'}
+            </Empty>
           )}
         </>
       )}

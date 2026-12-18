@@ -1,4 +1,4 @@
-// Translate the data type, keeping the source's own spelling and the stored order title intact.
+// Chinese aliases belong in the search index only. Never rewrite stored catalog entries.
 const types: Record<string, string> = {
   products: '商品',
   'complete products': '完整商品信息',
@@ -120,7 +120,7 @@ const special: Record<string, string> = {
   'https://www.bing.com/copilotsearch': 'Bing Copilot 搜索',
   'Fetch API (formerly Crawl API)': '网页读取接口',
 }
-export function dataTitle(raw: string) {
+export function searchAlias(raw: string) {
   const name = raw.trim().replace(/\s+/g, ' ').replace('X (formerly Twitter)', 'X（原 Twitter）')
   if (Object.hasOwn(special, name)) return special[name]
   if (Object.hasOwn(types, name.toLowerCase())) return types[name.toLowerCase()]
@@ -132,8 +132,30 @@ export function dataTitle(raw: string) {
   return name
 }
 
+const publicTitles: Record<string, string> = {
+  全球地震快报: 'Global earthquakes',
+  全球人口统计: 'World population',
+  世界人口统计: 'World population',
+  美国气象预警统计: 'US weather alert counts',
+  'https://www.bing.com/copilotsearch': 'Bing Copilot Search',
+  'Github repository': 'GitHub repository',
+  npmjs: 'npm packages',
+  pypi: 'PyPI packages',
+}
+export function dataTitle(title: string) {
+  return Object.hasOwn(publicTitles, title) ? publicTitles[title] : title
+}
+
+const publicDescriptions: Record<string, string> = {
+  '查询过去 24 小时全球 4.5 级及以上地震的震级、时间、震中坐标和深度。':
+    'Get the magnitude, time, coordinates, and depth of earthquakes of magnitude 4.5 or higher worldwide in the past 24 hours.',
+  '获取世界银行最近五个统计年度的全球总人口，包含年份、数值和指标说明。':
+    'Get annual world population totals for the five most recent years reported by the World Bank, with the year and indicator details.',
+  '获取全球总人口的年度记录，包含统计年份、数值及指标说明。':
+    'Get annual world population totals with the year and indicator details.',
+  '按州、区域和海域查看美国当前生效的气象预警数量，适合统计分析。':
+    'View active US weather alert counts by state, region, and marine area for statistical analysis.',
+}
 export function dataDescription(text: string) {
-  // Only translate recognized templates. Free-form merchant terms must remain intact.
-  const type = /^Fetches (.+) from the source\.$/i.exec(text)?.[1].toLowerCase()
-  return type && Object.hasOwn(types, type) ? '从数据源获取' + types[type] + '。' : text
+  return Object.hasOwn(publicDescriptions, text) ? publicDescriptions[text] : text
 }

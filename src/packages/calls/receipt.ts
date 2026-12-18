@@ -15,22 +15,31 @@ export function interpretReceipt(info: ResponseInfo, isSponsored: boolean) {
   const cost = result ? amount(result.charged, result.currency) : null
   const released = failure?.released
   const attempts = failure?.attempts ?? (isSponsored ? 1 : 0)
-  let billing = '尚未确认扣费状态。请先按请求编号查单，重试时沿用原编号。'
+  let billing =
+    'Charge status unknown. Look up the order by request ID before you retry. Use the same ID.'
   if (result)
     billing = replayed
-      ? '原订单已扣 ' + cost + '，本次未重复扣费。'
-      : '已扣 ' + cost + (attempts ? ' · 占用 1 次试用' : '')
+      ? 'Original charge of ' + cost + '. No additional charge.'
+      : 'Charged ' + cost + (attempts ? ' · 1 trial call used' : '')
   else if (released !== undefined && failure?.currency)
     billing =
-      '已退回 ' +
+      'Released ' +
       amount(released, failure.currency) +
-      (replayed ? '，本次重取未另占次数。' : attempts ? '，本次占用 1 次试用。' : '。')
+      (replayed
+        ? '. This replay used no additional trial calls.'
+        : attempts
+          ? '. This used 1 trial call.'
+          : '.')
   else if (code === 'result_expired' && failure?.charged !== undefined && failure.currency)
-    billing = '原订单已扣 ' + amount(failure.charged, failure.currency) + '，本次未重复扣费。'
-  else if (code === 'in_progress') billing = '订单处理中，费用尚未结算。请用原编号查询。'
-  else if (failure?.attempts === 0) billing = '本次请求未受理，未扣费，未占用次数。'
+    billing =
+      'Original charge of ' + amount(failure.charged, failure.currency) + '. No additional charge.'
+  else if (code === 'in_progress')
+    billing =
+      'The order is still processing. The charge is pending. Check the order with the original ID.'
+  else if (failure?.attempts === 0) billing = 'Request rejected. No charge. No trial calls used.'
   else if (code === 'idempotency_conflict')
-    billing = '本次未创建新订单，请核对原编号对应的接口、密钥与参数。'
+    billing =
+      'No new order was created. Check the endpoint, API key, and parameters for the original request ID.'
 
   return billing
 }

@@ -7,7 +7,7 @@ import { ChevronRight, FileCode2, Terminal } from 'lucide-react'
 import { CopyValue, Field } from '@/components/shared'
 import { Console } from '@/components/Console'
 import { amount } from '@/packages/money/index'
-import { type Actions, type Market, type Operation } from '@/packages/store/client'
+import { customerSource, type Actions, type Market, type Operation } from '@/packages/store/client'
 import type { Method } from '@/packages/requests/wire'
 import { requestExample, type Language } from '@/packages/requests/examples'
 import {
@@ -30,11 +30,9 @@ export default function Workspace(props: Props) {
   if (error)
     return (
       <div className="space-y-3">
-        <p role="alert">
-          参数与返回字段加载失败。{/[\u3400-\u9fff]/.test(error) ? error : '请稍后重试。'}
-        </p>
+        <p role="alert">Could not load parameters and response fields. {error}</p>
         <button className="btn btn-outline" onClick={retry}>
-          重试
+          Retry
         </button>
       </div>
     )
@@ -67,14 +65,14 @@ function Parameter({
   const title = inputLabel(op, field)
   const hint = [
     name,
-    kinds[type] ?? '其他类型（' + type + '）',
-    required ? '必填' : '可选',
+    kinds[type] ?? type,
+    required ? 'Required' : 'Optional',
     type === 'url'
-      ? op.site + ' 或其子域名'
+      ? op.site + ' or a subdomain'
       : name === 'value'
         ? op.id
-          ? '最多 512 字符'
-          : '最多 80 字符'
+          ? 'Up to 512 characters'
+          : 'Up to 80 characters'
         : '',
     inputHelp(op, field),
   ]
@@ -84,9 +82,9 @@ function Parameter({
     return (
       <Field title={title} hint={hint}>
         <select value={value} onChange={(e) => set(e.target.value)} aria-invalid={invalid}>
-          <option value="">不指定</option>
-          <option value="true">true · 是</option>
-          <option value="false">false · 否</option>
+          <option value="">Unspecified</option>
+          <option value="true">true · Yes</option>
+          <option value="false">false · No</option>
         </select>
       </Field>
     )
@@ -112,7 +110,7 @@ function Parameter({
       autoComplete="off"
       inputMode={type === 'number' ? 'decimal' : undefined}
       maxLength={name === 'value' ? (op.id ? 512 : 80) : 4096}
-      placeholder={type === 'url' ? '请输入 ' + op.site + ' 的 HTTPS 网址' : title}
+      placeholder={type === 'url' ? 'Enter an HTTPS URL for ' + op.site : title}
       value={value}
       onChange={(e) => set(e.target.value)}
     />
@@ -133,14 +131,14 @@ function Code({
   const [language, choose] = useState<Language>('cURL')
   const command = requestExample(location.origin + '/v1/' + op.product.slug, method, language, value)
   return (
-    <section aria-label="代码示例" className="min-w-0">
+    <section aria-label="Code example" className="min-w-0">
       <div className="vbg-custom-code min-w-0 rounded-lg border">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
           <h2 className="flex items-center gap-2 font-medium">
             <Terminal className="size-4" />
-            代码示例
+            Code example
           </h2>
-          {!invalid && <CopyValue value={command} label="复制代码" />}
+          {!invalid && <CopyValue value={command} label="Copy code" />}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 border-b px-4">
           {(['cURL', 'Python', 'JavaScript'] as const).map((name) => (
@@ -157,7 +155,7 @@ function Code({
         </div>
         {invalid ? (
           <p className="p-5 text-sm leading-6 text-muted">
-            修正请求参数后，即可复制 {method} 请求代码。
+            Fix the parameters to copy the {method} request.
           </p>
         ) : (
           <pre className="max-h-[32rem] rounded-b-lg bg-subtle p-4" data-testid="snippet" tabIndex={0}>
@@ -168,18 +166,19 @@ function Code({
       <div className="mt-3 space-y-1.5 text-xs leading-5 wrap-anywhere text-muted">
         <p>
           {language === 'Python'
-            ? 'Python 3 · 无需安装额外依赖。'
+            ? 'Run in Python 3. No extra packages required.'
             : language === 'JavaScript'
-              ? '在 Node.js 22 或更新版本运行。'
-              : '在 Bash 或 zsh 中运行。'}{' '}
-          先设置环境变量 <code>DATASITE_KEY</code>。
+              ? 'Run in Node.js 22 or later.'
+              : 'Run in Bash or zsh.'}{' '}
+          Set the <code>DATASITE_KEY</code> environment variable first.{' '}
           <a href="/#docs" className="text-ink underline">
-            密钥设置
+            Set up your API key
           </a>
         </p>
         <p>
-          示例默认生成请求编号。重试时将 <code>DATASITE_REQUEST_ID</code>{' '}
-          设为原编号，保持密钥、接口和参数不变。发起新请求前清除该变量。
+          Each example generates a request ID. To retry, set <code>DATASITE_REQUEST_ID</code> to the
+          original ID and use the same key, endpoint, and parameters. Unset the variable before a new
+          request.
         </p>
       </div>
     </section>
@@ -193,18 +192,18 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
   const reason = spec.scrape ? 'no_results' : 'invalid_payload'
   return (
     <section className="min-w-0 space-y-3 border-t pt-5">
-      <h2 className="text-xl font-medium">返回结果</h2>
+      <h2 className="text-xl font-medium">Response</h2>
       <p className="text-sm leading-6 wrap-anywhere text-muted">
         <code className="text-ink">{path}</code> · {type}
       </p>
       {!sample && spec.scrape && (
-        <p className="guide">以下为接口定义中的字段，实际返回内容取决于目标页面。</p>
+        <p className="guide">These fields depend on the content of the target page.</p>
       )}
       {sample && (
         <div className="space-y-2">
-          <h3 className="text-sm font-medium">实测样本 · 2026-12-17</h3>
+          <h3 className="text-sm font-medium">Sample response · Dec 17, 2026</h3>
           <p className="text-xs leading-5 wrap-anywhere text-muted">
-            输入 {Object.values(sample.input).join(' ')}，仅列出部分响应字段。
+            Input · <code>{Object.values(sample.input).join(' ')}</code>. Only selected fields are shown.
           </p>
           <pre className="rounded-lg bg-subtle p-4 whitespace-pre">
             {JSON.stringify({ data: sample.data }, null, 2)}
@@ -214,7 +213,7 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
       {fields.length > 0 && (
         <>
           <p className="text-sm leading-6 wrap-anywhere text-muted">
-            <code>{row}</code> 的字段说明。部分字段可能缺失或为 null。
+            Fields in <code>{row}</code> may be missing or null.
           </p>
           <dl className="divide-y text-sm">
             {fields.map(([name, kind], i) => (
@@ -226,44 +225,45 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
                   <code className="text-xs">{name}</code>
                   <span className="ml-2 text-xs text-muted">{outputLabel(op, name)}</span>
                 </dt>
-                <dd className="text-xs text-muted">{kinds[kind] ?? '其他类型（' + kind + '）'}</dd>
+                <dd className="text-xs text-muted">{kinds[kind] ?? kind}</dd>
               </div>
             ))}
           </dl>
           {output.length > 8 && (
             <button className="btn btn-link px-0" aria-expanded={all} onClick={() => set(!all)}>
-              {all ? '收起字段' : '查看全部 ' + output.length + ' 个字段'}
+              {all ? 'Show fewer fields' : 'Show all ' + output.length + ' fields'}
             </button>
           )}
         </>
       )}
       <details className="border-t pt-3 text-sm leading-6 text-ink">
-        <summary className="cursor-pointer font-medium text-ink">响应与费用字段</summary>
+        <summary className="cursor-pointer font-medium text-ink">Response and billing fields</summary>
         <div className="mt-2 space-y-2">
           <p>
-            响应中的 <code>requestId</code> 是订单号，重试时请用请求头中原来的{' '}
-            <code>Idempotency-Key</code>。<code>product</code> 是接口路径末段，<code>source</code>{' '}
-            是数据来源。
+            The <code>requestId</code> in the response is your order ID. To retry, reuse the original{' '}
+            <code>Idempotency-Key</code> header. <code>product</code> is the last part of the endpoint
+            path. <code>source</code> identifies the data source.
           </p>
           <p>
-            实际费用为 <code>charged / unitsPerCurrency</code>，单位由 <code>currency</code>{' '}
-            指定。同编号重取时显示原订单金额，响应头 <code>Idempotency-Replayed: true</code>{' '}
-            表示没有重新扣费。
+            Calculate the charge with <code>charged / unitsPerCurrency</code> in the currency shown in{' '}
+            <code>currency</code>. A replay shows the original amount. The{' '}
+            <code>Idempotency-Replayed: true</code> header confirms there was no additional charge.
           </p>
           <p>
-            成功结果保留 24 小时。
+            Successful results are available for 24 hours.{' '}
             {op.id
-              ? '数据源请求超时为 95 秒，响应上限为 512 KiB。'
-              : '数据源请求超时为 8 秒，响应上限为 64 KiB。'}
+              ? 'Source requests time out after 95 seconds. Responses are limited to 512 KiB.'
+              : 'Source requests time out after 8 seconds. Responses are limited to 64 KiB.'}
           </p>
         </div>
       </details>
       <details className="border-t pt-3 text-sm leading-6 text-ink">
-        <summary className="cursor-pointer font-medium text-ink">失败原因、费用与重试</summary>
+        <summary className="cursor-pointer font-medium text-ink">Errors, charges, and retries</summary>
         <p className="mt-2">
-          400 请根据字段名 <code>field</code> 和错误原因 <code>reason</code> 修改参数。
-          <code>required</code> 表示缺少必填项。401 检查 API 密钥，402 检查余额，403
-          查看账号状态和剩余试用次数。未受理的请求不扣费，也不占次数。
+          For a 400 error, check <code>field</code> and <code>reason</code>. The code{' '}
+          <code>required</code> indicates a missing value. For 401, check your API key. For 402, check
+          your balance. For 403, check your account status and trial limit. Rejected requests cost
+          nothing and do not count toward your limit.
         </p>
         {op.product.parameter && (
           <pre className="mt-2 rounded-lg bg-subtle p-3 whitespace-pre">
@@ -281,9 +281,9 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
           </pre>
         )}
         <p className="mt-2">
-          502 表示订单已失败，冻结额已退回。
-          {sponsored(op.product) && '已受理的请求仍占 1 次试用。'}
-          原编号只能查到这次失败，重新查询请使用新编号。
+          A 502 error means the order failed and the hold was released.{' '}
+          {sponsored(op.product) && 'The order still counts as 1 trial call. '}
+          The original ID retrieves the same error. Use a new ID to run the query again.
         </p>
         <pre className="my-2 rounded-lg bg-subtle p-3 whitespace-pre">
           {JSON.stringify(
@@ -300,16 +300,16 @@ function ResponseGuide({ spec, op }: { spec: Contract; op: Operation }) {
           )}
         </pre>
         <p className="mb-2">
-          <code>{reason}</code>：{messages[reason]}
-          <code>released</code> 是退回的冻结金额（最小计价单位），<code>attempts</code>{' '}
-          是占用的试用次数。
+          <code>{reason}</code> · {messages[reason]} <code>released</code> is the amount released in the
+          smallest billing unit. <code>attempts</code> is the number of trial calls used.
         </p>
         <p>
-          网络中断或收到 429、503 时，先在控制台查询原订单，再用原编号重试。409 <code>in_progress</code>{' '}
-          表示仍在处理，等 2 秒后再试。410 表示结果已过期，仍可查账。
+          After a network error, 429, or 503, check the original order in the Dashboard before retrying
+          with the same ID. For 409 <code>in_progress</code>, wait 2 seconds and retry. A 410 response
+          means the result expired. The billing record remains available.
         </p>
         <a className="btn btn-link px-0" href="/#docs">
-          错误码与重试说明
+          Error codes and retries
         </a>
       </details>
     </section>
@@ -340,7 +340,9 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
   function flip() {
     const next = toggleDraft(spec.fields, values, json)
     if (!next) {
-      warn('转为表单会改变输入。请保留 JSON 模式，或核对字段、类型和顺序。')
+      warn(
+        'Switching to the form would change your input. Stay in JSON mode or check the fields, types, and order.',
+      )
       return
     }
     warn('')
@@ -348,10 +350,10 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
     raw(next.json)
   }
   const related = site && site.items.length > 1
-  const target = op.site && site ? site.name : '公开数据'
+  const target = op.site && site ? site.name : 'Public data'
   return (
     <div className="min-w-0 space-y-5">
-      <nav aria-label="接口路径" className="flex flex-wrap items-center gap-2 text-sm text-muted">
+      <nav aria-label="API path" className="flex flex-wrap items-center gap-2 text-sm text-muted">
         <ReturnLink />
         <ChevronRight className="size-4" />
         <a href={site ? siteUrl(site.key) : '/#catalog/public'} className="hover:text-ink">
@@ -369,7 +371,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
           <h1 className="vbg-custom-title wrap-anywhere">{op.title}</h1>
           <p className="guide wrap-anywhere">{op.description}</p>
           {op.offers.length > 1 && (
-            <nav aria-label="选择报价" className="flex flex-wrap gap-2">
+            <nav aria-label="Choose a plan" className="flex flex-wrap gap-2">
               {op.offers.map((offer) => (
                 <a
                   href={'/apis/' + offer.slug}
@@ -377,8 +379,8 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
                   aria-current={offer === p ? 'page' : undefined}
                   className={offer === p ? 'btn btn-sm btn-secondary' : 'btn btn-sm btn-outline'}
                 >
-                  {offer.currency === 'TST' ? '试用' : '按量'} ·{' '}
-                  {offer.unavailable ? '暂停' : amount(offer.price, offer.currency)}
+                  {offer.currency === 'TST' ? 'Trial' : 'Pay as you go'} ·{' '}
+                  {offer.unavailable ? 'Paused' : amount(offer.price, offer.currency)}
                 </a>
               ))}
             </nav>
@@ -389,45 +391,47 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
                 GET / POST
               </span>
               <code className="break-all">/v1/{p.slug}</code>
-              {p.contract && <span className="text-xs text-muted">版本 {p.contract}</span>}
-              <CopyValue value={location.origin + '/v1/' + p.slug} label="复制地址" />
+              {p.contract && <span className="text-xs text-muted">Version {p.contract}</span>}
+              <CopyValue value={location.origin + '/v1/' + p.slug} label="Copy URL" />
             </div>
           )}
           {p.official && (
             <p className="guide">
               <a href={p.official} target="_blank" rel="noreferrer" className="text-ink underline">
-                免费查看官方 JSON（新窗口）↗
+                View official JSON for free (opens in a new window) ↗
               </a>
-              {p.slug === 'weather-alerts' ? ' · 仅供统计分析，请以官方预警为准。' : ''}
+              {p.slug === 'weather-alerts'
+                ? ' · For statistical analysis only. Refer to official alerts for safety information.'
+                : ''}
             </p>
           )}
         </div>
         <div className="space-y-1 text-sm leading-6">
           <p className="font-medium text-ink">
-            {offerStatus(p, 'detail') || '成功扣 ' + amount(p.price, p.currency)}
+            {offerStatus(p, 'detail') || 'Charged on success · ' + amount(p.price, p.currency)}
           </p>
           {sponsored(p) && (
             <p>
               {trial.summary}
               {!trial.exhausted &&
                 (actions.profile || trial.shared >= actions.quota.perAccount) &&
-                ' · 全站剩余 ' + trial.shared + ' 次'}
+                ' · Calls left sitewide · ' + trial.shared}
             </p>
           )}
-          <p className="text-xs text-muted">{p.attribution}</p>
+          <p className="text-xs text-muted">{customerSource(p.attribution)}</p>
         </div>
       </header>
       <div className="grid min-w-0 gap-6 lg:grid-cols-12">
         {related && (
           <aside className="hidden min-w-0 self-start border-r pr-6 xl:col-span-3 xl:block">
-            <h2 className="mb-4 border-b pb-3 font-medium wrap-anywhere">{site.name} 接口</h2>
+            <h2 className="mb-4 border-b pb-3 font-medium wrap-anywhere">{site.name} APIs</h2>
             <OperationList site={site} active={op} />
           </aside>
         )}
         {related && (
           <details className="min-w-0 rounded-lg border bg-canvas p-4 lg:col-span-12 xl:hidden">
             <summary className="cursor-pointer text-sm font-medium">
-              切换接口 · 共 {site.items.length} 个
+              Switch API ({site.items.length})
             </summary>
             <div className="mt-4">
               <OperationList site={site} active={op} />
@@ -440,7 +444,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
         >
           <section className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xl font-medium">请求参数</h2>
+              <h2 className="text-xl font-medium">Request parameters</h2>
               <div className="inline-flex rounded-lg bg-subtle p-1">
                 {(['GET', 'POST'] as const).map((m) => (
                   <button
@@ -459,16 +463,18 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
               <>
                 <p className="text-sm leading-6 text-muted">
                   {spec.scrape
-                    ? '每次提交一条记录。页面会将 JSON 对象转成字符串，放入 value 字段。'
+                    ? 'Send one record at a time. The form converts the JSON object to a string in the value field.'
                     : method === 'POST'
-                      ? '用 JSON 字段 value 提交。'
-                      : '用查询参数 value 提交。'}
-                  {op.method === '文件网址'
-                    ? ' 文件链接应含 /blob/，查询仓库请切换到「仓库网址」。'
+                      ? 'Use the value field in the JSON body.'
+                      : 'Use the value query parameter.'}
+                  {op.method === 'File URL'
+                    ? ' File URLs must include /blob/. To query a repository, select Repository URL.'
                     : ''}
                 </p>
                 {spec.scrape && !spec.sample && Object.keys(spec.initial).length > 0 && (
-                  <p className="text-xs leading-5 text-muted">请将示例替换为要查询的内容。</p>
+                  <p className="text-xs leading-5 text-muted">
+                    Replace the example with your own input.
+                  </p>
                 )}
                 {json === null ? (
                   <>
@@ -476,7 +482,8 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
                     {optional.length > 0 && (
                       <details open={!required.length}>
                         <summary className="cursor-pointer text-sm font-medium text-ink">
-                          {required.length ? '可选参数' : '筛选条件，至少填写一项'}（{optional.length}）
+                          {required.length ? 'Optional parameters' : 'Filters (enter at least one)'} (
+                          {optional.length})
                         </summary>
                         <div className="mt-4 space-y-4">{optional.map(field)}</div>
                       </details>
@@ -484,11 +491,11 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
                   </>
                 ) : (
                   <Field
-                    title="输入 JSON"
+                    title="JSON input"
                     hint={
                       spec.fields.length
-                        ? '填写单个 JSON 对象，无需手动转义。'
-                        : '此接口暂无字段说明。请按数据源要求填写单个 JSON 对象。'
+                        ? 'Enter one JSON object. No manual escaping is needed.'
+                        : 'Field definitions are unavailable. Enter one JSON object in the format the source requires.'
                     }
                   >
                     <textarea
@@ -505,7 +512,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
                 )}
                 {spec.scrape && spec.fields.length > 0 && (
                   <button className="text-sm text-ink underline" onClick={flip}>
-                    {json === null ? '编辑 JSON' : '返回表单'}
+                    {json === null ? 'Edit JSON' : 'Back to form'}
                   </button>
                 )}
                 {Object.keys(spec.initial).length > 0 && (
@@ -517,7 +524,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
                       warn('')
                     }}
                   >
-                    恢复示例
+                    Restore example
                   </button>
                 )}
                 {notice && (
@@ -527,13 +534,14 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
                 )}
                 {issue && (
                   <p role="alert" className="rounded-lg bg-warning p-3 text-sm leading-6 text-warning">
-                    {issueText(op, spec, issue)} 未提交，不扣费、不占试用次数。
+                    {issueText(op, spec, issue)} Request not sent. No charge. No trial calls used.
                   </p>
                 )}
               </>
             ) : (
               <p className="guide">
-                无需参数。GET 直接请求接口地址，POST 发送空对象 <code>{'{}'}</code>。
+                No parameters required. Send GET to the endpoint URL or POST with an empty object{' '}
+                <code>{'{}'}</code>.
               </p>
             )}
             <div className="border-t pt-4">
@@ -549,15 +557,17 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
           </section>
           {op.id && (
             <details className="border-t pt-4 text-sm">
-              <summary className="cursor-pointer font-medium">接口标识与输入格式</summary>
+              <summary className="cursor-pointer font-medium">API ID and input format</summary>
               <p className="mt-3 text-xs leading-6 wrap-anywhere">
                 <code>{op.id}</code>
               </p>
               <p className="mt-2 text-sm leading-6 text-muted">
                 {spec.scrape
-                  ? 'value 上限 4,096 字符。网址仅限 ' + op.site + ' 及其子域名的 HTTPS 地址。'
-                  : 'value 上限 512 字符。'}{' '}
-                POST 请求体上限 8 KiB。GET 查询需要 URL 编码。
+                  ? 'The value field accepts up to 4,096 characters. Use HTTPS URLs on ' +
+                    op.site +
+                    ' or its subdomains.'
+                  : 'The value field accepts up to 512 characters.'}{' '}
+                POST bodies are limited to 8 KiB. URL-encode GET parameters.
               </p>
             </details>
           )}
@@ -573,7 +583,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
       {related && (
         <a className="btn btn-link px-0" href={siteUrl(site.key)}>
           <FileCode2 />
-          查看 {target} 全部 {site.items.length} 个接口
+          View all {site.items.length} {target} APIs
         </a>
       )}
     </div>

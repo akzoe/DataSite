@@ -3,16 +3,16 @@ import { str } from '../presentation/index'
 import { api } from '../http/client'
 import { type Cursor, type Page } from '../orders/models'
 import type { Entry } from '../ledger/models'
-export const groups = { day: '按日期', product: '按接口', key: '按密钥', ledger: '账单流水' }
+export const groups = { day: 'Date', product: 'API', key: 'API key', ledger: 'Statement transactions' }
 export const fields = {
-  opening: '期初可用',
-  openingHeld: '期初冻结',
-  credited: '入账',
-  held: '新增冻结',
-  charged: '实际扣款',
-  released: '退回',
-  closing: '期末可用',
-  closingHeld: '期末冻结',
+  opening: 'Opening available balance',
+  openingHeld: 'Opening amount on hold',
+  credited: 'Credits',
+  held: 'New holds',
+  charged: 'Charges',
+  released: 'Funds released',
+  closing: 'Closing available balance',
+  closingHeld: 'Closing amount on hold',
 }
 export type Usage = {
   requests: number
@@ -35,7 +35,7 @@ function statementDownload(month: string, currency: string, data?: Report) {
   const money = (n: number) => amount(n ?? 0, currency)
   const csv = data?.balance
     ? [
-        ['UTC 账期', '币种', ...Object.values(fields)],
+        ['Billing month (UTC)', 'Currency', ...fieldsList.map((k) => fields[k])],
         [month, currency, ...fieldsList.map((k) => money(data.balance![k]).split(' ')[0])],
       ]
         .map((row) => row.join(','))
@@ -54,19 +54,20 @@ export const thisMonth = () => new Date().toISOString().slice(0, 7)
 export function statementQuery(filter: { month: string; currency: string; group: keyof typeof groups }) {
   async function read(after?: Cursor) {
     const page = await api<Report>('/api/me/statement', { ...filter, after })
-    if (page.group !== filter.group) throw Error('账单分组不匹配，请重新加载。')
+    if (page.group !== filter.group)
+      throw Error('The statement grouping changed. Refresh the statement.')
     return { ...page, csv: statementDownload(filter.month, filter.currency, page) }
   }
   return {
     first: () => read(),
     async ledger(after: Cursor) {
       const page = await read(after)
-      if (page.group !== 'ledger') throw Error('账单分组不匹配。')
+      if (page.group !== 'ledger') throw Error('Expected statement transactions.')
       return page
     },
     async usage(after: Cursor) {
       const page = await read(after)
-      if (page.group === 'ledger') throw Error('账单分组不匹配。')
+      if (page.group === 'ledger') throw Error('Expected a usage summary.')
       return page
     },
   }

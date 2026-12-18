@@ -38,10 +38,15 @@ import {
 const Workspace = lazy(() => import('@/pages/Workspace'))
 const initialDescription = document.querySelector<HTMLMetaElement>('meta[name=description]')!.content
 
+const adminDescription =
+  '通过 DataSite 接口获取搜索结果、商品详情、评论和公开数据。按网站查找接口，在线调试 GET 或 POST 请求，复制 cURL、Python 和 JavaScript 示例。'
+
 function App() {
   const [current, navigate] = useState(route)
   const previous = useRef(location.href)
   const page = current.section
+  const admin = page === 'ops'
+  const text = (english: string, chinese: string) => (admin ? chinese : english)
   const [profile, who] = useState<Profile | null>(null)
   const [status, setStatus] = useState<Status>()
   const [store, setStore] = useState<Market>()
@@ -77,14 +82,19 @@ function App() {
   useInterest(profile, current.query, operation?.product)
   const needsMarket = requiresCatalog(page)
   const detail = !!current.item || page === 'apis' || page === 'sites'
-  const { title, heading, description, href } = pageInfo(current, initialDescription, {
-    operation,
-    site,
-    info,
-    category,
-    tab,
-  })
+  const { title, heading, description, href } = pageInfo(
+    current,
+    admin ? adminDescription : initialDescription,
+    {
+      operation,
+      site,
+      info,
+      category,
+      tab,
+    },
+  )
   useEffect(() => {
+    document.documentElement.lang = page === 'ops' ? 'zh-Hans' : 'en-US'
     document.title = heading
     document.querySelector<HTMLMetaElement>('meta[name=description]')!.content = description
     if (!href) return
@@ -191,14 +201,17 @@ function App() {
     }
   }
   const links = [
-    ['catalog', '全部商品'],
-    ['catalog/scrapers', '采集器'],
-    ['pricing', '价格'],
-    ['docs', '开发文档'],
+    ['catalog', text('All APIs', '全部商品')],
+    ['catalog/scrapers', text('Scrapers', '采集器')],
+    ['pricing', text('Pricing', '价格')],
+    ['docs', text('Docs', '开发文档')],
   ]
   if (profile?.member.operator)
-    links.push([operatorTabs.find((t) => permitted(profile.member.role, t.path))!.path, '运营管理'])
-  else links.push(['contact', '联系我们'])
+    links.push([
+      operatorTabs.find((t) => permitted(profile.member.role, t.path))!.path,
+      text('Admin', '运营管理'),
+    ])
+  else links.push(['contact', text('Contact us', '联系我们')])
   const home = page === 'home' && !detail
   const common = {
     quota: status?.sponsorship!,
@@ -216,15 +229,19 @@ function App() {
           document.getElementById('content')?.focus()
         }}
       >
-        跳至主要内容
+        {text('Skip to main content', '跳至主要内容')}
       </a>
       <header className="border-b">
         <div className="shell vbg-custom-header">
-          <a href="/#home" aria-label="商城首页" className="vbg-custom-wordmark">
+          <a
+            href="/#home"
+            aria-label={text('DataSite home', '商城首页')}
+            className="vbg-custom-wordmark"
+          >
             <img src="/icon.svg" alt="" width="28" height="28" />
             DataSite
           </a>
-          <nav aria-label="主导航" className="vbg-custom-nav">
+          <nav aria-label={text('Main navigation', '主导航')} className="vbg-custom-nav">
             {links.map(([id, name]) => {
               const active =
                 id === 'catalog'
@@ -260,12 +277,12 @@ function App() {
                   >
                     {profile.member.name.slice(0, 1).toUpperCase()}
                   </span>
-                  控制台
+                  {text('Dashboard', '控制台')}
                 </a>
                 <button
                   className="btn btn-ghost btn-icon"
-                  aria-label="退出登录"
-                  title="退出登录"
+                  aria-label={text('Sign out', '退出登录')}
+                  title={text('Sign out', '退出登录')}
                   onClick={() => void logout()}
                 >
                   <LogOut />
@@ -274,10 +291,10 @@ function App() {
             ) : (
               <>
                 <button className="btn btn-ghost px-2 sm:px-4" onClick={() => open('login')}>
-                  登录
+                  {text('Sign in', '登录')}
                 </button>
                 <button className="btn btn-primary px-3" onClick={() => open('register')}>
-                  免费注册
+                  {text('Sign up', '免费注册')}
                 </button>
               </>
             )}
@@ -286,15 +303,18 @@ function App() {
       </header>
       <main id="content" tabIndex={-1} data-home={home} className="shell vbg-custom-main grow">
         {title && !detail && (
-          <nav aria-label="面包屑" className="mb-5 flex flex-wrap items-center gap-2 text-sm text-muted">
+          <nav
+            aria-label={text('Breadcrumbs', '面包屑')}
+            className="mb-5 flex flex-wrap items-center gap-2 text-sm text-muted"
+          >
             <a href="/#home" className="hover:text-ink">
-              商城首页
+              {text('DataSite home', '商城首页')}
             </a>
             <ChevronRight className="size-3.5" />
             {category && category.path !== 'catalog' && (
               <>
                 <a href="/#catalog" className="hover:text-ink">
-                  全部商品
+                  {text('All APIs', '全部商品')}
                 </a>
                 <ChevronRight className="size-3.5" />
               </>
@@ -302,7 +322,7 @@ function App() {
             {current.path.startsWith('catalog/scrapers/') && (
               <>
                 <a href={shopLink('catalog/scrapers', current.query)} className="hover:text-ink">
-                  采集器
+                  {text('Scrapers', '采集器')}
                 </a>
                 <ChevronRight className="size-3.5" />
               </>
@@ -312,7 +332,7 @@ function App() {
               <>
                 <ChevronRight className="size-3.5" />
                 <span className="min-w-0 wrap-anywhere">
-                  {tab?.label ?? '搜索「' + current.query + '」'}
+                  {tab?.label ?? `Search results for “${current.query}”`}
                 </span>
               </>
             )}
@@ -322,7 +342,7 @@ function App() {
           <div className="mb-5 flex flex-wrap items-center gap-2">
             <Feedback error={error} />
             <button className="btn btn-outline" onClick={() => void refresh()}>
-              重试
+              {text('Retry', '重试')}
             </button>
           </div>
         )}
@@ -330,7 +350,7 @@ function App() {
           <Trust key={location.hash} page={info} />
         ) : !status || (needsMarket && !store) ? (
           !error && (
-            <div role="status" aria-label="正在加载" className="space-y-6">
+            <div role="status" aria-label={text('Loading', '正在加载')} className="space-y-6">
               <div className="h-72 rounded-lg bg-subtle" />
               <div className="grid grid-cols-3 gap-5">
                 {[1, 2, 3].map((x) => (
@@ -340,23 +360,25 @@ function App() {
             </div>
           )
         ) : operation ? (
-          <Suspense fallback={<p role="status">正在加载接口…</p>}>
+          <Suspense fallback={<p role="status">Loading API details…</p>}>
             <Workspace {...common} op={operation} market={store!} key={operation.href} />
           </Suspense>
         ) : site ? (
           <SitePage {...common} site={site} />
         ) : detail || title === undefined ? (
           <section>
-            <h1 className="mb-4 text-xl font-medium">页面不存在</h1>
+            <h1 className="mb-4 text-xl font-medium">{text('Page not found', '页面不存在')}</h1>
             <a href="/#catalog" className="btn btn-primary">
-              浏览全部商品
+              {text('Browse all APIs', '浏览全部商品')}
             </a>
           </section>
         ) : tab && !profile ? (
           <section className="rounded-lg border bg-canvas p-8 text-center">
-            <h1 className="mb-4 text-xl font-medium">请先登录以查看{tab.label}</h1>
+            <h1 className="mb-4 text-xl font-medium">
+              {admin ? `请先登录以查看${tab.label}` : `Sign in to view ${tab.label}`}
+            </h1>
             <button className="btn btn-primary" onClick={() => open('login')}>
-              登录 DataSite
+              {text('Sign in to DataSite', '登录 DataSite')}
             </button>
           </section>
         ) : page === 'ops' && !profile?.member.operator ? (
@@ -398,7 +420,7 @@ function App() {
           </span>
           <nav
             className="grid w-full grid-cols-2 gap-6 sm:grid-cols-3 lg:w-auto lg:grid-cols-6"
-            aria-label="网站信息"
+            aria-label={text('Site information', '网站信息')}
           >
             {pages.map((p) => (
               <a
@@ -407,7 +429,7 @@ function App() {
                 aria-current={page === p.id ? 'page' : undefined}
                 className="group text-sm text-ink aria-[current=page]:font-medium"
               >
-                <span className="group-hover:underline">{p.title}</span>
+                <span className="group-hover:underline">{text(p.title, p.zhTitle)}</span>
               </a>
             ))}
           </nav>
@@ -416,17 +438,31 @@ function App() {
       {signIn === 'restore' && <Restore close={() => open(null)} done={() => open('login')} />}
       {(signIn === 'login' || signIn === 'register') && (
         <Modal
-          title={signIn === 'register' ? '创建账号' : '登录 DataSite'}
+          title={
+            signIn === 'register'
+              ? text('Create account', '创建账号')
+              : text('Sign in to DataSite', '登录 DataSite')
+          }
           description={
             signIn === 'register'
-              ? '生成并保存登录密钥，确认后完成注册。每个账号可领取一次 1.00 测试点。'
-              : '请输入注册邮箱和登录密钥。API 密钥只能用于调用接口。'
+              ? text(
+                  'Generate and save your sign-in key, then confirm to finish signing up. Each account can claim 1.00 in test credits once.',
+                  '生成并保存登录密钥，确认后完成注册。每个账号可领取一次 1.00 测试点。',
+                )
+              : text(
+                  'Enter your email address and sign-in key. API keys only work for API requests.',
+                  '请输入注册邮箱和登录密钥。API 密钥只能用于调用接口。',
+                )
           }
           onClose={() => open(null)}
         >
           <Form
             key={signIn}
-            caption={signIn === 'register' ? '生成登录密钥' : '登录'}
+            caption={
+              signIn === 'register'
+                ? text('Generate sign-in key', '生成登录密钥')
+                : text('Sign in', '登录')
+            }
             submit={login}
             secondary={
               <button
@@ -434,28 +470,35 @@ function App() {
                 type="button"
                 onClick={() => open(signIn === 'register' ? 'login' : 'register')}
               >
-                {signIn === 'register' ? '已有账号？登录' : '还没有账号？注册'}
+                {signIn === 'register'
+                  ? text('Already have an account? Sign in', '已有账号？登录')
+                  : text('New to DataSite? Sign up', '还没有账号？注册')}
               </button>
             }
           >
             {signIn === 'register' && (
               <>
                 <p className="guide">
-                  请在注册前阅读{' '}
+                  {text('Before you sign up, read our ', '请在注册前阅读')}
                   <a href="/#terms" className="text-ink underline">
-                    服务条款
-                  </a>{' '}
-                  和{' '}
-                  <a href="/#privacy" className="text-ink underline">
-                    隐私政策
+                    {text('Terms of service', '服务条款')}
                   </a>
-                  。
+                  {text(' and ', '和')}
+                  <a href="/#privacy" className="text-ink underline">
+                    {text('Privacy policy', '隐私政策')}
+                  </a>
+                  {text('.', '。')}
                 </p>
-                <Field title="显示名称" name="name" autoComplete="name" maxLength={60} />
+                <Field
+                  title={text('Display name', '显示名称')}
+                  name="name"
+                  autoComplete="name"
+                  maxLength={60}
+                />
               </>
             )}
             <Field
-              title="邮箱"
+              title={text('Email', '邮箱')}
               name="email"
               type="email"
               autoComplete="username"
@@ -465,7 +508,7 @@ function App() {
             {signIn === 'login' && (
               <>
                 <Field
-                  title="登录密钥"
+                  title={text('Sign-in key', '登录密钥')}
                   name="loginKey"
                   type="password"
                   autoComplete="current-password"
@@ -476,7 +519,7 @@ function App() {
                   className="text-sm text-ink underline"
                   onClick={() => open('restore')}
                 >
-                  使用恢复密钥
+                  {text('Use recovery key', '使用恢复密钥')}
                 </button>
               </>
             )}

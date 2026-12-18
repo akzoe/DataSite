@@ -36,7 +36,9 @@ export function callSession(
       store.setItem(marker, nonce)
       outstanding = nonce
     } catch {
-      throw new Error('浏览器无法保留请求编号。请启用会话存储，或使用示例代码。')
+      throw new Error(
+        'Your browser could not save the request ID. Enable session storage or use the code example.',
+      )
     }
     const request = buildRequest('/v1/' + slug, method, value)
     let replayed = false
@@ -52,7 +54,8 @@ export function callSession(
           replayed = headers.get('Idempotency-Replayed') === 'true'
         },
       )
-      if (!confirmedReceipt(result, slug)) throw new Error('回执不完整，请用原请求编号重试。')
+      if (!confirmedReceipt(result, slug))
+        throw new Error('The receipt is incomplete. Retry with the original request ID.')
       info = { result, nonce, replayed }
       confirmed = true
     } catch (error) {

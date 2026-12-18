@@ -26,7 +26,7 @@ function Receipt({ info, op }: { info: ResponseInfo; op: Operation }) {
       {result ? (
         <div className="flex gap-2 font-medium text-ink">
           <Check className="size-5" />
-          请求成功
+          Request succeeded
         </div>
       ) : (
         <div className="space-y-1">
@@ -38,7 +38,7 @@ function Receipt({ info, op }: { info: ResponseInfo; op: Operation }) {
               </code>
               {reason && !messages[reason] && (
                 <p className="text-xs text-muted">
-                  暂无此失败原因的中文说明，请将错误信息{order ? '和订单编号' : ''}提供给支持人员。
+                  Contact support and include the error details{order ? ' and order ID' : ''}.
                 </p>
               )}
             </>
@@ -47,25 +47,25 @@ function Receipt({ info, op }: { info: ResponseInfo; op: Operation }) {
       )}
       <p className="font-medium">{billing}</p>
       <div className="flex flex-wrap items-center gap-2 text-muted">
-        请求编号 <code className="text-xs">{nonce}</code>
-        <CopyValue value={nonce} label="复制编号" />
+        Request ID <code className="text-xs">{nonce}</code>
+        <CopyValue value={nonce} label="Copy request ID" />
       </div>
       {order ? (
         <a className="block text-ink underline" href={orderUrl(order)}>
-          查看订单 <code className="text-xs">{order}</code>
+          View order <code className="text-xs">{order}</code>
         </a>
       ) : (
         !result && (
           <a href="/#dashboard" className="inline-block text-ink underline">
-            查询调用记录
+            View request history
           </a>
         )
       )}
       {result && (
         <>
           <div className="flex items-center justify-between gap-2">
-            <span className="font-medium">返回结果</span>
-            <CopyValue label="复制结果" value={JSON.stringify(result, null, 2)} />
+            <span className="font-medium">Response</span>
+            <CopyValue label="Copy response" value={JSON.stringify(result, null, 2)} />
           </div>
           <pre data-testid="result" className="max-h-96 rounded-lg bg-subtle p-3">
             {JSON.stringify(result, null, 2)}
@@ -99,40 +99,40 @@ export function Console({
     if (outcome.refresh) void refresh()
   }
   return (
-    <section className="min-w-0" aria-label="在线调试">
-      <h2 className="mb-3 text-xl font-medium">在线调试</h2>
+    <section className="min-w-0" aria-label="Try this API">
+      <h2 className="mb-3 text-xl font-medium">Try this API</h2>
       {profile && !p.unavailable && (
         <p className="mb-3 text-xs leading-5 text-muted">
-          可用 {amount(funds, p.currency)} · 冻结 {amount(held, p.currency)}
+          Available {amount(funds, p.currency)} · On hold {amount(held, p.currency)}
         </p>
       )}
       {step === 'paused' ? (
         <p className="guide">{pauseMessage(p)}</p>
       ) : step === 'restricted' ? (
         <p className="guide">
-          账号已暂停新调用。
+          New requests are suspended for this account.{' '}
           <a className="underline" href="/#dashboard">
-            查看历史订单
+            View order history
           </a>
         </p>
       ) : step === 'limited' ? (
         <div className="space-y-2 text-sm">
-          <p>{limited}。原订单的成功结果可在 24 小时内取回。</p>
+          <p>{limited}. You can retrieve successful results for 24 hours.</p>
           <a className="text-ink underline" href="/#catalog/public">
-            查看公开数据（不占试用次数）
+            Browse public data without using trial calls
           </a>
         </div>
       ) : step === 'login' ? (
         <div className="space-y-3">
-          <p className="guide">登录后即可在这里创建 API 密钥并发送请求。</p>
+          <p className="guide">Sign in to create an API key and send a request here.</p>
           <button className="btn btn-primary" onClick={start}>
             <KeyRound />
-            注册并试用
+            Sign up to try
           </button>
         </div>
       ) : step === 'claim' ? (
         <Form
-          caption="领取 1.00 测试点"
+          caption="Claim 1.00 test credit"
           submit={async () => {
             await api('/api/me/trial', {})
             await refresh()
@@ -140,14 +140,14 @@ export function Console({
         />
       ) : step === 'fund' ? (
         <div className="guide">
-          可用余额 {amount(funds, p.currency)}，不足以发起这次调用。
+          Your available balance of {amount(funds, p.currency)} is too low for this request.{' '}
           <a href="/#dashboard" className="text-ink underline">
-            查看余额
+            View balance
           </a>
         </div>
       ) : step === 'key' ? (
         <Form
-          caption="创建 API 密钥"
+          caption="Create API key"
           submit={async (f) => {
             const result = await issueKey(str(f, 'label'), p.currency)
             save(result.key)
@@ -156,19 +156,19 @@ export function Console({
         >
           <Field
             name="label"
-            title="密钥名称"
+            title="Key name"
             maxLength={40}
-            defaultValue={(op.brand || op.title).slice(0, 30) + ' 调试'}
+            defaultValue={(op.brand || op.title).slice(0, 30) + ' test'}
           />
         </Form>
       ) : (
         <Form
           submit={submit}
-          caption={pending ? '重试原请求' : '发送请求 · ' + amount(p.price, p.currency)}
+          caption={pending ? 'Retry original request' : 'Send request · ' + amount(p.price, p.currency)}
           disabled={invalid}
         >
           <Field
-            title="API 密钥"
+            title="API key"
             name="key"
             type="password"
             autoComplete="off"
@@ -179,7 +179,8 @@ export function Console({
           {pending ? (
             <div className="space-y-2 rounded-lg bg-warning p-3 text-sm leading-6 wrap-anywhere text-warning">
               <p>
-                上次请求的结果尚未确认。请先查单，再用原密钥和参数重试。请求编号 <code>{pending}</code>
+                The last request is still unconfirmed. Check the order before you retry with the same API
+                key and parameters. Request ID <code>{pending}</code>
               </p>
               <button
                 type="button"
@@ -190,17 +191,17 @@ export function Console({
                   show(undefined)
                 }}
               >
-                已核对订单，改用新编号（成功后另计费）
+                I checked the order. Use a new ID and charge me again on success.
               </button>
             </div>
           ) : (
             <p className="text-xs leading-5 text-muted">
               {sponsored(p)
-                ? '每笔新订单占 1 次试用。成功扣点，失败退点，次数不退。'
+                ? 'Each new order uses 1 trial call. If it fails, you get your test credits back, but the request still counts.'
                 : p.currency === 'TST'
-                  ? '成功后扣测试点，不占搜索与采集的试用次数。'
-                  : '按成功调用次数计费。'}
-              {method === 'GET' && p.parameter ? ' GET 参数会出现在网址中。' : ''}
+                  ? 'Successful requests use test credits and do not count toward your search and scraping trial limit.'
+                  : 'You pay only for successful requests.'}
+              {method === 'GET' && p.parameter ? ' GET parameters appear in the URL.' : ''}
             </p>
           )}
         </Form>
@@ -217,7 +218,7 @@ export function Console({
       {info && <Receipt op={op} info={info} />}
       {info?.result && profile?.trialFeedback && (
         <a href="/#dashboard" className="btn btn-link">
-          自愿价格调查
+          Optional pricing survey
           <ArrowRight />
         </a>
       )}

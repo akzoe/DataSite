@@ -1,19 +1,19 @@
 import { parseOperation } from '../operation/index.ts'
 export const categories = [
-  { path: 'catalog', label: '全部商品' },
-  { path: 'catalog/available', label: '可调用接口' },
-  { path: 'catalog/search', label: '搜索与网页' },
-  { path: 'catalog/scrapers', label: '采集器' },
-  { path: 'catalog/public', label: '公开数据' },
+  { path: 'catalog', label: 'All APIs' },
+  { path: 'catalog/available', label: 'Available APIs' },
+  { path: 'catalog/search', label: 'Search and web' },
+  { path: 'catalog/scrapers', label: 'Scrapers' },
+  { path: 'catalog/public', label: 'Public data' },
 ] as const
 
 export const scraperTabs = [
-  { path: 'catalog/scrapers/url', label: '按网址' },
-  { path: 'catalog/scrapers/sitemap', label: '站点地图' },
-  { path: 'catalog/scrapers/category', label: '按分类' },
-  { path: 'catalog/scrapers/keyword', label: '关键词搜索' },
-  { path: 'catalog/scrapers/shop', label: '商品与店铺' },
-  { path: 'catalog/scrapers/other', label: '其他条件' },
+  { path: 'catalog/scrapers/url', label: 'By URL' },
+  { path: 'catalog/scrapers/sitemap', label: 'Sitemap' },
+  { path: 'catalog/scrapers/category', label: 'By category' },
+  { path: 'catalog/scrapers/keyword', label: 'Keyword search' },
+  { path: 'catalog/scrapers/shop', label: 'Products and stores' },
+  { path: 'catalog/scrapers/other', label: 'Other filters' },
 ] as const
 
 export function scraperTab(id: string) {
@@ -27,11 +27,11 @@ export function scraperTab(id: string) {
 }
 
 export const accountTabs = [
-  { path: 'dashboard', label: '调用记录' },
-  { path: 'dashboard/usage', label: '用量与账单' },
-  { path: 'dashboard/ledger', label: '账本流水' },
-  { path: 'dashboard/account', label: '账号与安全' },
-  { path: 'dashboard/payments', label: '充值申请' },
+  { path: 'dashboard', label: 'API calls' },
+  { path: 'dashboard/usage', label: 'Usage and billing' },
+  { path: 'dashboard/ledger', label: 'Transactions' },
+  { path: 'dashboard/account', label: 'Account and security' },
+  { path: 'dashboard/payments', label: 'Top-up requests' },
 ]
 export const operatorTabs = [
   { path: 'ops', label: '充值审核' },

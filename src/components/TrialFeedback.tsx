@@ -18,7 +18,7 @@ export function TrialFeedback({ account, directory = false }: { account: string;
       const result = await answerOffer(account, directory, saved, value)
       setSaved(result)
       choose(result.choice)
-      if (value !== undefined) tell(value === null ? '已撤回答案。' : '答案已保存。')
+      if (value !== undefined) tell(value === null ? 'Answer withdrawn.' : 'Answer saved.')
     } catch (e) {
       warn(describe(e))
     } finally {
@@ -29,9 +29,12 @@ export function TrialFeedback({ account, directory = false }: { account: string;
     <section className="space-y-3 rounded-lg border bg-canvas p-5 text-sm leading-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-medium">{directory ? '搜索与采集 · 价格调查' : '公开数据 · 价格调查'}</h2>
+          <h2 className="font-medium">
+            {directory ? 'Search and scraping · Pricing survey' : 'Public data · Pricing survey'}
+          </h2>
           <p className="text-muted">
-            调查自愿参与。我们记录首次打开时间和最新选择，调查期间可修改或撤回。
+            This survey is optional. We record when you first open it and your latest answer. You can
+            change or withdraw your answer while the survey is open.
           </p>
         </div>
         <button
@@ -47,7 +50,11 @@ export function TrialFeedback({ account, directory = false }: { account: string;
             } else void send()
           }}
         >
-          {saved ? '收起调查' : directory ? '打开搜索与采集调查' : '打开价格调查'}
+          {saved
+            ? 'Close survey'
+            : directory
+              ? 'Open search and scraping survey'
+              : 'Open pricing survey'}
         </button>
       </div>
       {saved && (
@@ -60,15 +67,16 @@ export function TrialFeedback({ account, directory = false }: { account: string;
         >
           {!directory && (
             <p>
-              三个官方接口都可免费直连。DataSite 提供统一密钥、数据格式检查、24
-              小时内重取原结果和账单核对。
+              You can use all three official APIs directly for free. DataSite lets you use one API key
+              for all three, checks the data format, and lets you retrieve results for 24 hours and
+              review your charges.
             </p>
           )}
           <fieldset className="grid gap-2" disabled={busy}>
             <legend className="mb-2 font-medium">
               {directory
-                ? '如果搜索与采集按每次成功调用 0.003 美元计费（每千次 3 美元），你会怎么选？'
-                : '假设每次成功调用 0.01 美元，1,000 次共 10 美元。你会怎么选？'}
+                ? 'Would you use DataSite for search and scraping at $0.003 per successful call ($3 per 1,000 calls)?'
+                : 'Would you use DataSite at $0.01 per successful call ($10 per 1,000 calls)?'}
             </legend>
             {Object.entries(answers).map(([id, text]) => (
               <label key={id} className="flex cursor-pointer items-start gap-2">
@@ -84,7 +92,7 @@ export function TrialFeedback({ account, directory = false }: { account: string;
                     tell('')
                   }}
                 />
-                {directory && id === 'direct' ? '我会使用其他数据来源' : text}
+                {directory && id === 'direct' ? 'I would use another data source' : text}
               </label>
             ))}
           </fieldset>
@@ -95,7 +103,7 @@ export function TrialFeedback({ account, directory = false }: { account: string;
               type="submit"
               disabled={busy || !choice || choice === saved.choice}
             >
-              保存答案
+              Save answer
             </button>
             {saved.choice && (
               <button
@@ -104,7 +112,7 @@ export function TrialFeedback({ account, directory = false }: { account: string;
                 disabled={busy}
                 onClick={() => void send(null)}
               >
-                撤回答案
+                Withdraw answer
               </button>
             )}
           </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, describe } from '@/packages/http/client'
+import { ui } from '@/packages/presentation/index'
 import { Feedback } from './shared'
 
 // Pair each result with its filters. Never render an earlier page under a new query or column layout.
@@ -33,7 +34,7 @@ export function useRecords<T>(path: string | (() => Promise<T>), body?: object) 
     <Feedback error={current.error} />
   ) : !current ? (
     <p className="guide p-5" role="status">
-      加载中…
+      {ui('Loading…', '加载中…')}
     </p>
   ) : null
   return { data: current?.data, status, reload: () => change((n) => n + 1) }

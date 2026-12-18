@@ -1,4 +1,6 @@
-export const messages: Record<string, string> = {
+import { isAdminPage } from './index'
+
+const admin = {
   verification_invalid: '验证码无效或已过期。',
   verification_pending: '申请正在处理，请在 30 分钟后再试。',
   invalid_proof: '确认已失效，请重新生成密钥。',
@@ -80,4 +82,115 @@ export const messages: Record<string, string> = {
   already_reviewed: '该笔申请已有审核结论。',
   reviewer_required: '暂无其他运营人员可审核，无法申请正式充值。',
   self_review: '不能审核自己的正式充值。',
+}
+
+const customer: Record<keyof typeof admin, string> = {
+  verification_invalid: 'The verification code is invalid or has expired.',
+  verification_pending: 'Your request is being processed. Try again in 30 minutes.',
+  invalid_proof: 'The confirmation expired. Generate a new key.',
+  recovery_invalid: 'Check your email and recovery key. Each recovery key works only once.',
+  staff_unchanged:
+    'Check the customer ID, verified email, and current role. Restore API access first if paused. You cannot change administrators here.',
+  order_not_found: 'Order not found. Check the order ID and the account you signed in with.',
+  no_saved_result: 'There is no saved result for this order.',
+  source_denied: 'The data source did not authorize this query. Contact support with your order ID.',
+  source_rejected:
+    'The data source rejected the query. Check the URL and filters, and confirm that the target exists.',
+  source_busy: 'The data source is limiting requests. Send a new request later.',
+  source_unavailable: 'The data source is temporarily unavailable. Try again later.',
+  invalid_payload:
+    'The returned data does not match the API requirements. Contact support with your order ID.',
+  no_results: 'No records found. Check the target page or adjust your filters.',
+  response_too_large: 'The result exceeds the size limit. Narrow your query.',
+  storage_failed: 'We could not save the result. Try again later with a new request ID.',
+  unsupported_field: 'Remove unsupported control fields and try again.',
+  required: 'Fill in all required fields.',
+  invalid_object: 'Enter a JSON object.',
+  invalid_array: 'Enter a JSON array.',
+  invalid_date: 'Enter a valid date, such as 2027-03-15.',
+  invalid_text: 'Enter a single line of text.',
+  invalid_number: 'Enter a number.',
+  invalid_boolean: 'Select true or false.',
+  invalid_url: 'Use an HTTPS URL on the target domain or one of its subdomains.',
+  invalid_geo: 'Enter a two-letter region code in uppercase, such as HK.',
+  too_long: 'Your input exceeds the length limit for this API.',
+  unexpected: 'This API takes no input parameters.',
+  json_required: 'Set Content-Type to application/json for POST requests.',
+  configuration_changed: 'The product or key status changed. Refresh the page and try again.',
+  too_large: 'The request body cannot exceed 8 KiB.',
+  service_unavailable: 'The service is temporarily unavailable. Try again later.',
+  logout_failed: 'We could not sign you out. Try again.',
+  key_not_found: 'Key not found. Refresh the page and check the key.',
+  payment_missing: 'Top-up request not found. Refresh the page and check the request.',
+  unknown_product: 'Product not found. Refresh the page and check the product.',
+  invalid_nonce:
+    'Use 8 to 96 characters for the request ID. Allowed characters are letters, digits, and ._:-',
+  invalid_input: 'Check the format and length of your input.',
+  invalid_json: 'Enter valid JSON.',
+  cost_conflict:
+    'Refresh the page and check the order, cost version, and invoice line number. Each line can refer to only one order.',
+  account_paused:
+    'New API calls are paused for this account. You can still view existing orders. Contact support for help.',
+  invalid_login: 'The email or sign-in key is incorrect.',
+  registration_failed:
+    'We could not create your account. Check your email or sign in with an existing account.',
+  auth_unavailable: 'The sign-in service is temporarily unavailable. Try again later.',
+  login_required: 'Your session expired. Sign in again.',
+  operator_required: 'This action requires operator access.',
+  origin_required: 'Complete this action on this site.',
+  rate_limited: 'Too many requests. Try again later.',
+  feedback_unavailable:
+    'This survey is only available to customers who successfully tried this API during the survey period.',
+  feedback_changed: 'Your account or answers changed. Refresh the page and reopen the survey.',
+  trial_claimed: 'This account has already claimed its test credits.',
+  invalid_api_key: 'The API key is invalid or has been revoked.',
+  key_limit_or_inactive: 'This currency is disabled or you already have 12 active API keys.',
+  payment_limit_or_inactive: 'This currency is disabled or you already have 5 pending top-up requests.',
+  product_unavailable:
+    'This API is unavailable. Check the product status and the currency of your API key.',
+  trial_limit:
+    'You have used all your trial calls. You can retrieve successful results within 24 hours using the original request ID.',
+  sponsorship_exhausted:
+    'All trial calls for this site have been used. You can retrieve successful results within 24 hours using the original request ID.',
+  directory_unavailable: 'The catalog or API key is temporarily unavailable. Try again later.',
+  invalid_parameter: 'Check the parameters against the API requirements.',
+  insufficient_funds:
+    'Insufficient funds. Open the Dashboard to check the available balance for your API key.',
+  in_progress:
+    'Your request is still processing. Wait 2 seconds and retry with the original request ID.',
+  idempotency_conflict:
+    'This request ID is already in use. Check the API key, endpoint, and parameters of the original order.',
+  retry_same_key: 'The result is still unconfirmed. Retry with the original request ID.',
+  upstream_timeout: 'The data source timed out. Try again later with a new request ID.',
+  upstream_failed: 'The data source did not return a valid result.',
+  expired_hold: 'The order closed because processing took longer than 120 seconds.',
+  result_expired: 'The 24-hour retention period has ended. You were not charged again.',
+  card_pending: 'Credit card payments are not yet available.',
+  live_locked: 'Live payments are not yet available.',
+  fixed_currency: 'The live payment currency is already set and cannot be changed.',
+  invalid_upstream: 'Use an HTTPS URL on an approved domain. Enter the key separately.',
+  test_source_public_only: 'Test data sources can use only public APIs.',
+  currency_not_configured: 'Set the live payment currency first.',
+  slug_taken_or_source_unknown:
+    'The path is taken, the source is missing, or the path does not match the reserved example.',
+  rights_required: 'Confirm that you have permission to use the data first.',
+  payment_mismatch: 'The amount or currency received does not match the request.',
+  duplicate_receipt: 'This transaction has already been credited. Check the transaction reference.',
+  pending_transfers:
+    'Review all pending live top-ups before changing payment instructions. You can pause payments and keep the current instructions.',
+  instructions_changed:
+    'The payment instructions changed. Your request was not submitted. Do not send money. Refresh the page and check the instructions again.',
+  already_reviewed: 'This request has already been reviewed.',
+  reviewer_required:
+    'No other operator can review this request. You cannot request a live top-up right now.',
+  self_review: 'You cannot review your own live top-up.',
+}
+
+// Resolve on access so navigation between the Dashboard and admin pages updates shared errors.
+export const messages: Record<string, string> = Object.create(null)
+for (const code of Object.keys(admin) as (keyof typeof admin)[]) {
+  Object.defineProperty(messages, code, {
+    enumerable: true,
+    get: () => (isAdminPage() ? admin[code] : customer[code]),
+  })
 }

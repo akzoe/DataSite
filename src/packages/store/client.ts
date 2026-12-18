@@ -1,4 +1,4 @@
-import { dataDescription, dataTitle } from './titles'
+import { dataDescription, dataTitle, searchAlias } from './titles'
 import { parseOperation } from '../operation/index.ts'
 import { type Product, type Status } from '../store/models'
 import { type Profile } from '../profile/model'
@@ -17,7 +17,7 @@ export const pilots = [
 const brands: Record<string, string> = {
   'amazon.com': 'Amazon',
   'github.com': 'GitHub',
-  'google.com': 'Google 网站',
+  'google.com': 'Google websites',
   'linkedin.com': 'LinkedIn',
   'youtube.com': 'YouTube',
   'tiktok.com': 'TikTok',
@@ -32,10 +32,10 @@ const brands: Record<string, string> = {
   'pypi.org': 'PyPI',
   'airbnb.com': 'Airbnb',
   'booking.com': 'Booking.com',
-  google: 'Google 搜索',
-  business: '商业搜索',
-  bing: 'Bing 搜索',
-  baidu: '百度搜索',
+  google: 'Google Search',
+  business: 'Business search',
+  bing: 'Bing Search',
+  baidu: 'Baidu Search',
   duckduckgo: 'DuckDuckGo',
   naver: 'Naver',
   yahoo: 'Yahoo',
@@ -53,70 +53,70 @@ const synonyms: Record<string, string> = {
   'facebook.com': '脸书',
 }
 const labels: Record<string, string> = {
-  gd_le8e811kzy4ggddlq: '商品评论',
-  gd_l7q7dkf244hwjntr0: '商品详情',
-  gd_lwhideng15g8jg63s7: '全球商品',
-  gd_lwdb4vjm1ehb499uxs: '商品搜索',
-  gd_lhotzucw1etoe5iw1k: '卖家信息',
-  gd_lyrexgxc24b3d4imjt: '仓库与文件',
+  gd_le8e811kzy4ggddlq: 'Product reviews',
+  gd_l7q7dkf244hwjntr0: 'Product details',
+  gd_lwhideng15g8jg63s7: 'Global products',
+  gd_lwdb4vjm1ehb499uxs: 'Product search',
+  gd_lhotzucw1etoe5iw1k: 'Seller information',
+  gd_lyrexgxc24b3d4imjt: 'Repositories and files',
 }
 const methods: Record<string, string> = {
-  sitemap: '站点地图',
-  sietmap: '站点地图',
-  category_url: '分类页网址',
-  cateogry_url: '分类页网址',
-  category: '分类',
-  cateogry: '分类',
-  country: '国家或地区',
-  url: '列表网址',
-  search_input: '搜索条件',
-  location: '地点',
-  search_url: '搜索页网址',
-  best_sellers_url: '畅销榜',
-  keyword: '关键词',
-  upc: '商品条码（UPC）',
-  brand: '品牌',
-  keywords: '关键词',
-  seller: '卖家',
-  profile_url: '主页网址',
-  shop_url: '店铺网址',
-  venue: '场地',
-  sku: '商品编码（SKU）',
-  input_filter: '筛选条件',
-  input_filters: '筛选条件',
-  filter_url: '筛选页网址',
-  search: '搜索条件',
-  cid: '地点 CID',
-  place_id: '地点 ID',
-  site: '站点',
-  category_url_and_keyword: '分类与关键词',
-  company_list: '公司列表',
-  industry_and_state: '行业与地区',
-  user_name: '用户名',
-  url_all_reels: '短视频列表',
-  company_url: '公司网址',
-  listing_type: '房源类型',
-  author_url: '作者主页',
-  subreddit_url: '社区网址',
-  profile: '个人主页',
-  shop: '店铺',
-  seller_url: '卖家网址',
-  keyword_and_license: '关键词与许可',
-  brand_url: '品牌网址',
-  bounding_box: '地理范围',
-  search_filters: '搜索筛选条件',
-  explore: '探索',
-  hashtag: '话题标签',
-  podcast_url: '播客网址',
-  domain: '域名',
+  sitemap: 'Sitemap',
+  sietmap: 'Sitemap',
+  category_url: 'Category URL',
+  cateogry_url: 'Category URL',
+  category: 'Category',
+  cateogry: 'Category',
+  country: 'Country or region',
+  url: 'Listing URL',
+  search_input: 'Search criteria',
+  location: 'Location',
+  search_url: 'Search URL',
+  best_sellers_url: 'Best sellers',
+  keyword: 'Keyword',
+  upc: 'UPC',
+  brand: 'Brand',
+  keywords: 'Keyword',
+  seller: 'Seller',
+  profile_url: 'Profile URL',
+  shop_url: 'Store URL',
+  venue: 'Venue',
+  sku: 'SKU',
+  input_filter: 'Filters',
+  input_filters: 'Filters',
+  filter_url: 'Filter URL',
+  search: 'Search criteria',
+  cid: 'Place CID',
+  place_id: 'Place ID',
+  site: 'Site',
+  category_url_and_keyword: 'Category and keyword',
+  company_list: 'Company list',
+  industry_and_state: 'Industry and state',
+  user_name: 'Username',
+  url_all_reels: 'Reels list',
+  company_url: 'Company URL',
+  listing_type: 'Listing type',
+  author_url: 'Author URL',
+  subreddit_url: 'Subreddit URL',
+  profile: 'Profile',
+  shop: 'Store',
+  seller_url: 'Seller URL',
+  keyword_and_license: 'Keyword and license',
+  brand_url: 'Brand URL',
+  bounding_box: 'Bounding box',
+  search_filters: 'Search filters',
+  explore: 'Explore',
+  hashtag: 'Hashtag',
+  podcast_url: 'Podcast URL',
+  domain: 'Domain',
 }
-export function customerTitle({ title, sponsored }: { title: string; sponsored: number }) {
+export function customerTitle({ title }: { title: string; sponsored?: number }) {
   const [raw, action, key] = title.split(' · ')
-  if (action === '按网址采集') return dataTitle(raw) + ' · ' + action
+  if (action === '按网址采集') return dataTitle(raw) + ' · By URL'
   if (action === '按条件发现' && key)
-    return dataTitle(raw) + ' · ' + (methods[key.replaceAll(' ', '_')] ?? action)
-  if (sponsored && Object.hasOwn(toolOrders, title)) return toolOrders[title]
-  return dataTitle(title).replace('（Beta）', '（测试版）')
+    return dataTitle(raw) + ' · ' + (methods[key.replaceAll(' ', '_')] ?? 'By filter')
+  if (Object.hasOwn(toolOrders, title)) return toolOrders[title]
+  return dataTitle(title)
 }
 
 const engines = new Set([
@@ -132,25 +132,49 @@ const engines = new Set([
   'async',
 ])
 const toolTitles: Record<string, string> = {
-  google: 'Google 网页搜索',
-  async: 'Google 异步搜索',
-  bing: 'Bing 网页搜索',
-  yahoo: 'Yahoo 网页搜索',
-  duckduckgo: 'DuckDuckGo 网页搜索',
-  yandex: 'Yandex 网页搜索',
-  baidu: '百度网页搜索',
-  naver: 'Naver 网页搜索',
-  company: '公司搜索',
-  people: '人员搜索',
+  google: 'Google Web Search',
+  async: 'Google Async Search',
+  images: 'Google Images',
+  shopping: 'Google Shopping',
+  news: 'Google News',
+  videos: 'Google Videos',
+  maps: 'Google Maps',
+  local: 'Google Local',
+  reviews: 'Google Reviews',
+  trends: 'Google Trends',
+  bing: 'Bing Web Search',
+  yahoo: 'Yahoo Web Search',
+  duckduckgo: 'DuckDuckGo Web Search',
+  yandex: 'Yandex Web Search',
+  baidu: 'Baidu Web Search',
+  naver: 'Naver Web Search',
+  company: 'Company Search',
+  people: 'People Search',
 }
 const toolOrders: Record<string, string> = {
   'Google · JSON': toolTitles.google,
+  'Google · 异步搜索': toolTitles.async,
+  'Google 图片 · JSON': toolTitles.images,
+  'Google 购物 · JSON': toolTitles.shopping,
+  'Google 新闻 · JSON': toolTitles.news,
+  'Google 视频 · JSON': toolTitles.videos,
+  'Google 地图 · JSON': toolTitles.maps,
+  'Google 本地 · JSON': toolTitles.local,
+  'Google 评论 · JSON': toolTitles.reviews,
+  'Google 趋势 · JSON': toolTitles.trends,
+  '商业搜索 · 公司（Beta）': toolTitles.company,
+  '商业搜索 · 人员（Beta）': toolTitles.people,
   'Bing · JSON': toolTitles.bing,
   'Yahoo · HTML': toolTitles.yahoo,
   'DuckDuckGo · HTML': toolTitles.duckduckgo,
   'Yandex · HTML': toolTitles.yandex,
   '百度 · HTML': toolTitles.baidu,
   'Naver · HTML': toolTitles.naver,
+}
+export function customerSource(source: string) {
+  if (source === 'DataSite · 搜索与网页') return 'DataSite · Search and web'
+  if (source === 'DataSite · 采集器') return 'DataSite · Scrapers'
+  return source
 }
 const searchTerms = [
   [/product|sku|shopping/i, '商品 产品 电商'],
@@ -167,6 +191,13 @@ const searchTerms = [
   [/flight/i, '航班'],
   [/image/i, '图片'],
   [/maps/i, '地图 地点'],
+  [/sitemap/i, '站点地图'],
+  [/keyword/i, '关键词'],
+  [/category/i, '分类'],
+  [/by url/i, '按网址'],
+  [/seller information/i, '卖家信息'],
+  [/repositories and files/i, '仓库与文件'],
+  [/best sellers/i, '畅销榜'],
 ] as const
 export type Operation = {
   offers: Product[]
@@ -193,43 +224,53 @@ function describe(product: Product): Operation {
   const raw = product.title.split(' · ')[0].trim()
   const object = labels[code] ?? (domain ? dataTitle(raw) : (toolTitles[id] ?? dataTitle(raw)))
   const key = mode?.replace('discover_by_', '')
-  let method = mode === 'collect_by_url' ? '按网址' : (methods[key] ?? object)
-  if (['npmjs.com', 'pypi.org'].includes(domain) && mode === 'collect_by_url') method = '包名'
+  let method = mode === 'collect_by_url' ? 'By URL' : (methods[key] ?? object)
+  if (['npmjs.com', 'pypi.org'].includes(domain) && mode === 'collect_by_url') method = 'Package name'
   if (code === 'gd_lyrexgxc24b3d4imjt')
-    method = mode === 'collect_by_url' ? '文件网址' : key === 'url' ? '仓库网址' : '搜索页网址'
-  if (code === 'gd_lwdb4vjm1ehb499uxs') method = '关键词与站点'
+    method = mode === 'collect_by_url' ? 'File URL' : key === 'url' ? 'Repository URL' : 'Search URL'
+  if (code === 'gd_lwdb4vjm1ehb499uxs') method = 'Keyword and site'
   const label = labels[code] ? brand + ' ' + object : object
   const title = domain
     ? label + ' · ' + method
     : product.slug.startsWith('try-') || !product.slug
       ? (toolTitles[id] ?? dataTitle(product.title))
-      : dataTitle(product.title)
+      : customerTitle(product)
   let description = dataDescription(product.description)
   if (domain)
-    description = '按' + method.replace(/^按/, '') + '查询 ' + domain + '，成功时返回一条结构化记录。'
-  if (id === pilots[0]) description = '输入关键词，获取网页标题、链接和搜索排名。'
-  if (id === pilots[1]) description = '输入 Amazon 商品网址，查询商品编号、价格和币种。'
-  if (id === pilots[2]) description = '输入 GitHub 文件页网址，读取代码语言、行数和文件大小。'
-  if (id === 'images') description = '输入关键词，查询相关图片及来源页面。'
-  if (id === 'shopping') description = '按关键词查询 Google 购物结果。'
-  if (id === 'maps') description = '输入店名或地点，查询地图搜索结果。'
-  if (id === 'news') description = '输入主题词，查询相关新闻。'
-  if (id === 'videos') description = '输入关键词，查找视频搜索结果。'
-  if (id === 'local') description = '输入店铺或服务名称和地区，查找当地商家。'
-  if (['baidu', 'naver', 'yahoo', 'yandex', 'duckduckgo'].includes(id))
-    description = '输入关键词，读取搜索结果页的 HTML。'
-  if (id === 'async') description = '输入关键词，DataSite 会等待搜索任务完成并返回结果。'
-  if (id === 'company' || id === 'people')
     description =
-      '用自然语言描述筛选条件，匹配一条' +
-      (id === 'company' ? '公司' : '人员') +
-      '记录。此功能需额外开通测试版权限。'
-  const words = searchTerms.filter(([re]) => re.test(product.title)).map(([, term]) => term)
+      method === 'By URL'
+        ? `Enter a URL from ${domain} to get one structured record.`
+        : `Use the “${method}” option to get one structured record from ${domain}.`
+  if (id === pilots[0] || id === 'bing')
+    description = 'Enter keywords to get page titles, links, and search rankings.'
+  if (id === pilots[1])
+    description = 'Enter an Amazon product URL to get the product ID, price, and currency.'
+  if (id === pilots[2])
+    description = 'Enter a GitHub file URL to get the programming language, line count, and file size.'
+  if (id === 'images') description = 'Find images and their source pages by keyword.'
+  if (id === 'shopping') description = 'Search Google Shopping by keyword.'
+  if (id === 'maps') description = 'Find businesses and places on Google Maps.'
+  if (id === 'news') description = 'Find news articles by topic.'
+  if (id === 'videos') description = 'Search for videos by keyword.'
+  if (id === 'local')
+    description = 'Enter a business or service and a location to find local businesses.'
+  if (id === 'trends')
+    description = 'Enter a two-letter region code in uppercase to see trending searches.'
+  if (id === 'reviews') description = 'Enter a Google place identifier (fid) to retrieve reviews.'
+  if (['baidu', 'naver', 'yahoo', 'yandex', 'duckduckgo'].includes(id))
+    description = 'Enter keywords to retrieve the HTML of the search results page.'
+  if (id === 'async')
+    description = 'Enter keywords. DataSite waits for the search to finish and returns the results.'
+  if (id === 'company' || id === 'people')
+    description = `Describe your search criteria in plain language to find one matching ${id === 'company' ? 'company' : 'person'}. Requires beta access.`
+  const alias = searchAlias(label)
+  const words = searchTerms.filter(([re]) => re.test(title)).map(([, term]) => term)
   const search = [
     brand,
     site,
     synonyms[site],
-    synonyms[site] && synonyms[site].split(' ')[0] + object.replace(brand, '').trim(),
+    alias,
+    synonyms[site] && synonyms[site].split(' ')[0] + alias.replace(brand, '').trim(),
     object,
     title,
     method,

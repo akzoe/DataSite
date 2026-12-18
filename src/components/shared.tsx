@@ -10,7 +10,7 @@ import {
 } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Check, Copy, X, AlertCircle, Inbox, Download } from 'lucide-react'
-import { stateName } from '@/packages/presentation/index'
+import { stateName, ui } from '@/packages/presentation/index'
 import { describe } from '@/packages/http/client'
 
 export function Modal({
@@ -73,7 +73,7 @@ export function Modal({
           {!locked && (
             <Dialog.Close
               ref={cancel}
-              aria-label="关闭"
+              aria-label={ui('Close', '关闭')}
               className="btn btn-ghost btn-icon absolute right-4 top-4"
             >
               <X />
@@ -140,7 +140,7 @@ export function Form({
             disabled={disabled}
             className={destructive ? 'btn btn-danger' : 'btn btn-primary'}
           >
-            {busy ? '正在处理…' : caption}
+            {busy ? ui('Processing…', '正在处理…') : caption}
           </button>
           {secondary}
         </div>
@@ -181,7 +181,7 @@ export function Field({
   )
 }
 export function Money({
-  title = '金额',
+  title = ui('Amount', '金额'),
   name = 'amount',
   placeholder = '0.00',
 }: {
@@ -200,7 +200,7 @@ export function Money({
     />
   )
 }
-export function CopyValue({ value, label = '复制' }: { value: string; label?: string }) {
+export function CopyValue({ value, label = ui('Copy', '复制') }: { value: string; label?: string }) {
   const [state, set] = useState('')
   return (
     <button
@@ -209,15 +209,17 @@ export function CopyValue({ value, label = '复制' }: { value: string; label?: 
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value)
-          set('已复制')
+          set('copied')
         } catch {
-          set('请手动复制')
+          set('manual')
         }
         setTimeout(() => set(''), 2200)
       }}
     >
-      {state === '已复制' ? <Check /> : <Copy />}
-      <span aria-live="polite">{state || label}</span>
+      {state === 'copied' ? <Check /> : <Copy />}
+      <span aria-live="polite">
+        {state === 'copied' ? ui('Copied', '已复制') : state ? ui('Copy manually', '请手动复制') : label}
+      </span>
     </button>
   )
 }
@@ -232,14 +234,16 @@ export function Secret({
   account?: string
   onCancel?: () => void
 }) {
-  const kind = account ? '登录密钥' : 'API 密钥'
+  const kind = account ? ui('sign-in key', '登录密钥') : ui('API key', 'API 密钥')
   return (
     <Modal
-      title={'保存' + kind}
-      description={
+      title={ui('Save your ', '保存') + kind}
+      description={ui(
+        (account ? 'Use this key with your email to sign in. ' : 'Use this key to call APIs. ') +
+          'You will only see this key once. Save it in your password manager.',
         (account ? '登录时需同时填写注册邮箱和这把密钥。' : '用于调用接口。') +
-        '密钥只显示一次，请存入密码管理器。'
-      }
+          '密钥只显示一次，请存入密码管理器。',
+      )}
       onClose={onDone}
       locked
     >
@@ -250,8 +254,8 @@ export function Secret({
       >
         {value}
       </code>
-      <div className="my-4 flex gap-2">
-        <CopyValue value={value} label={'复制' + kind} />
+      <div className="my-4 flex flex-wrap gap-2">
+        <CopyValue value={value} label={ui('Copy ', '复制') + kind} />
         <button
           className="btn btn-outline btn-sm"
           type="button"
@@ -269,24 +273,29 @@ export function Secret({
           }}
         >
           <Download />
-          下载
+          {ui('Download', '下载')}
         </button>
       </div>
       {account ? (
         <Form
-          caption="我已保存，创建账号"
+          caption={ui('I saved my key. Create account', '我已保存，创建账号')}
           submit={async () => onDone()}
           secondary={
             <button type="button" className="btn btn-outline" onClick={onCancel}>
-              关闭
+              {ui('Close', '关闭')}
             </button>
           }
         >
-          <p className="text-sm text-muted">若提交后连接中断，请先用已保存的登录密钥尝试登录。</p>
+          <p className="text-sm text-muted">
+            {ui(
+              'If you lose your connection after submitting, try signing in with the key you saved.',
+              '若提交后连接中断，请先用已保存的登录密钥尝试登录。',
+            )}
+          </p>
         </Form>
       ) : (
         <button className="btn btn-primary w-full" onClick={onDone}>
-          我已保存
+          {ui('I saved my key', '我已保存')}
         </button>
       )}
     </Modal>
@@ -330,7 +339,7 @@ export function State({ state }: { state: string }) {
             : 'bg-subtle text-ink')
       }
     >
-      {stateName[state] ?? state}
+      {stateName(state)}
     </span>
   )
 }

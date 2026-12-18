@@ -16,11 +16,21 @@ import {
   Check,
 } from 'lucide-react'
 import { Empty, Field, Title } from '@/components/shared'
-import { groupBy, type Actions, type Market, type Operation, type Group } from '@/packages/store/client'
+import {
+  customerSource,
+  groupBy,
+  type Actions,
+  type Market,
+  type Operation,
+  type Group,
+} from '@/packages/store/client'
 import { amount } from '@/packages/money/index'
 import { str } from '@/packages/presentation/index'
 
 export function ProductSearch({ current, market }: { current: Route; market?: Market }) {
+  const admin = current.section === 'ops'
+  const submit = admin ? '搜索' : 'Search catalog'
+  const label = admin ? '搜索数据商品' : 'Search data products'
   return (
     <form
       role="search"
@@ -47,11 +57,11 @@ export function ProductSearch({ current, market }: { current: Route; market?: Ma
         type="search"
         name="q"
         maxLength={400}
-        aria-label="搜索数据商品"
-        placeholder={current.section === 'home' ? '搜索网站或接口' : '搜索数据商品'}
+        aria-label={label}
+        placeholder={current.section === 'home' ? 'Search websites or APIs' : label}
       />
-      <button type="submit" aria-label="搜索">
-        <span>搜索</span>
+      <button type="submit" aria-label={submit}>
+        <span>{submit}</span>
         <ArrowRight className="size-4" />
       </button>
     </form>
@@ -72,12 +82,14 @@ const priority = [
   'facebook.com',
 ]
 const tasks: Record<string, string> = {
-  gd_l7q7dkf244hwjntr0: '查询单件商品，或从关键词、分类、榜单和 UPC 发现商品。',
-  gd_le8e811kzy4ggddlq: '查看商品评论内容、评分和发布日期。',
-  gd_lwhideng15g8jg63s7: '按品牌、卖家、关键词或页面查询全球商品信息。',
-  gd_lwdb4vjm1ehb499uxs: '输入站点和关键词，读取搜索结果中的商品信息。',
-  gd_lhotzucw1etoe5iw1k: '使用卖家页查询店铺名称和评分。',
-  gd_lyrexgxc24b3d4imjt: '读取文件信息，或从仓库、搜索结果页查找文件链接。',
+  gd_l7q7dkf244hwjntr0:
+    'Look up a product or find products by keyword, category, bestseller list, or UPC.',
+  gd_le8e811kzy4ggddlq: 'Read product reviews, ratings, and publication dates.',
+  gd_lwhideng15g8jg63s7: 'Find products worldwide by brand, seller, keyword, or page URL.',
+  gd_lwdb4vjm1ehb499uxs: 'Enter a website and keyword to get product details from search results.',
+  gd_lhotzucw1etoe5iw1k: 'Get the store name and rating from a seller page.',
+  gd_lyrexgxc24b3d4imjt:
+    'Get file details or find file links in a repository or on a search results page.',
 }
 export function ReturnLink() {
   const from = history.state?.fromList
@@ -87,7 +99,7 @@ export function ReturnLink() {
       href={typeof from === 'string' && /^\/#(?:catalog|home|$)/.test(from) ? from : '/#catalog'}
     >
       <ArrowLeft className="size-4" />
-      返回商城
+      Back to catalog
     </a>
   )
 }
@@ -111,7 +123,7 @@ function Card({ group, actions, quick }: { group: Group; actions: Actions; quick
             : Globe2
   const summary =
     objects.length > 1
-      ? objects.slice(0, 4).join('、')
+      ? objects.slice(0, 4).join(', ')
       : op.object +
         ' · ' +
         items
@@ -120,13 +132,20 @@ function Card({ group, actions, quick }: { group: Group; actions: Actions; quick
           .join(' / ')
   const paused = p.unavailable
   const limited = sponsored(p) && quotaInfo(actions).exhausted
-  const badge = offerStatus(p) || limited || (multi ? active.length + ' 个可用接口' : '')
+  const badge =
+    offerStatus(p) ||
+    limited ||
+    (multi ? `${active.length} ${active.length === 1 ? 'API' : 'APIs'} available` : '')
   return (
     <article className="vbg-custom-product relative flex min-w-0 flex-col wrap-anywhere">
       <div className="flex items-center justify-between gap-3 text-xs text-muted">
         <span className="inline-flex min-w-0 items-center gap-2">
           <Icon className="size-4 shrink-0" aria-hidden="true" />
-          {op.site.includes('.') ? op.site : op.category === 'search' ? '搜索与网页' : p.source}
+          {op.site.includes('.')
+            ? op.site
+            : op.category === 'search'
+              ? 'Search and web'
+              : customerSource(p.source)}
         </span>
         {badge && (
           <span className="text-right" data-disabled={!!(limited || paused)}>
@@ -144,14 +163,14 @@ function Card({ group, actions, quick }: { group: Group; actions: Actions; quick
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="font-medium">
           {paused
-            ? '暂未开放'
+            ? 'Preview only'
             : multi &&
                 active.some((i) => i.product.currency !== p.currency || i.product.price !== p.price)
-              ? '查看各接口价格'
-              : amount(p.price, p.currency) + ' / 次（成功扣费）'}
+              ? 'See pricing by API'
+              : amount(p.price, p.currency) + ' per successful call'}
         </span>
         <span className="flex items-center gap-1 text-muted">
-          {multi ? '选择接口' : limited || paused ? '查看文档' : null}
+          {multi ? 'Choose an API' : limited || paused ? 'View docs' : null}
           <ArrowRight className="size-4" aria-hidden="true" />
         </span>
       </div>
@@ -183,7 +202,7 @@ function singles(items: Operation[]) {
 function SectionLink({
   title,
   href,
-  label = '查看全部',
+  label = 'View all',
 }: {
   title: string
   href: string
@@ -212,8 +231,8 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
   const available = sections[1].length
   const trial = quotaInfo(actions)
   const menu = (
-    <nav aria-label="商品分类" data-home={home} className="vbg-custom-categories">
-      {!home && <h2 className="hidden px-3 pb-3 text-sm font-medium lg:block">商品分类</h2>}
+    <nav aria-label="Categories" data-home={home} className="vbg-custom-categories">
+      {!home && <h2 className="hidden px-3 pb-3 text-sm font-medium lg:block">Categories</h2>}
       <div>
         {categories.map(({ path, label }, i) => {
           if (i === 1 && entries.length === available && active.path !== path) return null
@@ -233,8 +252,11 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
     </nav>
   )
   const filters = (
-    <nav aria-label="采集方式" className="vbg-custom-filters mb-6 flex flex-wrap gap-x-4 gap-y-1">
-      {[{ path: 'catalog/scrapers', label: '全部方式', items: filtered }, ...methods].map((t) => (
+    <nav
+      aria-label="Scraping methods"
+      className="vbg-custom-filters mb-6 flex flex-wrap gap-x-4 gap-y-1"
+    >
+      {[{ path: 'catalog/scrapers', label: 'All methods', items: filtered }, ...methods].map((t) => (
         <a
           key={t.path}
           href={shopLink(t.path, query)}
@@ -256,31 +278,34 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
         <section className="vbg-custom-hero">
           <div>
             <h1>
-              通过接口获取
+              Get web data
               <br />
-              网页数据。
+              via API.
             </h1>
             <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
               <span className="font-medium text-ink">
-                已开放 {available.toLocaleString('zh-CN')} 个接口
+                {available.toLocaleString('en-US')} {available === 1 ? 'API' : 'APIs'} available
               </span>
               <span>GET / POST</span>
-              <span>成功结果保留 24 小时</span>
+              <span>Results saved for 24 hours</span>
             </div>
           </div>
           <div className="vbg-custom-discovery">
-            <p>按网站查找商品详情、评论和搜索结果。在线调试，或复制 cURL、Python 和 JavaScript 示例。</p>
+            <p>
+              Find product details, reviews, and search results by website. Try an API here or copy a
+              cURL, Python, or JavaScript example.
+            </p>
             <ProductSearch current={current} market={market} />
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
-              <span>搜索与采集试用 · {trial.summary}</span>
+              <span>Search and scraping trial · {trial.summary}</span>
               {trial.exhausted ? (
                 <a className="btn btn-link" href="/#catalog/public">
-                  查看公开数据
+                  Browse public data
                   <ArrowRight />
                 </a>
               ) : (
                 <button onClick={start} className="btn btn-link">
-                  {profile ? '进入控制台' : '免费试用'}
+                  {profile ? 'Dashboard' : 'Try for free'}
                   <ArrowRight />
                 </button>
               )}
@@ -290,18 +315,18 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
         {menu}
         {!!market.quick.length && (
           <section>
-            <SectionLink title="快速接入" href="/#docs" label="第一次调用接口" />
+            <SectionLink title="Quickstart" href="/#docs" label="Make your first API call" />
             <Cards quick items={singles(market.quick)} actions={actions} />
           </section>
         )}
         <section>
-          <SectionLink title="按网站找数据" href="/#catalog/scrapers" />
+          <SectionLink title="Browse by website" href="/#catalog/scrapers" />
           {filters}
           <Cards items={featured} actions={actions} />
         </section>
         {!!sections[4].length && (
           <section>
-            <SectionLink title="公开数据" href="/#catalog/public" />
+            <SectionLink title="Public data" href="/#catalog/public" />
             <Cards items={singles(sections[4].slice(0, 3))} actions={actions} />
           </section>
         )}
@@ -314,30 +339,34 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
       <section className="min-w-0">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h1 className="vbg-custom-title">
-            {query ? '搜索结果' : (mode?.label ?? active.label)}
+            {query ? 'Search results' : (mode?.label ?? active.label)}
             <span className="ml-3 text-sm font-normal text-muted">
-              {total} 个商品 · {items.length} 个接口
+              {total} {total === 1 ? 'product' : 'products'} · {items.length}{' '}
+              {items.length === 1 ? 'API' : 'APIs'}
             </span>
           </h1>
           {query && (
             <a className="btn btn-outline btn-sm" href={'/#' + current.path}>
-              清除搜索
+              Clear search
             </a>
           )}
         </div>
         {active.path === 'catalog/scrapers' && filters}
         <Cards items={visible} actions={actions} />
         {pages > 1 && (
-          <nav aria-label="商品分页" className="mt-6 flex items-center justify-center gap-2 text-sm">
+          <nav
+            aria-label="Catalog pages"
+            className="mt-6 flex items-center justify-center gap-2 text-sm"
+          >
             <button
               className="btn btn-outline btn-sm"
               disabled={page === 1}
               onClick={() => jump(page - 1)}
             >
-              上一页
+              Previous
             </button>
             <select
-              aria-label="选择页码"
+              aria-label="Select page"
               className="w-auto px-2 py-1"
               value={page}
               onChange={(e) => jump(Number(e.target.value))}
@@ -353,15 +382,17 @@ export function Catalog({ current, market, ...actions }: Actions & { market: Mar
               disabled={page === pages}
               onClick={() => jump(page + 1)}
             >
-              下一页
+              Next
             </button>
           </nav>
         )}
         {items.length === 0 && (
           <Empty>
-            {query ? '没有匹配的商品。试试网站域名或更短的关键词。' : '此分类暂无商品'}
+            {query
+              ? 'No products found. Try a domain name or a shorter keyword.'
+              : 'No products in this category yet.'}
             <a className="btn btn-outline" href="/#catalog">
-              查看全部商品
+              View all products
             </a>
           </Empty>
         )}
@@ -394,7 +425,7 @@ export function OperationList({ site, active }: { site: Group; active?: Operatio
                   className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-md border px-3 py-2 text-sm wrap-anywhere"
                 >
                   {tool ? op.title : op.method}
-                  {op.offers.length > 1 && ' · ' + op.offers.length + ' 种报价'}
+                  {op.offers.length > 1 && ' · ' + op.offers.length + ' offers'}
                   {op.product.unavailable && ' · ' + offerStatus(op.product)}
                   {!active && <ArrowRight className="size-4 shrink-0" />}
                 </a>
@@ -418,26 +449,29 @@ export function SitePage({ site, ...actions }: Actions & { site: Group }) {
       <section className="min-w-0">
         <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="vbg-custom-title wrap-anywhere">{site.name} 接口</h1>
+            <h1 className="vbg-custom-title wrap-anywhere">{site.name} APIs</h1>
             <p className="mt-2 text-sm text-muted">
               {site.key.includes('.') ? site.key + ' · ' : ''}
-              {objects.length} 类数据 · {site.items.length} 个接口
+              {objects.length} {objects.length === 1 ? 'data type' : 'data types'} · {site.items.length}{' '}
+              {site.items.length === 1 ? 'API' : 'APIs'}
             </p>
           </div>
           {!!open.length && (
             <div className="text-sm leading-6">
               <p className="font-medium text-ink">
-                {prices.size === 1 ? '成功扣 ' + [...prices][0] : open.length + ' 个已开放接口'}
+                {prices.size === 1
+                  ? [...prices][0] + ' per successful call'
+                  : open.length + ' APIs available'}
               </p>
               {open.some((i) => sponsored(i.product)) && <p>{trial.summary}</p>}
             </div>
           )}
         </div>
-        <h2 className="mb-6 border-t pt-6 text-xl font-medium">选择数据和采集方式</h2>
+        <h2 className="mb-6 border-t pt-6 text-xl font-medium">Choose a data type and method</h2>
         <OperationList site={site} />
       </section>
       <a className="btn btn-link" href="/#docs">
-        阅读接入指南 <ArrowRight />
+        Read the integration guide <ArrowRight />
       </a>
     </div>
   )
@@ -450,17 +484,20 @@ export function Docs({ market, start, profile }: Actions & { market: Market }) {
     : [...market.quick, ...market.items.filter((i) => !i.site).slice(0, 3)]
   return (
     <article className="mx-auto max-w-3xl">
-      <Title title="开发文档" text="选择接口后，可直接在线调试，或复制示例代码在服务端运行。" />
+      <Title
+        title="Developer docs"
+        text="Choose an API to try it here or copy the sample code to run on your server."
+      />
       <div className="vbg-custom-docs space-y-10 border-t pt-8 wrap-anywhere">
         <section className="space-y-3">
-          <h2 className="text-xl font-medium">1. 找到接口</h2>
+          <h2 className="text-xl font-medium">1. Find an API</h2>
           <Field
-            title="搜索网站、数据或接口路径"
+            title="Search by website, data type, or API path"
             type="search"
             value={query}
             required={false}
             onChange={(e) => set(e.target.value)}
-            placeholder="试试 Amazon 商品或 /v1/try-google"
+            placeholder="Try Amazon products or /v1/try-google"
           />
           <div className="divide-y">
             {results.map((op) => (
@@ -471,102 +508,116 @@ export function Docs({ market, start, profile }: Actions & { market: Market }) {
               >
                 <span>{op.title}</span>
                 <code className="text-xs wrap-anywhere">
-                  {op.product.unavailable ? '暂未开放' : '/v1/' + op.product.slug}
+                  {op.product.unavailable ? 'Preview only' : '/v1/' + op.product.slug}
                 </code>
               </a>
             ))}
-            {!results.length && <Empty>没有匹配的接口</Empty>}
+            {!results.length && <Empty>No matching APIs</Empty>}
             <a className="btn btn-link px-0" href={shopLink('catalog', query)}>
-              浏览全部结果
+              View all results
               <ArrowRight />
             </a>
           </div>
         </section>
         <section className="space-y-3">
-          <h2 className="text-xl font-medium">2. 创建 API 密钥</h2>
+          <h2 className="text-xl font-medium">2. Create an API key</h2>
           <p className="guide">
-            在接口页领取 1.00 测试点，创建并保存 API 密钥。登录密钥用于登录网站，不能用来调用接口。
+            Claim 1.00 test credit on the API page. Create an API key and save it. Your sign-in key only
+            works on this website. You cannot use it to call an API.
           </p>
           <p className="guide">
-            在线调试时，把 API 密钥粘贴到「API 密钥」栏。运行代码示例前，在服务端设置环境变量{' '}
-            <code>DATASITE_KEY</code>。
+            To try the API here, paste your key into the API key field. Before running the examples on
+            your server, set the <code>DATASITE_KEY</code> environment variable.
           </p>
           <pre className="rounded-lg bg-subtle p-4">{'read -rs DATASITE_KEY\nexport DATASITE_KEY'}</pre>
           <p className="guide">
-            在 Bash 或 zsh 中运行第一行，粘贴密钥后回车，再执行第二行。密钥不会回显。
+            In Bash or zsh, run the first line, paste your key, and press Enter. Then run the second
+            line. The terminal hides your key.
           </p>
           <button className="btn btn-outline" onClick={start}>
-            {profile ? '进入控制台' : '注册账号'}
+            {profile ? 'Dashboard' : 'Sign up'}
             <ArrowRight />
           </button>
         </section>
         <section className="space-y-3">
-          <h2 className="text-xl font-medium">3. 发送请求并读取结果</h2>
+          <h2 className="text-xl font-medium">3. Send a request and read the result</h2>
           <p className="guide">
-            填写参数后，切换 GET 或 POST，复制对应的代码。两种方式都要发送以下请求头：
+            Enter the parameters, select GET or POST, and copy the code. Both methods require these
+            headers.
           </p>
           <ul className="guide list-disc space-y-1 pl-5 wrap-anywhere">
             <li>
-              <code>Authorization: Bearer &lt;API 密钥&gt;</code>，将尖括号及其中的内容替换为你的 API
-              密钥。
+              <code>Authorization: Bearer &lt;API key&gt;</code> — Replace <code>&lt;API key&gt;</code>,
+              including the brackets, with your API key.
             </li>
             <li>
-              <code>Idempotency-Key</code> 是你生成的请求编号。长度为 8 至 96
-              个字符，可用英文字母、数字和 <code>._:-</code>，建议使用 UUID。
+              <code>Idempotency-Key</code> — Generate a request ID with 8 to 96 characters. Use letters
+              A–Z or a–z, digits, and <code>._:-</code>. We recommend a UUID.
             </li>
           </ul>
           <p className="guide">
-            GET 将参数放在网址中，需做 URL 编码。POST 使用 <code>application/json</code>，请求体上限 8
-            KiB。采集器每次接收一个对象，先将它序列化为字符串，再填入 <code>value</code>
-            。示例代码已处理这一步。
+            For GET, URL-encode the query parameters. For POST, send an <code>application/json</code>{' '}
+            body of up to 8 KiB. Scrapers accept one object per request. Serialize the object as a string
+            and put it in <code>value</code>. The examples do this for you.
           </p>
           <p className="guide">
-            成功时从 <code>data</code> 读取结果。响应中的 <code>requestId</code> 是 DataSite
-            生成的订单号，重试时仍用原来的 <code>Idempotency-Key</code>。
-          </p>
-        </section>
-        <section className="space-y-3">
-          <h2 className="text-xl font-medium">4. 核对费用与试用次数</h2>
-          <p className="guide">
-            新订单先冻结接口单价。成功后扣费，失败后解冻。实扣金额为{' '}
-            <code>charged / unitsPerCurrency</code>，单位见 <code>currency</code>。例如，TST 的{' '}
-            <code>1 / 100</code> 表示 0.01 测试点。
-          </p>
-          <p className="guide">
-            搜索与采集器共用试用次数。每受理一笔试用订单就占用 1
-            次，失败也计入。参数校验未通过、重取原订单或调用公开数据接口均不占次数。
-          </p>
-          <p className="guide">
-            在「控制台 → 调用记录」按请求编号或订单号查询。成功后 24 小时内可取回结果，无需再次付费。
+            Read the result from <code>data</code>. DataSite returns the order ID in{' '}
+            <code>requestId</code>. To retry, use your original <code>Idempotency-Key</code>.
           </p>
         </section>
         <section className="space-y-3">
-          <h2 className="text-xl font-medium">5. 处理错误与重试</h2>
+          <h2 className="text-xl font-medium">4. Check charges and trial usage</h2>
           <p className="guide">
-            网络中断或收到 429、503 时，先查调用记录。重试时保持请求编号、API
-            密钥、接口和参数不变。换用新编号会发起新请求。
+            DataSite places a hold for the price of each new call. We charge you on success and release
+            the hold on failure. Divide <code>charged</code> by <code>unitsPerCurrency</code> to get the
+            amount in <code>currency</code>. For example, <code>1 / 100</code> in TST means 0.01 test
+            credits.
+          </p>
+          <p className="guide">
+            Search and scraping share a trial limit. Each accepted trial order uses one call, even if it
+            fails. Invalid parameters, repeat requests for the same order, and public data calls do not
+            count toward this limit.
+          </p>
+          <p className="guide">
+            In Dashboard → API calls, search by request ID or order ID. You can retrieve a successful
+            result for 24 hours at no extra charge.
+          </p>
+        </section>
+        <section className="space-y-3">
+          <h2 className="text-xl font-medium">5. Handle errors and retries</h2>
+          <p className="guide">
+            If the connection drops or you get a 429 or 503 response, check your request history first.
+            Retry with the same request ID, API key, endpoint, and parameters. A new ID starts a new
+            request.
           </p>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm leading-6 text-ink">
             <dt>400 / 413 / 415</dt>
             <dd>
-              分别检查参数、请求体大小和 Content-Type。参数错误时查看 <code>field</code> 和{' '}
-              <code>reason</code>。
+              Check the parameters for 400, the request body size for 413, and Content-Type for 415. For
+              parameter errors, see <code>field</code> and <code>reason</code>.
             </dd>
             <dt>401 / 402 / 403</dt>
-            <dd>401 检查 API 密钥，402 检查余额，403 查看账号状态和剩余试用次数。</dd>
+            <dd>
+              For 401, check your API key. For 402, check your balance. For 403, check your account
+              status and remaining trial calls.
+            </dd>
             <dt>404</dt>
-            <dd>核对接口路径、开放状态和密钥币种。</dd>
+            <dd>Check the API path, API availability, and the currency of your key.</dd>
             <dt>409</dt>
             <dd className="wrap-anywhere">
-              <code>in_progress</code> 表示仍在处理，等待 2 秒后用原编号重试。
-              <code>idempotency_conflict</code> 表示编号已用于不同请求，请先核对原订单。
+              <code>in_progress</code> means the request is still running. Wait 2 seconds and retry with
+              the same ID. <code>idempotency_conflict</code> means another request used that ID. Check
+              the original order first.
             </dd>
             <dt>410</dt>
-            <dd>结果已过期，仍可查账。重新采集需要新编号，成功后另计费。</dd>
+            <dd>
+              The result expired. Billing records are still available. To fetch fresh data, use a new ID.
+              A successful call incurs a new charge.
+            </dd>
             <dt>502</dt>
             <dd>
-              订单已失败，冻结额已退回。根据 <code>reason</code>{' '}
-              排查原因。用原编号只会返回失败记录，重新查询请使用新编号。
+              The order failed and we released the hold. Check <code>reason</code>. The original ID
+              returns only the failure record. Use a new ID to try again.
             </dd>
           </dl>
         </section>

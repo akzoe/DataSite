@@ -1,3 +1,5 @@
+import { ui } from '../presentation/locale.ts'
+
 export const currencies = ['HKD', 'USD', 'CNY', 'EUR', 'GBP', 'SGD'] as const
 export const maxUnits = 10_000_000
 export const validPayment = (units: number, unit: string) => unit !== 'USD' || units % 10 === 0
@@ -20,22 +22,38 @@ export const isCardPending = (instructions: string) => instructions.includes('�
 
 export function amount(n: number, currency: string) {
   const digits = precision(currency)
-  return (n / scale(currency)).toFixed(digits) + (currency === 'TST' ? ' 测试点' : ' ' + currency)
+  return (
+    (n / scale(currency)).toFixed(digits) +
+    (currency === 'TST'
+      ? ui(Math.abs(n) === scale(currency) ? ' test credit' : ' test credits', ' 测试点')
+      : ' ' + currency)
+  )
 }
 
 export function minor(value: string, currency: string, kind: 'price' | 'payment') {
   const match = /^(0|[1-9]\d{0,5})(?:\.(\d{1,3}))?$/.exec(value.trim())
   const digits = precision(currency)
   if (!match || (match[2]?.length ?? 0) > digits)
-    throw new Error('请输入正数，最多保留' + digits + '位小数。')
+    throw new Error(
+      ui(
+        `Enter a positive number with up to ${digits} decimal places.`,
+        '请输入正数，最多保留' + digits + '位小数。',
+      ),
+    )
   const n = Number(match[1]) * scale(currency) + Number((match[2] ?? '').padEnd(digits, '0'))
   if (n < 1 || n > maxUnits)
-    throw new Error('金额必须大于零，且不能超过 ' + amount(maxUnits, currency) + '。')
-  if (kind === 'payment' && !validPayment(n, currency)) throw new Error('美元充值金额必须为整美分。')
+    throw new Error(
+      ui(
+        `Enter an amount greater than zero and no more than ${amount(maxUnits, currency)}.`,
+        '金额必须大于零，且不能超过 ' + amount(maxUnits, currency) + '。',
+      ),
+    )
+  if (kind === 'payment' && !validPayment(n, currency))
+    throw new Error(ui(`USD top-ups must be in whole cents.`, '美元充值金额必须为整美分。'))
   return n
 }
 
 export const units = (currency?: string | null) => (currency ? ['TST', currency] : ['TST'])
-export const currencyName = (v: string) => (v === 'TST' ? '测试点' : v)
+export const currencyName = (v: string) => (v === 'TST' ? ui('Test credits', '测试点') : v)
 
 export const usdCost = (micros: number) => costInput(micros) + ' USD'

@@ -11,11 +11,14 @@ export function beginDeposit(settings: { currency: string; instructions: string 
       nonce,
       instructions: settings?.instructions,
     })
-    if (result.state === 'approved') return '这笔申请已入账，请勿重复转账。'
-    if (result.state === 'rejected') return '这笔申请已驳回，请勿转账。请在下方核对原因。'
+    if (result.state === 'approved')
+      return 'This request was already credited. Do not send another transfer.'
+    if (result.state === 'rejected')
+      return 'Your request was rejected. Do not send a transfer. See the reason below.'
     return settings
-      ? '申请已提交。请核对当前转账说明和申请编号，已转账请勿重复操作。编号 ' + result.id
-      : '测试点申请已提交，等待审核。'
+      ? 'Request submitted. Check the transfer instructions and request ID. If you already sent the payment, do not send it again. Request ID: ' +
+          result.id
+      : 'Your request for test credits is pending review.'
   }
 }
 export async function reviewDeposit(d: Deposit, approve: boolean, f: FormData) {
