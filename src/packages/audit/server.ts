@@ -47,3 +47,21 @@ export function audit(
     details,
   )
 }
+
+export function recoveryAudit(
+  db: D1Database,
+  operatorId: string,
+  now: number | null,
+  { holds, results, sessions: expiredSessions }: { holds: string; results: string; sessions: string },
+) {
+  return sql(
+    db,
+    `INSERT INTO audit(user_id,action,subject,details)
+      VALUES(?2,'recovery','calls',json_object(
+        'released',(SELECT count(*) FROM (${holds})),
+        'pruned',(SELECT count(*) FROM (${results})),
+        'sessions',(SELECT count(*) FROM (${expiredSessions}))))`,
+    now,
+    operatorId,
+  )
+}

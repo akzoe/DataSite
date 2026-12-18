@@ -4,7 +4,3 @@ export const feedUrls = {
   population: 'https://api.worldbank.org/v2/country/WLD/indicator/SP.POP.TOTL?format=json&per_page=5',
   'weather-alerts': 'https://api.weather.gov/alerts/active/count',
 } as const
-
-export function identifyFeed(url: string) {
-  return (Object.keys(feedUrls) as (keyof typeof feedUrls)[]).find((name) => feedUrls[name] === url)
-}

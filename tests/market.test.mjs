@@ -142,10 +142,18 @@ test('Pausing a trial, its site or all trials survives publishing. Previous rece
   assert.equal(verifyTrials(rows, access.pauses).length, offers.length - 1)
   assert.throws(() => verifyTrials(rows, []))
   assert.throws(() => verifyTrials(rows.slice(1), access.pauses))
-  const trials = (await client().get('/api/storefront')).trials
-  assert.equal(trials.find((x) => x.slug === amazon.slug).enabled, 0)
+  async function checkPause(scope) {
+    const { trials } = await client().get('/api/storefront')
+    const trial = trials.find((x) => x.slug === amazon.slug)
+    assert.equal(trial.enabled, Number(!scope))
+    assert.equal(trial.pause, scope)
+    assert.ok(!JSON.stringify(trials).includes('维护中'))
+  }
+  await checkPause('product')
   await staff.post('/api/ops/trials', site)
+  await checkPause('site')
   await staff.post('/api/ops/trials', global)
+  await checkPause('all')
   await call('try-google', 'demos', 404)
   assert.deepEqual((await call(amazon.slug, input, 200, nonce)).body, old.body)
   await staff.post(base, { published: true, rightsConfirmed: true }, 400)
@@ -162,6 +170,7 @@ test('Pausing a trial, its site or all trials survives publishing. Previous rece
   await call(amazon.slug, input, 404)
   await exec('DROP TRIGGER prevent_audit')
   await staff.post('/api/ops/trials', resume)
+  await checkPause(null)
   await call(amazon.slug, input, 200)
   const audit = (await staff.get('/api/ops')).audit
   assert.equal(audit[0].reason, '恢复')

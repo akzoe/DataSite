@@ -1,18 +1,13 @@
-import { parameterIssue, parseObject, type Issue, type InputField } from './index'
+import { formValues, type Issue } from './lib/values'
+import { parameterIssue, parseObject, type InputField } from './index'
 import type { Operation } from '../store/client'
 type Values = Record<string, string>
-export function formValues(obj: Record<string, unknown>) {
-  return Object.fromEntries(
-    Object.entries(obj).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]),
-  ) as Values
-}
-
 function serialize(fields: InputField[], values: Values) {
   const data: Record<string, unknown> = {}
   for (const field of fields) {
     const raw = values[field.name]?.trim()
     if (!raw) continue
-    let value: unknown = raw
+    let value: unknown = ['text', 'string'].includes(field.type) ? values[field.name] : raw
     if (['array', 'object', 'boolean', 'number'].includes(field.type)) {
       try {
         value = JSON.parse(raw)
@@ -45,5 +40,7 @@ export function toggleDraft(fields: InputField[], values: Values, json: string |
   if (json === null) return { values, json: JSON.stringify(serialize(fields, values), null, 2) }
   const input = parseObject(json)
   if (!input || Object.keys(input).some((k) => !fields.some((f) => f.name === k))) return null
-  return { values: formValues(input), json: null }
+  const restored = formValues(input)
+  if (JSON.stringify(serialize(fields, restored)) !== JSON.stringify(input)) return null
+  return { values: restored, json: null }
 }

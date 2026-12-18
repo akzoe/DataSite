@@ -1,4 +1,4 @@
-import { identifyFeed, type feedUrls } from './sources.ts'
+import { feedUrls } from './sources.ts'
 import { z } from 'zod'
 
 const count = z.int().nonnegative()
@@ -48,4 +48,8 @@ export function validateDelivery(url: string, data: unknown) {
   if (!name) return false
   feeds[name].parse(data)
   return true
+}
+
+function identifyFeed(url: string) {
+  return (Object.keys(feedUrls) as (keyof typeof feedUrls)[]).find((name) => feedUrls[name] === url)
 }

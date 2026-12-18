@@ -1,3 +1,4 @@
+const lifetime = 90 * 86400
 import { z } from 'zod'
 import { topics } from './topics'
 import { body, fail, sql, uuid, type Ctx } from '../http/server'
@@ -47,7 +48,7 @@ export async function inbox(c: Ctx) {
   const rows = await sql(
     c.env.DB,
     `SELECT m.id,m.order_id,m.revision,m.created_at,m.handled_at,m.payload,m.owner,u.name AS assigned
-    FROM contact_messages m LEFT JOIN user u ON m.owner=u.id WHERE ${condition} AND m.created_at>unixepoch()-90*86400
+    FROM contact_messages m LEFT JOIN user u ON m.owner=u.id WHERE ${condition} AND m.created_at>unixepoch()-${lifetime}
     ${query ? 'AND (m.id=? OR m.order_id=?)' : ''} ${after ? 'AND (m.created_at,m.id)>(?,?)' : ''}
     ORDER BY m.created_at,m.id LIMIT 31`,
     ...(query ? [query, query] : []),
@@ -86,7 +87,7 @@ export async function handleContact(c: Ctx) {
     sql(
       c.env.DB,
       `UPDATE contact_messages SET ${update},revision=revision+1 WHERE id=?
-      AND handled_at IS ${action === 'reopen' ? 'NOT ' : ''}NULL AND created_at>unixepoch()-90*86400
+      AND handled_at IS ${action === 'reopen' ? 'NOT ' : ''}NULL AND created_at>unixepoch()-${lifetime}
       AND (? IS NULL OR revision=?) RETURNING id`,
       c.var.member.id,
       id,
@@ -97,4 +98,12 @@ export async function handleContact(c: Ctx) {
   ])
   if (!result.results.length) fail(409, 'configuration_changed')
   return c.json({ ok: true })
+}
+
+export function pruneTickets(db: D1Database) {
+  return db
+    .prepare(
+      `DELETE FROM contact_messages WHERE id IN (SELECT id FROM contact_messages WHERE created_at<=unixepoch()-${lifetime} LIMIT 100)`,
+    )
+    .run()
 }

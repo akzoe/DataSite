@@ -1,7 +1,6 @@
 import { api, describe, ServerError } from '../http/client'
-import { buildRequest, callHeaders } from '../requests/wire'
-import type { Method } from '../requests/examples'
-import type { ResponseInfo } from './receipt'
+import { buildRequest, callHeaders, type Method } from '../requests/wire'
+import { confirmedReceipt, type ResponseInfo } from './receipt'
 type Store = Pick<Storage, 'getItem' | 'removeItem' | 'setItem'>
 export function callSession(
   account: string | undefined,
@@ -44,15 +43,16 @@ export function callSession(
     let info: ResponseInfo
     let confirmed = false
     try {
-      const result = await send<NonNullable<ResponseInfo['result']>>(
+      const result = await send<unknown>(
         request.url,
         request.body,
         method,
-        callHeaders(key.trim(), nonce),
+        callHeaders(key.trim(), nonce, method),
         (headers) => {
           replayed = headers.get('Idempotency-Replayed') === 'true'
         },
       )
+      if (!confirmedReceipt(result, slug)) throw new Error('回执不完整，请用原请求编号重试。')
       info = { result, nonce, replayed }
       confirmed = true
     } catch (error) {

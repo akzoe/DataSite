@@ -1,5 +1,4 @@
-import type { Route } from './index'
-import { siteUrl } from '../store/client'
+import { type Route, siteUrl } from './index'
 type Context = {
   operation?: { title: string; description: string; href: string }
   site?: { name: string; key: string; items: readonly unknown[] }

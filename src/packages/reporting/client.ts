@@ -1,8 +1,8 @@
+import { parseCost, amount } from '../money/index'
+import { str } from '../presentation/index'
 import { api } from '../http/client'
-import type { Cursor } from '../orders/models'
-import { amount } from '../money/index'
+import { type Cursor, type Page } from '../orders/models'
 import type { Entry } from '../ledger/models'
-import type { Page } from '../orders/models'
 export const groups = { day: '按日期', product: '按接口', key: '按密钥', ledger: '账单流水' }
 export const fields = {
   opening: '期初可用',
@@ -22,7 +22,7 @@ export type Usage = {
   attempts: number
   charged: number
 }
-export type Report = {
+type Report = {
   balance: Record<keyof typeof fields, number> | null
   usage: Usage
 } & (
@@ -31,7 +31,7 @@ export type Report = {
 )
 export const fieldsList = Object.keys(fields) as (keyof typeof fields)[]
 
-export function statementDownload(month: string, currency: string, data?: Report) {
+function statementDownload(month: string, currency: string, data?: Report) {
   const money = (n: number) => amount(n ?? 0, currency)
   const csv = data?.balance
     ? [
@@ -50,13 +50,33 @@ export function statementDownload(month: string, currency: string, data?: Report
     : null
 }
 
+export const thisMonth = () => new Date().toISOString().slice(0, 7)
 export function statementQuery(filter: { month: string; currency: string; group: keyof typeof groups }) {
-  const path = '/api/me/statement'
+  async function read(after?: Cursor) {
+    const page = await api<Report>('/api/me/statement', { ...filter, after })
+    if (page.group !== filter.group) throw Error('账单分组不匹配，请重新加载。')
+    return { ...page, csv: statementDownload(filter.month, filter.currency, page) }
+  }
   return {
-    path,
-    filter,
-    next<T>(after: Cursor) {
-      return api<Page<T>>(path, { ...filter, after })
+    first: () => read(),
+    async ledger(after: Cursor) {
+      const page = await read(after)
+      if (page.group !== 'ledger') throw Error('账单分组不匹配。')
+      return page
+    },
+    async usage(after: Cursor) {
+      const page = await read(after)
+      if (page.group === 'ledger') throw Error('账单分组不匹配。')
+      return page
     },
   }
+}
+export function submitCost(selected: { id: string; revision?: number | null }, f: FormData) {
+  return api('/api/ops/costs/record', {
+    id: selected.id,
+    revision: selected.revision ?? 0,
+    micros: parseCost(str(f, 'amount')),
+    evidence: str(f, 'evidence'),
+    reason: str(f, 'reason'),
+  })
 }

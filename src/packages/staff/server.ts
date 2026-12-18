@@ -1,7 +1,7 @@
+import { mailbox } from '../identity/mailbox'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { body, digest, fail, label, type Site, sql, token } from '../http/server'
-import { type Ctx } from '../http/server'
+import { body, digest, fail, label, type Site, sql, token, type Ctx } from '../http/server'
 import { audit } from '../audit/server'
 
 export const staff = new Hono<Site>()
@@ -12,8 +12,8 @@ staff.get('/staff', async (c) => {
     ),
     c.env.DB
       .prepare(`SELECT r.user_id,u.email,r.requested_at,r.issued_at FROM email_requests r JOIN user u ON u.id=r.user_id
-      WHERE u.email_verified=0 AND r.requested_at>unixepoch()-604800 AND
-      (r.issued_at IS NULL OR r.issued_at<=unixepoch()-1800) ORDER BY r.requested_at LIMIT 50`),
+      WHERE u.email_verified=0 AND r.requested_at>unixepoch()-${mailbox.retentionSeconds} AND
+      (r.issued_at IS NULL OR r.issued_at<=unixepoch()-${mailbox.validSeconds}) ORDER BY r.requested_at LIMIT 50`),
   ])
   return c.json({ members: members.results, requests: requests.results })
 })
@@ -81,7 +81,7 @@ export async function prepareVerification(c: Ctx) {
     sql(
       db,
       `UPDATE email_requests SET issued_at=unixepoch(),digest=? WHERE user_id=?
-      AND requested_at>unixepoch()-604800 AND (issued_at IS NULL OR issued_at<=unixepoch()-1800)
+      AND requested_at>unixepoch()-${mailbox.retentionSeconds} AND (issued_at IS NULL OR issued_at<=unixepoch()-${mailbox.validSeconds})
       RETURNING user_id`,
       digest(code),
       id,

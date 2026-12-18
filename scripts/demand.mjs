@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { query } from './remote.mjs'
-import { bounds, demandSql, shouldStop } from '../src/packages/demand/report.mjs'
+import { publicOffer, bounds, demandSql, shouldStop } from '../src/packages/demand/report.mjs'
 
 const cohorts = query(demandSql)
 for (const r of cohorts) {
@@ -24,7 +24,7 @@ const report = {
   offers: offers.map((row) => ({ ...row, interestBounds: bounds(row) })),
   scope:
     'Accounts, funding and keys are lifetime totals. Usage and feedback cover the 30-day trial window. Unverified excludes operators and reserved addresses, not all possible bots. Three TST feeds. No unique visitor or customer inference.',
-  offer: 'usd-cent-1000-v1',
+  offer: publicOffer,
   cohorts,
   interestBounds: bounds(prospects),
   cash,

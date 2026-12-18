@@ -1,4 +1,6 @@
-import { parseOperation } from '../catalog/operation.ts'
+import { releaseAudit } from '../audit/release.mjs'
+import { listings } from './lib/listings.mjs'
+import { parseOperation } from '../operation/index.ts'
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 
@@ -9,30 +11,13 @@ import outputs from '../../lib/output-fields.json' with { type: 'json' }
 const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 import directory from '../../../public/directory.json' with { type: 'json' }
 export function buildOffers(directory) {
-  const result = directory.map(({ id, name, parameter }) => {
-    assert.ok(
-      id !== 'web' &&
-        /^(?:[a-z]+|scrape:gd_\w+:(?:collect_by_url|discover_by_\w+):[a-z0-9.-]+)$/i.test(id),
-    )
-    const slug = parseOperation(id).scraper
-      ? 'try-' +
-        parseOperation(id)
-          .domain.toLowerCase()
-          .replace(/[^a-z0-9]/g, '-')
-          .slice(0, 26) +
-        '-' +
-        createHash('sha256').update(id).digest('hex').slice(0, 12)
-      : 'try-' + id
+  return listings(directory).map(({ id, name, parameter, slug }) => {
     const fields = parseOperation(id).scraper
       ? [scraperFields(id), outputs.groups[outputs.routes[id][0]]]
       : [parameter]
     const contract = 'v1-' + hash(fields).slice(0, 12)
     return { slug, id, parameter, ...describeItem(id, name, parameter), contract }
   })
-  assert.equal(new Set(result.map((o) => o.slug)).size, directory.length)
-  assert.equal(new Set(result.map((o) => o.id)).size, directory.length)
-
-  return result
 }
 export const offers = buildOffers(directory)
 const sort = (a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0)
@@ -116,13 +101,7 @@ export async function activate(
   }
   const [current] = await run('SELECT seq,version FROM active_catalog', [])
   if (current?.version === version) return current
-  const log = (action) =>
-    run('INSERT INTO audit(user_id,action,subject,details) VALUES(?,?,?,?)', [
-      actor,
-      action,
-      requestId,
-      JSON.stringify({ version, reason }),
-    ])
+  const log = releaseAudit(run, { actor, requestId, version, reason })
   await log('sponsorship_publish_requested')
   try {
     assert.equal(current?.seq ?? 0, previous, 'Active release changed. Review the new diff.')
@@ -178,8 +157,13 @@ export function planRelease(previous, old, items, rollback) {
   return { previous, items, rollback, approval: previous + '-' + version, changes: diff(old, items) }
 }
 export async function applyRelease(run, operator, plan, review, reason) {
-  if (!plan.rollback) {
+  const { previous, rollback } = plan
+  const items = structuredClone(plan.items)
+  if (!rollback) {
+    assert.equal(plan.approval, previous + '-' + manifestId(items), 'Manifest changed after review')
     assert.equal(review, plan.approval, 'Run plan and pass the reviewed approval value')
+    // Older version IDs omit attribution. Validate the complete generated rows too.
+    assert.deepEqual(items, buildOffers(directory))
     const source = (
       await Promise.all(['tools', 'scrapers'].map((g) => operator.get('/api/ops/directory/' + g)))
     )
@@ -190,9 +174,9 @@ export async function applyRelease(run, operator, plan, review, reason) {
   }
   return activate(run, {
     actor: operator.profile.member.id,
-    items: plan.items,
-    previous: plan.previous,
+    items,
+    previous,
     reason,
-    rollback: plan.rollback,
+    rollback,
   })
 }

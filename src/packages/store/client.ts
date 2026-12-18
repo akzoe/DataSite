@@ -1,9 +1,6 @@
-import { parseOperation } from '../catalog/operation.ts'
-import { api } from '../http/client'
-import { type Catalog, type DirectoryItem, type Product, type Status } from '../store/models'
+import { parseOperation } from '../operation/index.ts'
+import { type Product, type Status } from '../store/models'
 import { type Profile } from '../profile/model'
-import { directoryOffer } from '../money/index'
-import { describeItem } from '../trials/index'
 
 export type Actions = {
   quota: Status['sponsorship']
@@ -295,42 +292,3 @@ export function marketplace(products: Product[]) {
   }
 }
 export type Market = ReturnType<typeof marketplace>
-
-let directory: Promise<DirectoryItem[]> | undefined
-export async function loadMarket() {
-  const [catalog, entries] = await Promise.all([
-    api<Catalog>('/api/storefront'),
-    (directory ??= api<DirectoryItem[]>('/directory.json').catch((e) => {
-      directory = undefined
-      throw e
-    })),
-  ])
-  const offers = new Map(catalog.trials.map((p) => [p.directoryId, p]))
-  const live = new Set(catalog.products.map((p) => p.directoryId))
-  const products: Product[] = [...catalog.products]
-  for (const { id, name, parameter } of entries) {
-    const trial = offers.get(id)
-    if (!trial && (catalog.release || live.has(id))) continue
-    const meta = describeItem(id, name, parameter)
-    products.push({
-      ...meta,
-      contract: trial?.contract,
-      slug: trial?.slug ?? '',
-      directoryId: id,
-      price: trial?.price ?? directoryOffer.price,
-      currency: trial ? 'TST' : directoryOffer.currency,
-      parameter,
-      field: 'result',
-      attribution: meta.source,
-      unavailable: !trial?.enabled,
-    })
-  }
-  return { catalog, market: marketplace(products) }
-}
-
-export function siteUrl(key: string) {
-  return '/sites/' + encodeURIComponent(key)
-}
-export function sponsored(p: Product) {
-  return p.currency === 'TST' && !!p.directoryId
-}

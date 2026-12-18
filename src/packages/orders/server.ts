@@ -2,9 +2,10 @@ import { receipts } from '../vault/server'
 import { retentionSeconds, retainedResult } from '../calls/retention'
 import { orderQuery } from './query'
 import { z } from 'zod'
-import { currency, body, type Ctx, fail, label, sql } from '../http/server'
+import { currency } from '../money/validation.server'
+import { body, type Ctx, fail, label, sql } from '../http/server'
 
-export const cursor = z.strictObject({ time: z.int(), id: z.string().max(96), rank: z.int().optional() })
+import { cursor, historyPage } from '../pagination/server'
 type Cursor = z.infer<typeof cursor>
 type Row = Record<string, unknown>
 const columns = `c.id,c.slug,c.key_id,c.nonce,c.currency,c.price,c.state,c.failure,c.created_at,c.finished_at,c.sponsored,
@@ -64,21 +65,6 @@ export function transactions(
     owner,
     ...(after ? [after.rank ?? 0, after.time, after.id] : []),
   )
-}
-
-export function historyPage(rows: Row[], kind: 'ledger' | 'payments' | 'calls' | 'groups' | 'keys') {
-  const result = rows.slice(0, 50)
-  const last = result.at(-1)
-  const next =
-    rows.length > 50 && last
-      ? {
-          time: last.seq ?? last.created_at ?? 0,
-          id: last.id ?? '',
-          ...(kind === 'keys' ? { rank: Number(last.revoked_at === null) } : {}),
-          ...(kind === 'payments' ? { rank: Number(last.state === 'pending') } : {}),
-        }
-      : null
-  return { items: result, next }
 }
 
 export function history(operator: boolean) {

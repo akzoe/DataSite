@@ -1,3 +1,4 @@
+import { reviewDeposit } from '@/packages/deposits/client'
 import { useRecords } from '@/components/useRecords'
 import { Customers, Costs, Audit, Demand } from '@/components/Reports'
 import { Inbox, Metrics, TeamPanel } from '@/components/Support'
@@ -5,7 +6,15 @@ import { permitted, type Role } from '../packages/access/index'
 import { TrialControls } from '@/components/TrialControls'
 import { OrderSearch, Paged } from './Orders'
 import { operatorTabs, orderUrl } from '@/packages/navigation/index'
-import { directoryOffer } from '../packages/money/index'
+import {
+  createSource,
+  createOffer,
+  publishOffer,
+  addDirectorySource,
+  fixedRate,
+  listSources,
+  requiresTarget,
+} from '@/packages/catalog/client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react'
 import {
@@ -20,8 +29,9 @@ import {
   Table,
   Title,
 } from '@/components/shared'
-import { amount, currencyName, minor, units } from '@/packages/money/index'
-import { api, describe, str, when } from '@/packages/http/client'
+import { amount, currencyName, units } from '@/packages/money/index'
+import { str, when } from '@/packages/presentation/index'
+import { api, describe } from '@/packages/http/client'
 import { type DirectoryItem, type Product } from '@/packages/store/models'
 import { type Deposit } from '@/packages/deposits/model'
 import { type Operations, type Reconciliation } from '@/packages/operations/models'
@@ -140,7 +150,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
     )
   const { settings, canActivate, hosts, sources, products } = account
   const chosen = sources.find((s) => s.id === sourceId) ?? sources[0]
-  const fixedPrice = chosen?.directoryId && chosen.currency === directoryOffer.currency
+  const fixedPrice = fixedRate(chosen)
   const choices = units(settings.currency)
   const testReview = modal && typeof modal === 'object' && 'd' in modal && modal.d.currency === 'TST'
   return (
@@ -391,19 +401,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
           <Form
             caption="保存数据源"
             submit={async (f) => {
-              const key = str(f, 'credential'),
-                header = str(f, 'header')
-              if (!!key !== !!header) throw new Error('请同时填写授权方式与密钥。')
-              await api('/api/ops/sources', {
-                name: str(f, 'name'),
-                url: str(f, 'url'),
-                method: str(f, 'method'),
-                parameter: str(f, 'parameter') || undefined,
-                field: str(f, 'field'),
-                attribution: str(f, 'attribution'),
-                currency: str(f, 'currency'),
-                auth: key ? { header, key } : undefined,
-              })
+              await createSource(f)
               await done('数据源已保存，可以创建商品。')
             }}
           >
@@ -477,15 +475,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
           <Form
             caption="保存为草稿"
             submit={async (f) => {
-              await api('/api/ops/products', {
-                title: str(f, 'title'),
-                description: str(f, 'description'),
-                sourceId: str(f, 'sourceId'),
-                slug: str(f, 'slug'),
-                price: fixedPrice
-                  ? directoryOffer.price
-                  : minor(str(f, 'price'), chosen.currency, 'price'),
-              })
+              await createOffer(chosen, f)
               await done('商品草稿已保存。')
             }}
           >
@@ -507,9 +497,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
               pattern="[a-z][a-z0-9\-]{1,47}"
             />
             {fixedPrice ? (
-              <p className="guide">
-                每次成功调用单价 · {amount(directoryOffer.price, directoryOffer.currency)}
-              </p>
+              <p className="guide">每次成功调用单价 · {amount(fixedPrice.price, fixedPrice.currency)}</p>
             ) : (
               <Money title="每次成功调用单价" name="price" placeholder="0.01" />
             )}
@@ -526,11 +514,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
           <Form
             caption={modal.p.published ? '确认下架' : '确认发布'}
             submit={async (f) => {
-              await api('/api/ops/products/' + modal.p.slug, {
-                published: !modal.p.published,
-                rightsConfirmed: f.has('rights'),
-                reason: str(f, 'reason') || undefined,
-              })
+              await publishOffer(modal.p, f)
               await done(modal.p.published ? '已下架。' : '已发布。付费接口需启用收款后才能调用。')
             }}
           >
@@ -555,17 +539,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
             caption={modal.approve ? (testReview ? '确认发放' : '确认入账') : '确认驳回'}
             destructive={!modal.approve}
             submit={async (f) => {
-              await api(
-                '/api/ops/payments/' + modal.d.id,
-                modal.approve
-                  ? {
-                      state: 'approved',
-                      amount: minor(str(f, 'amount'), modal.d.currency, 'payment'),
-                      currency: modal.d.currency,
-                      reference: str(f, 'reference'),
-                    }
-                  : { state: 'rejected', note: str(f, 'note') },
-              )
+              await reviewDeposit(modal.d, modal.approve, f)
               await done(
                 modal.approve ? (testReview ? '测试点已发放。' : '款项已入账。') : '申请已驳回。',
               )
@@ -626,7 +600,7 @@ function DirectorySources({
   const [error, warn] = useState('')
   useEffect(() => {
     let current = true
-    api<DirectoryItem[]>('/api/ops/directory/' + group)
+    listSources(group)
       .then((data) => {
         if (current) load(data)
       })
@@ -653,12 +627,7 @@ function DirectorySources({
         disabled={!item || !currency}
         submit={async (f) => {
           if (!item || !currency) return
-          await api('/api/ops/sources', {
-            group,
-            directoryId: item.id,
-            currency,
-            target: str(f, 'target') || undefined,
-          })
+          await addDirectorySource(group, item, currency, f)
           await done('已添加 ' + item.name + '，可以创建商品。')
         }}
       >
@@ -701,7 +670,7 @@ function DirectorySources({
                 ))}
               </select>
             </Field>
-            {item.id === 'web' ? (
+            {requiresTarget(item) ? (
               <Field
                 name="target"
                 title="固定网页 HTTPS 地址"

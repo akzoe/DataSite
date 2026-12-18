@@ -1,4 +1,4 @@
-import { cursor, historyPage } from '../orders/server'
+import { cursor, historyPage } from '../pagination/server'
 import { z } from 'zod'
 import { body, type Ctx, sql } from '../http/server'
 

@@ -38,7 +38,9 @@ export async function catalog(c: Ctx) {
     db.prepare(snapshot),
     ...(compact
       ? [
-          db.prepare(`SELECT p.slug,o.contract,p.trial_id AS directoryId,p.price,p.enabled FROM market_products p JOIN api_operations o ON o.slug=p.slug
+          db.prepare(`SELECT p.slug,o.contract,p.trial_id AS directoryId,p.price,p.enabled,
+ CASE WHEN p.all_paused THEN 'all' WHEN p.site_paused THEN 'site' WHEN p.item_paused THEN 'product' END AS pause
+ FROM market_products p JOIN api_operations o ON o.slug=p.slug
       WHERE trial_id IS NOT NULL AND published=1 ORDER BY placement`),
         ]
       : []),

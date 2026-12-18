@@ -1,5 +1,7 @@
+import { canRequestCode } from '@/packages/identity/mailbox'
 import { useState, useEffect } from 'react'
-import { api, describe, str, when } from '@/packages/http/client'
+import { str, when } from '@/packages/presentation/index'
+import { api, describe } from '@/packages/http/client'
 import { type Credential } from '@/packages/keys/model'
 import { type Profile } from '@/packages/profile/model'
 import { CopyValue, Field, Feedback, Form, Modal, Panel, Table } from './shared'
@@ -187,7 +189,7 @@ export function Account({
                         <Field name="code" title="邮箱验证码" autoComplete="one-time-code" />
                       </Form>
                     )}
-                    {!data.email || data.email.requested_at * 1000 < Date.now() - 1800000 ? (
+                    {canRequestCode(data.email?.requested_at) ? (
                       <Form
                         caption={data.email ? '重新申请验证码' : '申请邮箱验证'}
                         submit={async () => {
@@ -197,7 +199,7 @@ export function Account({
                       />
                     ) : (
                       <p className="guide">
-                        {data.email.issued_at ? '验证码已生成。' : '等待管理员发送。'}
+                        {data.email?.issued_at ? '验证码已生成。' : '等待管理员发送。'}
                       </p>
                     )}
                   </>

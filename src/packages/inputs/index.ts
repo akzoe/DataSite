@@ -1,10 +1,9 @@
-import { parseOperation } from '../catalog/operation.ts'
+import type { Issue } from './lib/values'
+import { parseOperation } from '../operation/index.ts'
 import registry from '../../../shared/inputs.json' with { type: 'json' }
 
 export type InputField = { name: string; type: string; required: boolean }
 type Input = Record<string, unknown>
-export type Issue = { field: string; reason: string }
-
 export function scraperFields(id: string): InputField[] {
   const index = (registry.routes as Record<string, number>)[id]
   if (index !== undefined) return registry.groups[index]

@@ -1,25 +1,38 @@
-import { buildRequest } from './wire.ts'
+import { buildRequest, callHeaders, callTimeoutSeconds, type Method } from './wire.ts'
 export type Language = 'cURL' | 'Python' | 'JavaScript'
-export type Method = 'POST' | 'GET'
 
 function shell(value: string) {
   return "'" + value.replaceAll("'", "'\\''") + "'"
 }
 
 export function requestExample(endpoint: string, method: Method, language: Language, value?: string) {
-  const { post, params } = buildRequest(endpoint, method, value)
+  const { post, params, query } = buildRequest(endpoint, method, value)
+  const headers = Object.entries(callHeaders('KEY', 'NONCE', method))
+  function literalHeaders(indent: string, key: string, nonce: string) {
+    return headers.map(
+      ([name, value]) =>
+        indent +
+        JSON.stringify(name) +
+        ': ' +
+        (value === 'NONCE'
+          ? nonce
+          : value === 'Bearer KEY'
+            ? '"Bearer " + ' + key
+            : JSON.stringify(value)) +
+        ',',
+    )
+  }
   const data = JSON.stringify(params)
   if (language === 'cURL') {
     const command = [
-      'curl -sS --max-time 110 -X ' + method,
+      'curl -sS --max-time ' + callTimeoutSeconds + ' -X ' + method,
       '  ' + shell(endpoint),
-      '  -H "Authorization: Bearer $DATASITE_KEY"',
-      '  -H "Idempotency-Key: $REQUEST_ID"',
+      ...Object.entries(callHeaders('$DATASITE_KEY', '$REQUEST_ID', method)).map(
+        ([name, v]) => '  -H "' + name + ': ' + v + '"',
+      ),
       ...(post
-        ? ['  -H "Content-Type: application/json"', '  --data-raw ' + shell(data)]
-        : value === undefined
-          ? []
-          : ['  -G --data-urlencode ' + shell('value=' + value)]),
+        ? ['  --data-raw ' + shell(data)]
+        : query.map(([k, v]) => '  -G --data-urlencode ' + shell(k + '=' + v))),
     ]
     return [
       ': "${DATASITE_KEY:?Set DATASITE_KEY}"',
@@ -37,24 +50,22 @@ export function requestExample(endpoint: string, method: Method, language: Langu
       'import json, os, sys, uuid',
       'from urllib.request import Request, urlopen',
       'from urllib.error import HTTPError',
-      ...(!post && value !== undefined ? ['from urllib.parse import urlencode'] : []),
+      ...(query.length > 0 ? ['from urllib.parse import urlencode'] : []),
       '',
       'request_id = os.getenv("DATASITE_REQUEST_ID") or str(uuid.uuid4())',
       'print("Idempotency-Key:", request_id, file=sys.stderr)',
       'url = ' + JSON.stringify(endpoint),
-      ...(post || value !== undefined ? ['params = ' + data] : []),
-      ...(!post && value !== undefined ? ['url += "?" + urlencode(params)'] : []),
+      ...(post || query.length > 0 ? ['params = ' + data] : []),
+      ...(query.length > 0 ? ['url += "?" + urlencode(params)'] : []),
       'headers = {',
-      '    "Authorization": "Bearer " + os.environ["DATASITE_KEY"],',
-      '    "Idempotency-Key": request_id,',
-      ...(post ? ['    "Content-Type": "application/json",'] : []),
+      ...literalHeaders('    ', 'os.environ["DATASITE_KEY"]', 'request_id'),
       '}',
       'req = Request(url, headers=headers, method="' + method + '")',
       ...(post
         ? ['req.data = json.dumps(params, ensure_ascii=False, separators=(",", ":")).encode()']
         : []),
       'try:',
-      '    with urlopen(req, timeout=110) as response:',
+      '    with urlopen(req, timeout=' + callTimeoutSeconds + ') as response:',
       '        result = json.load(response)',
       'except HTTPError as exc:',
       '    result = json.load(exc)',
@@ -68,18 +79,16 @@ export function requestExample(endpoint: string, method: Method, language: Langu
     '  const id = process.env.DATASITE_REQUEST_ID || crypto.randomUUID()',
     '  console.error("Idempotency-Key:", id)',
     '  const url = new URL(' + JSON.stringify(endpoint) + ')',
-    ...(!post && value !== undefined
-      ? ['  url.searchParams.set("value", ' + JSON.stringify(value) + ')']
-      : []),
+    ...query.map(
+      ([k, v]) => '  url.searchParams.set(' + JSON.stringify(k) + ', ' + JSON.stringify(v) + ')',
+    ),
     '  const response = await fetch(url, {',
     '    method: "' + method + '",',
     '    headers: {',
-    '      "Authorization": "Bearer " + key,',
-    '      "Idempotency-Key": id,',
-    ...(post ? ['      "Content-Type": "application/json",'] : []),
+    ...literalHeaders('      ', 'key', 'id'),
     '    },',
     ...(post ? ['    body: JSON.stringify(' + data + '),'] : []),
-    '    signal: AbortSignal.timeout(110000)',
+    '    signal: AbortSignal.timeout(' + callTimeoutSeconds * 1000 + ')',
     '  })',
     '  console.log(JSON.stringify(await response.json(), null, 2))',
     '  if (!response.ok) process.exitCode = 1',

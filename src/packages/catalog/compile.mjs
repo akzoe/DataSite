@@ -1,12 +1,12 @@
+import { listings } from './lib/listings.mjs'
 import assert from 'node:assert/strict'
-import { parseOperation } from './operation.ts'
+import { parseOperation } from '../operation/index.ts'
 import { readFileSync, writeFileSync, renameSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 export function compileCatalog(directory, records) {
-  assert.ok(directory.length)
-  assert.equal(new Set(directory.map((r) => r.id)).size, directory.length)
+  listings(directory)
   assert.equal(new Set(records.map((r) => r.id)).size, records.length)
-  for (const { id, name } of directory) assert.ok(id && id !== 'web' && name.trim())
+
   const sources = new Map(records.map((r) => [r.id, r]))
   const inputs = new Map()
   const outputs = new Map()

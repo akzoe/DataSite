@@ -1,3 +1,5 @@
+import { pruneTickets } from '../src/packages/support/server'
+import { mailbox } from '../src/packages/identity/mailbox'
 import { reports } from '../src/packages/reporting/server'
 import { staff } from '../src/packages/staff/server'
 import { account, restore } from '../src/packages/identity/account.server'
@@ -79,11 +81,11 @@ export default {
   fetch: app.fetch,
   async scheduled(_event, env) {
     const result = await recover(env.DB)
-    await env.DB.prepare(
-      'DELETE FROM contact_messages WHERE id IN (SELECT id FROM contact_messages WHERE created_at<=unixepoch()-90*86400 LIMIT 100)',
-    ).run()
+    await pruneTickets(env.DB)
     await env.DB.batch([
-      env.DB.prepare('DELETE FROM email_requests WHERE requested_at<=unixepoch()-7*86400'),
+      env.DB.prepare(
+        `DELETE FROM email_requests WHERE requested_at<=unixepoch()-${mailbox.retentionSeconds}`,
+      ),
       env.DB.prepare('DELETE FROM input_rejections WHERE day<unixepoch()/86400-29'),
     ])
     if (result.released) console.warn(JSON.stringify({ event: 'expired_holds', ...result }))

@@ -5,14 +5,14 @@
 ## 商城与接口
 
 - **找商品**。[App](../src/main.tsx) 按 [route](../src/packages/navigation/index.ts) 打开站点和接口页。[loadMarket](../src/packages/store/client.ts) 合并静态目录与 `/api/storefront`，由 `marketplace` 归组。目录加载失败会清除缓存，允许再试。[catalog](../src/packages/store/server.ts) 还服务 `/api/catalog`。前者单列试用清单和可用状态，后者列出可调用商品。查漏项时对照两条路由和 [available_products](../migrations/0010_market_access.sql)。
-- **改报价或上下架**。[运营路由](../src/packages/operations/server.ts) 管来源、商品和暂停。[目录脚本](../scripts/sponsor.mjs) 切换试用版本。[switch_catalog 与 order_snapshot](../migrations/0013_catalog.sql) 分别在切换和受理时生效。保留同一操作的不同报价路径、各层暂停和历史订单版本。切换与回退按[目录发布步骤](OPERATIONS.md#bright-data)执行。
+- **改报价或上下架**。[运营路由](../src/packages/operations/server.ts) 管来源、商品和暂停。[目录脚本](../scripts/sponsor.mjs) 切换试用版本。[switch_catalog 与 order_snapshot](../migrations/0013_catalog.sql) 分别在切换和受理时生效。商城只公开全站、站点或单品暂停范围，不展示运营原因。保留同一操作的不同报价路径、各层暂停和历史订单版本。切换与回退按[目录发布步骤](OPERATIONS.md#bright-data)执行。
 - **改字段**。[刷新脚本](../scripts/refresh-catalog.mjs) 用运营身份生成 `tmp/directory.json`。[离线编译器](../scripts/compile-contracts.mjs) 再结合外部字段快照生成 [目录](../public/directory.json)、[输入](../shared/inputs.json)和[输出与示例](../src/lib/output-fields.json)。从生成器查差异。交叉检查 [parameterIssue](../src/packages/inputs/index.ts)、[字段说明](../src/packages/inputs/client.ts)、[接口页](../src/pages/Workspace.tsx) 和 [requestExample](../src/packages/requests/examples.ts)。未知字段保留 JSON 输入。无原始快照时不能确认重建一致。
 
 验证用 [catalog](../tests/catalog.test.mjs) 查切换原子性，[market](../tests/market.test.mjs) 查全目录输入与暂停，[examples](../tests/examples.test.mjs) 执行三种语言的 GET 和 POST，[journey](../tests/journey.test.mjs) 和 [backoffice](../tests/backoffice.test.mjs) 查发现、复制和报价切换。
 
 ## 账号与支持
 
-- **登录与恢复**。[access 与 signedIn](../src/packages/identity/server.ts) 管登录密钥和会话。[account 与 restore](../src/packages/identity/account.server.ts) 管恢复、验证申请和密钥轮换。区分会话、恢复密钥和 [issueKey](../src/packages/keys/server.ts) 签发的分币种 API 密钥。核对[确认与失效规则](OPERATIONS.md#访问和密钥)，覆盖确认前中断和旧客户端。
+- **登录与恢复**。[access 与 signedIn](../src/packages/identity/server.ts) 管登录密钥和会话。[account 与 restore](../src/packages/identity/account.server.ts) 管恢复、验证申请和轮换确认。[rotateKey](../src/packages/keys/server.ts) 同批签发新密钥并撤销旧密钥。区分会话、恢复密钥和 [issueKey](../src/packages/keys/server.ts) 签发的分币种 API 密钥。核对[确认与失效规则](OPERATIONS.md#访问和密钥)，覆盖确认前中断和旧客户端。
 - **运营授权**。[staff](../src/packages/staff/server.ts) 写 `operators`。[operatorOnly](../src/packages/identity/server.ts) 将路由映射到[角色表](../src/packages/access/index.ts)。新入口同时测菜单和直接请求，确认其他角色取不到数据。客户暂停由 [setRestriction](../src/packages/access/server.ts) 写入 `call_restrictions`，影响新调用，保留旧回执。
 - **留言与法务**。[Trust](../src/pages/Trust.tsx) 的承诺需与[联系流程](OPERATIONS.md#联系留言)一致。[contact](../src/packages/support/server.ts) 接收访客或登录客户留言，关联订单时检查归属。`inbox` 兼容旧 GET 和分页 POST。`handleContact` 在认领和重开时要求版本号，关闭时可省略。处理动作和审计一起落库。[scheduled](../worker/index.ts) 分批清理过期留言。
 

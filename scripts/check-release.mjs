@@ -1,4 +1,9 @@
-import { verifyVersion, verifyAsset, verifyOffers } from '../src/packages/verification/release.mjs'
+import {
+  verifyStorefront,
+  verifyVersion,
+  verifyAsset,
+  verifyOffers,
+} from '../src/packages/verification/release.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
@@ -41,7 +46,7 @@ const [checks] = query(`SELECT
    (p.published AND (e.parameter IS NOT s.parameter OR e.operation IS NOT s.sponsored_id OR e.title IS NOT p.title OR e.description IS NOT p.description)))) AS drift`)
 assert.deepEqual(checks, { missingVersions: 0, unmapped: 0, foreignKeys: 0, drift: 0 })
 const trialRows = query(
-  `SELECT p.slug,p.trial_id AS directoryId,p.price,p.currency,p.published,p.target,p.enabled,
+  `SELECT p.slug,p.trial_id AS directoryId,p.price,p.currency,p.published,p.target,p.enabled,CASE WHEN p.all_paused THEN 'all' WHEN p.site_paused THEN 'site' WHEN p.item_paused THEN 'product' END AS pause,
       o.contract,o.site,o.title,p.description,o.parameter FROM market_products p JOIN api_operations o ON o.slug=p.slug
       WHERE p.trial_id IS NOT NULL AND p.published=1`,
 )
@@ -79,58 +84,14 @@ const anon = client()
 const health = await anon.get('/api/health')
 assert.equal(health.ready, true)
 const catalog = await anon.get('/api/catalog')
-assert.equal(catalog.currency, null)
-assert.doesNotMatch(JSON.stringify(catalog), /bright[ _-]*data/i)
 await anon.get('/api/ops/inbox', 401)
-assert.deepEqual(catalog.directoryOffer, { currency: 'USD', price: 3, unitsPerCurrency: 1000 })
-assert.equal(catalog.directoryUrl, '/directory.json')
-const listings = JSON.parse(readFileSync(directory + catalog.directoryUrl.slice(1)))
-assert.equal(new Set(listings.map((i) => i.id)).size, listings.length)
-assert.equal(listings.length, release.expected)
-assert.deepEqual(
-  listings.map((i) => i.id),
-  offers.map((i) => i.id),
-)
-assert.equal(catalog.products.length, feeds.length + enabled.length)
-const bySlug = (a, b) => a.slug.localeCompare(b.slug)
-assert.deepEqual(
-  catalog.products
-    .filter((p) => p.directoryId)
-    .map(({ slug, directoryId, price, currency }) => ({ slug, directoryId, price, currency }))
-    .sort(bySlug),
-  enabled
-    .map(({ slug, directoryId, price, currency }) => ({ slug, directoryId, price, currency }))
-    .sort(bySlug),
-)
-assert.deepEqual(
-  catalog.products
-    .filter((p) => !p.directoryId)
-    .map(({ slug, price, currency }) => ({ slug, price, currency }))
-    .sort(bySlug),
-  feeds,
-)
+const listings = JSON.parse(readFileSync(directory + 'directory.json'))
 const storefront = await anon.get('/api/storefront')
-assert.equal(storefront.release, release.version)
-assert.deepEqual(
-  storefront.trials.sort(bySlug),
-  trialRows
-    .map(({ slug, directoryId, price, enabled, contract }) => ({
-      slug,
-      directoryId,
-      price,
-      enabled,
-      contract,
-    }))
-    .sort(bySlug),
+const status = await anon.get('/api/status')
+verifyStorefront(
+  { offers, release, trialRows, enabled, feeds },
+  { catalog, listings, storefront, status },
 )
-assert.deepEqual(
-  storefront.products,
-  catalog.products.filter((p) => !p.directoryId),
-)
-assert.equal((await anon.get('/api/status')).revision, storefront.revision)
-assert.equal(catalog.sponsorship.total, 1000)
-assert.equal(catalog.sponsorship.perAccount, 10)
-assert.ok(catalog.sponsorship.used <= 1000)
 await anon.get('/api/ops', 401)
 await withOperator(async (admin) => {
   const { settings, canActivate } = await admin.get('/api/ops')

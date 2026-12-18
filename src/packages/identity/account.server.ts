@@ -1,10 +1,11 @@
+import { mailbox } from '../identity/mailbox'
 import { Hono } from 'hono'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { Buffer } from 'node:buffer'
 import { z } from 'zod'
-import { body, type Ctx, digest, fail, type Site, sql, token, uuid } from '../http/server'
-import { loginDigest } from './server'
-import { requireEnabled } from '../money/server'
+import { body, type Ctx, digest, fail, type Site, sql, token } from '../http/server'
+import { loginDigest } from './lib/digest.server'
+import { rotateKey } from '../keys/server'
 
 const step = z.union([
   z.literal('prepare'),
@@ -46,7 +47,7 @@ account.get('/account', async (c) => {
     sql(c.env.DB, 'SELECT created_at FROM recovery_keys WHERE user_id=?', me.id),
     sql(
       c.env.DB,
-      'SELECT requested_at,issued_at FROM email_requests WHERE user_id=? AND requested_at>unixepoch()-604800',
+      `SELECT requested_at,issued_at FROM email_requests WHERE user_id=? AND requested_at>unixepoch()-${mailbox.retentionSeconds}`,
       me.id,
     ),
   ])
@@ -126,45 +127,12 @@ export async function restore(c: Ctx) {
 }
 
 account.post('/keys/:id/rotate', async (c) => {
-  const id = z.uuid().parse(c.req.param('id'))
   const { step: state } = await body(c, z.strictObject({ step }))
-  const user = c.var.member.id,
-    db = c.env.DB
-  const active = `FROM api_keys WHERE id=? AND user_id=? AND revoked_at IS NULL AND
-    (currency='TST' OR EXISTS(SELECT 1 FROM settings WHERE currency=api_keys.currency AND active=1))`
-  const currency = await sql(db, 'SELECT currency ' + active, id, user).first<string>('currency')
-  if (!currency) fail(409, 'configuration_changed')
-  requireEnabled(c.env, 'rotate', currency)
-  const next = prepare(
-    c,
-    'rotate:' + user + ':' + id,
-    currency === 'TST' ? 'ds_test_' : 'ds_live_',
-    state,
-  )
-  if (state === 'prepare') return c.json(next)
-  const replacement = uuid()
-  const [saved] = await db.batch([
-    sql(
-      db,
-      `INSERT INTO api_keys(id,user_id,label,prefix,digest,currency)
-      SELECT ?,user_id,label,?,?,currency ${active} RETURNING id`,
-      replacement,
-      next.key.slice(0, 14),
-      digest(next.key),
-      id,
-      user,
-    ),
-    sql(
-      db,
-      'UPDATE api_keys SET revoked_at=unixepoch() WHERE id=? AND user_id=? AND changes()=1',
-      id,
-      user,
-    ),
-  ])
-  if (!saved.results.length) fail(409, 'configuration_changed')
-  return c.json({ id: replacement })
+  return rotateKey(c, (action, prefix) => ({
+    confirmed: state !== 'prepare',
+    next: prepare(c, action, prefix, state),
+  }))
 })
-
 account.post('/email/request', requestMailbox)
 account.post('/email/confirm', verifyMailbox)
 export async function requestMailbox(c: Ctx) {
@@ -173,7 +141,7 @@ export async function requestMailbox(c: Ctx) {
     `INSERT INTO email_requests(user_id)
     SELECT id FROM user WHERE id=? AND email_verified=0
     ON CONFLICT(user_id) DO UPDATE SET digest=NULL,requested_at=unixepoch(),issued_at=NULL
-    WHERE requested_at<=unixepoch()-1800 RETURNING user_id`,
+    WHERE requested_at<=unixepoch()-${mailbox.validSeconds} RETURNING user_id`,
     c.var.member.id,
   ).first()
   if (!result) fail(409, 'verification_pending')
@@ -186,7 +154,7 @@ export async function verifyMailbox(c: Ctx) {
     sql(
       c.env.DB,
       `UPDATE user SET email_verified=1,updated_at=? WHERE id=? AND email_verified=0
-      AND EXISTS(SELECT 1 FROM email_requests WHERE user_id=? AND digest=? AND issued_at>unixepoch()-1800)
+      AND EXISTS(SELECT 1 FROM email_requests WHERE user_id=? AND digest=? AND issued_at>unixepoch()-${mailbox.validSeconds})
       RETURNING id`,
       Date.now(),
       user,

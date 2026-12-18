@@ -1,4 +1,5 @@
-import { quotaInfo } from '@/packages/trials/client'
+import { sponsored, offerStatus, quotaInfo } from '@/packages/trials/client'
+import { siteUrl, categories, shopLink, type Route } from '@/packages/navigation/index'
 import { searchMarket, matches } from '@/packages/store/search'
 import { useState } from 'react'
 import {
@@ -15,18 +16,9 @@ import {
   Check,
 } from 'lucide-react'
 import { Empty, Field, Title } from '@/components/shared'
-import { categories, shopLink, type Route } from '@/packages/navigation/index'
-import {
-  groupBy,
-  siteUrl,
-  sponsored,
-  type Actions,
-  type Market,
-  type Operation,
-  type Group,
-} from '@/packages/store/client'
+import { groupBy, type Actions, type Market, type Operation, type Group } from '@/packages/store/client'
 import { amount } from '@/packages/money/index'
-import { str } from '@/packages/http/client'
+import { str } from '@/packages/presentation/index'
 
 export function ProductSearch({ current, market }: { current: Route; market?: Market }) {
   return (
@@ -128,11 +120,7 @@ function Card({ group, actions, quick }: { group: Group; actions: Actions; quick
           .join(' / ')
   const paused = p.unavailable
   const limited = sponsored(p) && quotaInfo(actions).exhausted
-  const badge = paused
-    ? p.slug
-      ? '已暂停'
-      : '仅展示'
-    : limited || (multi ? active.length + ' 个可用接口' : '')
+  const badge = offerStatus(p) || limited || (multi ? active.length + ' 个可用接口' : '')
   return (
     <article className="vbg-custom-product relative flex min-w-0 flex-col wrap-anywhere">
       <div className="flex items-center justify-between gap-3 text-xs text-muted">
@@ -407,7 +395,7 @@ export function OperationList({ site, active }: { site: Group; active?: Operatio
                 >
                   {tool ? op.title : op.method}
                   {op.offers.length > 1 && ' · ' + op.offers.length + ' 种报价'}
-                  {op.product.unavailable && (op.product.slug ? ' · 已暂停' : ' · 仅展示')}
+                  {op.product.unavailable && ' · ' + offerStatus(op.product)}
                   {!active && <ArrowRight className="size-4 shrink-0" />}
                 </a>
               ))}

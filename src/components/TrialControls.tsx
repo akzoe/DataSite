@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, describe, str } from '@/packages/http/client'
+import { str } from '@/packages/presentation/index'
+import { api, describe } from '@/packages/http/client'
 import { sponsorship } from '../packages/trials/index'
 import { Empty, Feedback, Field, Form, Modal, Panel, Table } from './shared'
 

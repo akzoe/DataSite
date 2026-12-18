@@ -1,8 +1,9 @@
+import { survey } from './lib/offers.ts'
 import { prelaunch } from '../money/server'
 import { z } from 'zod'
 import { body, type Ctx, fail, label, sql } from '../http/server'
 
-const offer = z.enum(['usd-cent-1000-v1', 'directory-usd-3-v1'])
+const offer = z.enum([survey.trial, survey.directory])
 const account = z.string().min(1).max(128)
 const input = z.union([
   z.strictObject({ offer, account }),
@@ -20,7 +21,7 @@ export async function feedback(c: Ctx) {
   const db = c.env.DB
   const id = c.var.member.id
   if (id !== data.account) fail(409, 'feedback_changed')
-  const kind = data.offer === 'directory-usd-3-v1' ? 'directory' : 'trial'
+  const kind = data.offer === survey.directory ? 'directory' : 'trial'
   const eligible = `SELECT user_id FROM ${kind}_eligible WHERE user_id=? AND (SELECT active FROM settings)=0`
   const write =
     'choice' in data
@@ -79,4 +80,15 @@ export async function recordInterest(c: Ctx) {
 
 export async function readDemand(c: Ctx) {
   return c.json((await c.env.DB.prepare('SELECT * FROM offer_demand ORDER BY price').all()).results)
+}
+
+export const surveyEligibility = `EXISTS(SELECT 1 FROM directory_eligible WHERE user_id=?1) AS directory_eligible,
+      EXISTS(SELECT 1 FROM trial_audience a, directory_window w WHERE user_id=?1 AND cohort='unverified' AND unixepoch()>=w.starts AND unixepoch()<w.ends) AS observing,
+      EXISTS(SELECT 1 FROM trial_eligible WHERE user_id=?1) AS eligible`
+export function surveyFlags(row: Record<string, unknown> | undefined, collecting: boolean) {
+  return {
+    trialFeedback: collecting && row?.eligible === 1,
+    directoryFeedback: collecting && row?.directory_eligible === 1,
+    observing: collecting && row?.observing === 1,
+  }
 }

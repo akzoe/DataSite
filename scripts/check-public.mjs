@@ -1,4 +1,4 @@
-import { parseOperation } from '../src/packages/catalog/operation.ts'
+import { parseOperation } from '../src/packages/operation/index.ts'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

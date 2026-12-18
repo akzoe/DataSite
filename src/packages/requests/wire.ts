@@ -1,10 +1,22 @@
-type Method = 'GET' | 'POST'
+export type Method = 'GET' | 'POST'
 export function buildRequest(endpoint: string, method: Method, value?: string) {
   const post = method === 'POST'
-  const body = value === undefined ? {} : { value }
-  const query = post || value === undefined ? '' : '?' + new URLSearchParams({ value })
-  return { post, url: endpoint + query, params: body, body: post ? body : undefined }
+  const body: Record<string, string> = value === undefined ? {} : { value }
+  const query = post ? [] : Object.entries(body)
+  return {
+    post,
+    url: endpoint + (query.length ? '?' + new URLSearchParams(query) : ''),
+    params: body,
+    body: post ? body : undefined,
+    query,
+  }
 }
-export function callHeaders(key: string, nonce: string) {
-  return { Authorization: 'Bearer ' + key, 'Idempotency-Key': nonce }
+export function callHeaders(key: string, nonce: string, method: Method = 'GET') {
+  return {
+    Authorization: 'Bearer ' + key,
+    'Idempotency-Key': nonce,
+    ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
+  }
 }
+
+export const callTimeoutSeconds = 110

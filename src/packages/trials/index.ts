@@ -1,4 +1,4 @@
-import { parseOperation } from '../catalog/operation.ts'
+import { parseOperation } from '../operation/index.ts'
 export const sponsorship = { total: 1000, perAccount: 10, points: 1 } as const
 
 const tools: Record<string, string> = {

@@ -1,6 +1,7 @@
 import { cardPending } from '../money/index'
 import { z } from 'zod'
-import { body, type Ctx, currency, fail, fiat, label, money, sql } from '../http/server'
+import { currency, fiat, money } from '../money/validation.server'
+import { body, type Ctx, fail, label, sql } from '../http/server'
 import { audit } from '../audit/server'
 import { requireEnabled } from '../money/server'
 

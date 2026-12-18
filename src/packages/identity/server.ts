@@ -10,12 +10,7 @@ import { type Ctx, type Site, body, fail, label, sql, token } from '../http/serv
 import { canAccessRoute, type Role } from '../access/index'
 import * as schema from './lib/schema.server'
 
-export function loginDigest(c: Ctx, key: string) {
-  return createHmac('sha256', c.env.AUTH_SECRET)
-    .update('access/v1:' + key)
-    .digest()
-}
-
+import { loginDigest } from './lib/digest.server'
 function auth(c: Ctx) {
   const origin = new URL(c.req.url).origin
   const secret = c.env.AUTH_SECRET

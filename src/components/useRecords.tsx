@@ -3,10 +3,10 @@ import { api, describe } from '@/packages/http/client'
 import { Feedback } from './shared'
 
 // Pair each result with its filters. Never render an earlier page under a new query or column layout.
-export function useRecords<T>(path: string, body?: object) {
+export function useRecords<T>(path: string | (() => Promise<T>), body?: object) {
   const [version, change] = useState(0)
   const [result, set] = useState<{
-    path: string
+    path: typeof path
     body?: object
     version: number
     data?: T
@@ -14,7 +14,8 @@ export function useRecords<T>(path: string, body?: object) {
   }>()
   useEffect(() => {
     let active = true
-    api<T>(path, body).then(
+    const request = typeof path === 'string' ? api<T>(path, body) : path()
+    request.then(
       (data) => {
         if (active) set({ path, body, version, data })
       },

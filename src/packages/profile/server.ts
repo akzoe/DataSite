@@ -1,10 +1,10 @@
+import { surveyEligibility, surveyFlags, feedback, recordInterest } from '../demand/server'
 import { statement } from '../reporting/server'
-import { history, historyPage, orders, orderDetail, savedResult, transactions } from '../orders/server'
+import { historyPage } from '../pagination/server'
+import { history, orders, orderDetail, savedResult, transactions } from '../orders/server'
 import { Hono } from 'hono'
-import { feedback } from '../demand/server'
 import { type Site, sql } from '../http/server'
 import { liveEnabled, prelaunch } from '../money/server'
-import { recordInterest } from '../demand/server'
 import { issueKey, revokeKey } from '../keys/server'
 import { claimTrial, requestDeposit } from '../deposits/server'
 
@@ -26,9 +26,7 @@ customers.get('/', async (c) => {
     mine(`SELECT EXISTS(SELECT 1 FROM payments p WHERE p.user_id=?1 AND p.nonce='TRIAL') AS claimed,
       EXISTS(SELECT 1 FROM call_restrictions WHERE user_id=?1) AS restricted,
       (SELECT count(*) FROM calls WHERE sponsored=1 AND user_id=?1) AS used,
-      EXISTS(SELECT 1 FROM directory_eligible WHERE user_id=?1) AS directory_eligible,
-      EXISTS(SELECT 1 FROM trial_audience a, directory_window w WHERE user_id=?1 AND cohort='unverified' AND unixepoch()>=w.starts AND unixepoch()<w.ends) AS observing,
-      EXISTS(SELECT 1 FROM trial_eligible WHERE user_id=?1) AS eligible,
+      ${surveyEligibility},
       EXISTS(SELECT 1 FROM operators WHERE role IN ('admin','finance') AND user_id<>?1) AS reviewer`),
   ])
   const collecting = prelaunch(c.env) && !settings.results.length
@@ -53,9 +51,7 @@ customers.get('/', async (c) => {
     sponsoredUsed: trial.results[0]?.used,
     restricted: trial.results[0]?.restricted === 1,
     trialClaimed: trial.results[0]?.claimed === 1,
-    trialFeedback: collecting && trial.results[0]?.eligible === 1,
-    directoryFeedback: collecting && trial.results[0]?.directory_eligible === 1,
-    observing: collecting && trial.results[0]?.observing === 1,
+    ...surveyFlags(trial.results[0], collecting),
     settings: liveEnabled(c.env) ? (settings.results[0] ?? null) : null,
   })
 })

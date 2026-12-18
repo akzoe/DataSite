@@ -1,9 +1,9 @@
+import { formValues, type Issue } from './lib/values'
 import { useEffect, useState } from 'react'
-import { describe } from '../http/client'
-import { formValues } from './draft'
-import { scraperFields, type InputField, type Issue } from './index'
+import { describe, api } from '../http/client'
+import { scraperFields, type InputField } from './index'
 import { type Operation, pilots } from '../store/client'
-import { api, messages } from '../http/client'
+import { messages } from '../presentation/messages'
 import fieldUrl from '../../lib/output-fields.json?url'
 
 export type Values = Record<string, string>

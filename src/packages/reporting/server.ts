@@ -1,7 +1,10 @@
+import { periodPattern } from './period'
+import { maxMicros } from '../money/index'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { body, currency, fail, label, sql, type Ctx, type Site } from '../http/server'
-import { cursor, historyPage } from '../orders/server'
+import { currency } from '../money/validation.server'
+import { body, fail, label, sql, type Ctx, type Site } from '../http/server'
+import { cursor, historyPage } from '../pagination/server'
 import { listCustomers, setRestriction } from '../access/server'
 import { readAudit } from '../audit/read.server'
 import { readDemand } from '../demand/server'
@@ -10,7 +13,7 @@ const searchPage = z.strictObject({
   query: z.string().trim().max(200).default(''),
   after: cursor.optional(),
 })
-const month = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/)
+const month = z.string().regex(periodPattern)
 function range(value: string) {
   const date = new Date(value + '-01T00:00:00Z')
   const start = date.getTime() / 1000
@@ -131,7 +134,7 @@ export async function recordCost(c: Ctx) {
     z.strictObject({
       id: label(96),
       revision: z.int().nonnegative(),
-      micros: z.int().min(0).max(10000000000),
+      micros: z.int().min(0).max(maxMicros),
       evidence: label(96).regex(/^[a-zA-Z0-9._:/-]{3,96}$/),
       reason: label(160),
     }),

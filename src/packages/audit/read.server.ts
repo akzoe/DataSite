@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { body, sql, type Ctx } from '../http/server'
-import { cursor, historyPage } from '../orders/server'
+import { cursor, historyPage } from '../pagination/server'
 
 const searchPage = z.strictObject({
   query: z.string().trim().max(200).default(''),

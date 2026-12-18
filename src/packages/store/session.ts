@@ -1,7 +1,10 @@
+import type { Product, DirectoryItem } from './models'
+import { directoryOffer } from '../money/index'
+import { describeItem } from '../trials/index'
 import { api, describe, ServerError } from '../http/client'
 import { type Status } from '../store/models'
 import { type Profile } from '../profile/model'
-import { loadMarket, type Market } from './client'
+import { marketplace, type Market } from './client'
 export function requiresCatalog(page: string) {
   return ['catalog', 'home', 'sites', 'apis', 'docs'].includes(page)
 }
@@ -45,4 +48,49 @@ export function createStorefront(load = loadMarket, request = api) {
       }
     },
   }
+}
+
+type Catalog = Status & {
+  products: Product[]
+  release: string | null
+  trials: {
+    slug: string
+    contract: string
+    directoryId: string
+    price: number
+    enabled: number
+    pause?: Product['pause']
+  }[]
+}
+let directory: Promise<DirectoryItem[]> | undefined
+async function loadMarket() {
+  const [catalog, entries] = await Promise.all([
+    api<Catalog>('/api/storefront'),
+    (directory ??= api<DirectoryItem[]>('/directory.json').catch((e) => {
+      directory = undefined
+      throw e
+    })),
+  ])
+  const offers = new Map(catalog.trials.map((p) => [p.directoryId, p]))
+  const live = new Set(catalog.products.map((p) => p.directoryId))
+  const products: Product[] = [...catalog.products]
+  for (const { id, name, parameter } of entries) {
+    const trial = offers.get(id)
+    if (!trial && (catalog.release || live.has(id))) continue
+    const meta = describeItem(id, name, parameter)
+    products.push({
+      ...meta,
+      contract: trial?.contract,
+      slug: trial?.slug ?? '',
+      directoryId: id,
+      price: trial?.price ?? directoryOffer.price,
+      currency: trial ? 'TST' : directoryOffer.currency,
+      parameter,
+      field: 'result',
+      attribution: meta.source,
+      unavailable: !trial?.enabled,
+      pause: trial?.pause,
+    })
+  }
+  return { catalog, market: marketplace(products) }
 }

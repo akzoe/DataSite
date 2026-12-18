@@ -1,8 +1,10 @@
+import { recoveryAudit } from '../audit/server'
 import { type Ctx, sql } from '../http/server'
 import { reserveCall } from './lib/reserve.server'
 import { finishCall } from './lib/finish.server'
 import { reply } from './lib/receipt.server'
-import { reservationSeconds, retentionSeconds } from './retention'
+import { reservationSeconds } from './lib/window'
+import { retentionSeconds } from './retention'
 export async function consume(c: Ctx) {
   const outcome = await reserveCall(c)
   if (outcome.kind === 'replay') return reply(c, outcome.record, true)
@@ -29,18 +31,7 @@ export async function recover(db: D1Database, operatorId?: string) {
     sql(db, `DELETE FROM session WHERE id IN (${expiredSessions}) RETURNING id`, now),
   ]
   if (operatorId) {
-    statements.unshift(
-      sql(
-        db,
-        `INSERT INTO audit(user_id,action,subject,details)
-      VALUES(?2,'recovery','calls',json_object(
-        'released',(SELECT count(*) FROM (${holds})),
-        'pruned',(SELECT count(*) FROM (${results})),
-        'sessions',(SELECT count(*) FROM (${expiredSessions}))))`,
-        now,
-        operatorId,
-      ),
-    )
+    statements.unshift(recoveryAudit(db, operatorId, now, { holds, results, sessions: expiredSessions }))
   }
   const [expired, pruned, sessions] = (await db.batch(statements)).slice(-3)
   return {

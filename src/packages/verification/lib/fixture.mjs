@@ -1,4 +1,5 @@
-import { migrateD1 } from '../database.mjs'
+import { source } from './schema.mjs'
+import { migrations } from '../database.mjs'
 
 import { Miniflare, Response as WorkerResponse } from 'miniflare'
 import { randomBytes } from 'node:crypto'
@@ -106,4 +107,13 @@ export async function openFixture(
       .bind(...args)
       .run()
   return { mf, db, observed, url, first, exec }
+}
+
+async function migrateD1(db) {
+  for (const name of migrations()) {
+    const statements = source(name)
+      .trim()
+      .split(/;\s*\n(?=ALTER TABLE |CREATE |INSERT INTO )/)
+    await db.batch(statements.map((s) => db.prepare(s)))
+  }
 }

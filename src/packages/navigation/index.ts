@@ -1,4 +1,4 @@
-import { parseOperation } from '../catalog/operation.ts'
+import { parseOperation } from '../operation/index.ts'
 export const categories = [
   { path: 'catalog', label: '全部商品' },
   { path: 'catalog/available', label: '可调用 API' },
@@ -91,4 +91,8 @@ export function shopLink(path: string, query = '', page = 1, item?: string) {
 
 export function orderUrl(id: string, operator = false) {
   return '/#' + (operator ? 'ops' : 'dashboard') + '/orders/' + encodeURIComponent(id)
+}
+
+export function siteUrl(key: string) {
+  return '/sites/' + encodeURIComponent(key)
 }

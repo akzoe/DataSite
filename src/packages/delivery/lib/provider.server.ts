@@ -1,4 +1,4 @@
-import { parseOperation } from '../../catalog/operation.ts'
+import { parseOperation } from '../../operation/index.ts'
 import { parseObject } from '../../inputs/index'
 import { fail, readBounded } from '../../http/server'
 

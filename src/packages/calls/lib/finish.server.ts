@@ -1,7 +1,7 @@
 import { scale } from '../../money/index'
 import { Problem, type Ctx, type Dispatch, fail, sql } from '../../http/server'
 import { receipts } from '../../vault/server'
-import { reservationSeconds } from '../retention'
+import { reservationSeconds } from './window'
 import type { Reservation } from './reserve.server'
 import type { Order } from './receipt.server'
 export async function finishCall(c: Ctx, reservation: Reservation) {

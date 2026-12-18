@@ -1,12 +1,14 @@
+import { costInput, usdCost } from '@/packages/money/index'
+import { submitCost, thisMonth } from '@/packages/reporting/client'
 import { type Event, changes, actions } from '@/packages/audit/client'
 import { useState, type ReactNode } from 'react'
-import { api, str, when } from '@/packages/http/client'
+import { str, when } from '@/packages/presentation/index'
+import { api } from '@/packages/http/client'
 import { type Page } from '@/packages/orders/models'
 import { orderUrl } from '@/packages/navigation/index'
 import { Empty, Field, Form, Modal, Panel, State, Table } from './shared'
 import { useRecords } from './useRecords'
-import { usdCost } from '@/packages/money/index'
-import { Month, thisMonth } from './Statement'
+import { Month } from './Statement'
 import { Paged } from '@/pages/Orders'
 
 function Search({
@@ -229,17 +231,7 @@ export function Costs() {
           <Form
             caption="确认记录"
             submit={async (f) => {
-              const match = /^(0|[1-9]\d{0,4})(?:\.(\d{1,6}))?$/.exec(str(f, 'amount'))
-              if (!match || Number(match[0]) > 10000)
-                throw new Error('请输入 0 到 10000 USD，最多六位小数。')
-              const micros = Number(match[1]) * 1000000 + Number((match[2] ?? '').padEnd(6, '0'))
-              await api(path + '/record', {
-                id: selected.id,
-                revision: selected.revision ?? 0,
-                micros,
-                evidence: str(f, 'evidence'),
-                reason: str(f, 'reason'),
-              })
+              await submitCost(selected, f)
               select(undefined)
               reload()
             }}
@@ -249,9 +241,7 @@ export function Costs() {
               title="成本（USD）"
               inputMode="decimal"
               name="amount"
-              defaultValue={
-                selected.usd_micros === null ? '' : (selected.usd_micros / 1000000).toFixed(6)
-              }
+              defaultValue={costInput(selected.usd_micros)}
             />
             <Field
               title="账单行号"

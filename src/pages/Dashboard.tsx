@@ -1,3 +1,4 @@
+import { issueKey, revokeKey } from '@/packages/keys/client'
 import { quotaInfo } from '@/packages/trials/client'
 import { Statement } from '@/components/Statement'
 import { Account, Rotate } from '@/components/Account'
@@ -20,10 +21,11 @@ import {
   Table,
   Title,
 } from '@/components/shared'
-import { amount, currencyName, minor, units } from '@/packages/money/index'
-import { api, str, when } from '@/packages/http/client'
+import { amount, currencyName, units } from '@/packages/money/index'
+import { str, when } from '@/packages/presentation/index'
+import { api } from '@/packages/http/client'
 import { type Credential } from '@/packages/keys/model'
-import { type Deposit } from '@/packages/deposits/model'
+import { beginDeposit } from '@/packages/deposits/client'
 import { type Profile } from '@/packages/profile/model'
 
 export function Dashboard({
@@ -45,7 +47,7 @@ export function Dashboard({
   const paymentsTab = () => {
     location.hash = 'dashboard/payments'
   }
-  const id = useRef('')
+  const deposit = useRef<ReturnType<typeof beginDeposit> | null>(null)
   const { member, wallets, keys, payments, calls, ledger, settings } = profile
   const currencies = units(settings?.currency)
   for (const wallet of wallets)
@@ -56,24 +58,14 @@ export function Dashboard({
     await refresh()
   }
   function startDeposit() {
-    id.current = crypto.randomUUID()
+    deposit.current = beginDeposit(settings)
     set(settings ? 'deposit' : 'test-credit')
   }
   async function apply(form: FormData) {
-    const result = await api<Pick<Deposit, 'id' | 'state'>>('/api/me/payments', {
-      currency: settings?.currency ?? 'TST',
-      amount: minor(str(form, 'amount'), settings?.currency ?? 'TST', 'payment'),
-      nonce: id.current,
-      instructions: settings?.instructions,
-    })
+    if (!deposit.current) throw new Error('请重新打开申请表。')
+    const message = await deposit.current(str(form, 'amount'))
     paymentsTab()
-    if (result.state === 'approved') return done('这笔申请已入账，请勿重复转账。')
-    if (result.state === 'rejected') return done('这笔申请已驳回，请勿转账。请在下方核对原因。')
-    await done(
-      settings
-        ? '申请已提交。请核对当前转账说明和申请编号，已转账请勿重复操作。编号 ' + result.id
-        : '测试点申请已提交，等待审核。',
-    )
+    await done(message)
   }
   const canClaim = !profile.trialClaimed
   const trial = quotaInfo({ profile, quota })
@@ -335,10 +327,7 @@ export function Dashboard({
           <Form
             caption="生成密钥"
             submit={async (form) => {
-              const result = await api<{ key: string }>('/api/me/keys', {
-                label: str(form, 'label'),
-                currency: str(form, 'currency'),
-              })
+              const result = await issueKey(str(form, 'label'), str(form, 'currency'))
               setSecret(result.key)
               set(null)
               await refresh()
@@ -377,7 +366,7 @@ export function Dashboard({
             caption="确认撤销"
             destructive
             submit={async () => {
-              await api('/api/me/keys/' + modal.id, undefined, 'DELETE')
+              await revokeKey(modal.id)
               await done('密钥已撤销。')
             }}
             secondary={

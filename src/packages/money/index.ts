@@ -1,3 +1,16 @@
+export const currencies = ['HKD', 'USD', 'CNY', 'EUR', 'GBP', 'SGD'] as const
+export const maxUnits = 10_000_000
+export const validPayment = (units: number, unit: string) => unit !== 'USD' || units % 10 === 0
+export const maxMicros = 10_000_000_000
+export function parseCost(text: string) {
+  const match = /^(0|[1-9]\d{0,4})(?:\.(\d{1,6}))?$/.exec(text.trim())
+  const value = match ? Number(match[1]) * 1_000_000 + Number((match[2] ?? '').padEnd(6, '0')) : NaN
+  if (!Number.isSafeInteger(value) || value > maxMicros)
+    throw new Error('请输入 0 到 10000 USD，最多六位小数。')
+  return value
+}
+export const costInput = (n: number | null) => (n === null ? '' : (n / 1_000_000).toFixed(6))
+
 // USD API calls can cost fractions of a cent. Store only integer ledger units.
 const precision = (currency: string) => (currency === 'USD' ? 3 : 2)
 export const scale = (currency: string) => 10 ** precision(currency)
@@ -15,14 +28,13 @@ export function minor(value: string, currency: string, kind: 'price' | 'payment'
   if (!match || (match[2]?.length ?? 0) > digits)
     throw new Error('请输入正数，最多保留' + digits + '位小数。')
   const n = Number(match[1]) * scale(currency) + Number((match[2] ?? '').padEnd(digits, '0'))
-  if (n < 1 || n > 10_000_000)
-    throw new Error('金额必须大于零，且不能超过 ' + amount(10_000_000, currency) + '。')
-  if (kind === 'payment' && currency === 'USD' && n % 10 !== 0)
-    throw new Error('美元充值金额必须为整美分。')
+  if (n < 1 || n > maxUnits)
+    throw new Error('金额必须大于零，且不能超过 ' + amount(maxUnits, currency) + '。')
+  if (kind === 'payment' && !validPayment(n, currency)) throw new Error('美元充值金额必须为整美分。')
   return n
 }
 
 export const units = (currency?: string | null) => (currency ? ['TST', currency] : ['TST'])
 export const currencyName = (v: string) => (v === 'TST' ? '测试点' : v)
 
-export const usdCost = (micros: number) => (micros / 1000000).toFixed(6) + ' USD'
+export const usdCost = (micros: number) => costInput(micros) + ' USD'

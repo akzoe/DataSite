@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import { topics } from '../packages/support/topics'
 import { Field, Form } from '@/components/shared'
-import { str } from '@/packages/http/client'
+import { str } from '@/packages/presentation/index'
 
 export const pages = [
   {

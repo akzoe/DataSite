@@ -4,11 +4,6 @@ export type Status = {
   sessionPresent: boolean
   sponsorship: { total: number; perAccount: number; used: number }
 }
-export type Catalog = Status & {
-  products: Product[]
-  release: string | null
-  trials: { slug: string; contract: string; directoryId: string; price: number; enabled: number }[]
-}
 export type Product = {
   slug: string
   title: string
@@ -23,6 +18,7 @@ export type Product = {
   official?: string | null
   contract?: string
   published?: number
+  pause?: 'site' | 'product' | 'all' | null
   unavailable?: boolean
 }
 export type DirectoryItem = { id: string; name: string; parameter: string | null }

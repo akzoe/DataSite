@@ -1,3 +1,5 @@
+import { survey } from './lib/offers.ts'
+export const publicOffer = survey.trial
 export const demandSql = `WITH usage AS (
   SELECT user_id, count(*) successes, count(DISTINCT slug) products,
     min(finished_at) first_at, max(finished_at) last_at

@@ -18,9 +18,6 @@ export type Ctx = Context<Site>
 export const uuid = () => crypto.randomUUID()
 export const token = (prefix: string) => prefix + randomBytes(32).toString('base64url')
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex')
-export const money = z.number().int().min(1).max(10000000)
-export const fiat = z.enum(['HKD', 'USD', 'CNY', 'EUR', 'GBP', 'SGD'])
-export const currency = z.union([z.literal('TST'), fiat])
 export const slug = z.string().regex(/^[a-z][a-z0-9-]{1,47}$/)
 export const nonce = z.string().regex(/^[a-zA-Z0-9._:-]{8,96}$/)
 export const label = (n: number) =>

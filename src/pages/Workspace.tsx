@@ -1,12 +1,14 @@
-import { quotaInfo } from '@/packages/trials/client'
+import { sponsored, offerStatus, quotaInfo } from '@/packages/trials/client'
+import { siteUrl } from '@/packages/navigation/index'
 import { prepareInput, toggleDraft } from '@/packages/inputs/draft'
 import { useState } from 'react'
 import { ChevronRight, FileCode2, Terminal } from 'lucide-react'
 import { CopyValue, Field } from '@/components/shared'
 import { Console } from '@/components/Console'
 import { amount } from '@/packages/money/index'
-import { siteUrl, sponsored, type Actions, type Market, type Operation } from '@/packages/store/client'
-import { requestExample, type Language, type Method } from '@/packages/requests/examples'
+import { type Actions, type Market, type Operation } from '@/packages/store/client'
+import type { Method } from '@/packages/requests/wire'
+import { requestExample, type Language } from '@/packages/requests/examples'
 import {
   useContract,
   descriptions,
@@ -335,7 +337,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
   function flip() {
     const next = toggleDraft(spec.fields, values, json)
     if (!next) {
-      warn('请保留 JSON 模式，或先移除未列入表单的字段。')
+      warn('转为表单会改变输入。请保留 JSON 模式，或核对字段、类型和顺序。')
       return
     }
     warn('')
@@ -399,11 +401,7 @@ function Workbench({ op, market, spec, ...actions }: Props & { spec: Contract })
         </div>
         <div className="space-y-1 text-sm leading-6">
           <p className="font-medium text-ink">
-            {p.unavailable
-              ? p.slug
-                ? '已暂停'
-                : '暂未开放调用'
-              : '成功扣 ' + amount(p.price, p.currency)}
+            {offerStatus(p, 'detail') || '成功扣 ' + amount(p.price, p.currency)}
           </p>
           {sponsored(p) && (
             <p>

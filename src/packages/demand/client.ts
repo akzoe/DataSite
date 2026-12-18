@@ -1,3 +1,4 @@
+import { survey } from './lib/offers.ts'
 import { useEffect, useRef } from 'react'
 import type { Profile } from '../profile/model'
 import type { Product } from '../store/models'
@@ -19,7 +20,7 @@ export function answerOffer(
 ) {
   return api<Saved>('/api/me/trial-feedback', {
     account,
-    offer: directory ? 'directory-usd-3-v1' : 'usd-cent-1000-v1',
+    offer: directory ? survey.directory : survey.trial,
     ...(value === undefined ? {} : { choice: value, revision: saved?.revision }),
   })
 }

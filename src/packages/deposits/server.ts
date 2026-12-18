@@ -1,5 +1,7 @@
+import { validPayment } from '../money/index'
 import { z } from 'zod'
-import { body, type Ctx, currency, fail, money, nonce, sql, uuid } from '../http/server'
+import { currency, money } from '../money/validation.server'
+import { body, type Ctx, fail, nonce, sql, uuid } from '../http/server'
 import { requireEnabled } from '../money/server'
 
 export async function claimTrial(c: Ctx) {
@@ -30,7 +32,7 @@ export async function requestDeposit(c: Ctx) {
     c,
     z.strictObject({ currency, amount: money, nonce, instructions: z.string().max(800).optional() }),
   )
-  if (form.currency === 'USD' && form.amount % 10 !== 0) fail(400, 'invalid_input')
+  if (!validPayment(form.amount, form.currency)) fail(400, 'invalid_input')
   requireEnabled(c.env, 'deposit', form.currency)
   const { id: uid } = c.var.member,
     db = c.env.DB

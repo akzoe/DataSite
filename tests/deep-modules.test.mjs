@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path'
 import 'tsx/esm'
 import { withOperator } from '../scripts/remote.mjs'
 import { compileCatalog, writeCatalog } from '../src/packages/catalog/compile.mjs'
-import { planRelease, offers, verifyTrials } from '../src/packages/catalog/release.mjs'
+import { applyRelease, planRelease, offers, verifyTrials } from '../src/packages/catalog/release.mjs'
 import { verifyVersion, verifyAsset } from '../src/packages/verification/release.mjs'
 import { settlements } from '../src/packages/ledger/credits.mjs'
 import { receipts, credentials, messages } from '../src/packages/vault/server.ts'
@@ -51,7 +51,7 @@ test('lost reply, rate limit, cleared storage and replay keep one isolated nonce
     if (sent.length === 1) throw Error('offline')
     if (sent.length === 2) throw new ServerError('limited', 429, undefined, { attempts: 0 })
     receive(new Headers({ 'Idempotency-Replayed': 'true' }))
-    return { requestId: 'order', charged: 3, currency: 'USD' }
+    return { requestId: 'order', charged: 3, currency: 'USD', product: 'b', data: {} }
   }
   const run = (s) => s.submitCall('GET', 'secret', 'private')
   const { info, pending } = await run(callSession('a', 'b', storage, send))
@@ -233,4 +233,57 @@ test('audit presentation uses known fields and keeps zero cost distinct from mis
   const details = JSON.stringify({ from: null, to: 0, secret: 'omit' })
   assert.equal(actions[action], '上游成本')
   assert.equal(changes({ action, details }), '未记录 → 0.000000 USD')
+})
+
+test('ambiguous 200 replies never confirm payment or discard the retry number', async () => {
+  let saved = null
+  const storage = () => ({
+    getItem: () => saved,
+    setItem: (_, v) => (saved = v),
+    removeItem: () => (saved = null),
+  })
+  const complete = { requestId: 'order', product: 'abc', currency: 'USD', charged: 3, data: {} }
+  for (const invalid of [
+    {},
+    null,
+    { ...complete, charged: -1 },
+    { ...complete, unitsPerCurrency: 100 },
+    { ...complete, product: 'other' },
+    { ...complete, data: undefined },
+  ]) {
+    const session = callSession('user', 'abc', storage, async () => invalid)
+    const { pending, info } = await session.submitCall('GET', 'test')
+    assert.ok(pending && pending === saved)
+    assert.equal(info.result, undefined)
+    assert.match(interpretReceipt(info, true), /尚未确认/)
+  }
+})
+test('JSON text, omitted fields and field order survive form switching or stay in JSON', () => {
+  const fields = [
+    { name: 'keyword', type: 'text' },
+    { name: 'limit', type: 'number' },
+  ]
+  assert.equal(
+    toggleDraft(fields, {}, JSON.stringify({ keyword: '  coffee  ' })).values.keyword,
+    '  coffee  ',
+  )
+  for (const value of [{ limit: 2, keyword: 'coffee' }, { keyword: '' }, { limit: '2' }]) {
+    assert.equal(toggleDraft(fields, {}, JSON.stringify(value)), null)
+  }
+})
+test('invalid catalog ids rejected before staging', () => {
+  for (const id of ['??', 'web', 'scrape:broken'])
+    assert.throws(() => compileCatalog([{ id, name: 'test', parameter: 'q' }], []))
+})
+test('approval must match the exact contents at apply time before any IO', async () => {
+  const plan = planRelease(0, [], [{ ...offers[0] }])
+  const reviewed = plan.approval
+  plan.items[0].title += ' changed'
+  let calls = 0
+  const touch = () => {
+    calls++
+    throw Error('unexpected IO')
+  }
+  await assert.rejects(applyRelease(touch, { get: touch }, plan, reviewed, 'check'))
+  assert.equal(calls, 0)
 })

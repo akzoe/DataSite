@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { body, fail, label, sql, type Ctx } from '../http/server'
-import { cursor, historyPage } from '../orders/server'
+import { cursor, historyPage } from '../pagination/server'
 import { audit } from '../audit/server'
 
 const searchPage = z.strictObject({

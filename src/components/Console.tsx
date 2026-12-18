@@ -1,13 +1,15 @@
-import { quotaInfo } from '@/packages/trials/client'
+import { sponsored, accessFor, pauseMessage } from '@/packages/trials/client'
+import { issueKey } from '@/packages/keys/client'
 import { callSession } from '@/packages/calls/client'
 import { interpretReceipt, type ResponseInfo } from '@/packages/calls/receipt'
 import { useState } from 'react'
 import { ArrowRight, Check, KeyRound } from 'lucide-react'
-import { api, str } from '@/packages/http/client'
+import { str } from '@/packages/presentation/index'
+import { api } from '@/packages/http/client'
 import { amount } from '@/packages/money/index'
 import { orderUrl } from '@/packages/navigation/index'
-import { sponsored, type Actions, type Operation } from '@/packages/store/client'
-import type { Method } from '@/packages/requests/examples'
+import { type Actions, type Operation } from '@/packages/store/client'
+import type { Method } from '@/packages/requests/wire'
 import { CopyValue, Field, Form, Secret } from './shared'
 
 function Receipt({ info, op }: { info: ResponseInfo; op: Operation }) {
@@ -79,11 +81,7 @@ export function Console({
   const [info, show] = useState<ResponseInfo>()
   const [secret, save] = useState('')
   const [key, fill] = useState('')
-  const trial = quotaInfo(actions)
-  const limited = sponsored(p) && trial.exhausted
-  const hasKey = profile?.keys.some((k) => !k.revoked_at && k.currency === p.currency)
-  const funds = profile?.wallets.find((w) => w.currency === p.currency)?.available ?? 0
-  const needsPoints = profile && p.currency === 'TST' && !profile.trialClaimed && funds < p.price
+  const { step, limited, funds, held } = accessFor(actions, p, pending, key)
   async function submit() {
     show(undefined)
     const outcome = await calls.submitCall(method, key, value)
@@ -96,29 +94,26 @@ export function Console({
       <h2 className="mb-3 text-xl font-medium">在线调试</h2>
       {profile && !p.unavailable && (
         <p className="mb-3 text-xs leading-5 text-muted">
-          可用 {amount(funds, p.currency)} · 冻结{' '}
-          {amount(profile.wallets.find((w) => w.currency === p.currency)?.held ?? 0, p.currency)}
+          可用 {amount(funds, p.currency)} · 冻结 {amount(held, p.currency)}
         </p>
       )}
-      {p.unavailable ? (
-        <p className="guide">
-          {p.slug ? '此接口已暂停。成功后 24 小时内仍可在控制台取回结果。' : '此接口暂未开放调用。'}
-        </p>
-      ) : profile?.restricted && !pending ? (
+      {step === 'paused' ? (
+        <p className="guide">{pauseMessage(p)}</p>
+      ) : step === 'restricted' ? (
         <p className="guide">
           账号已暂停新调用。
           <a className="underline" href="/#dashboard">
             查看历史订单
           </a>
         </p>
-      ) : limited && !pending ? (
+      ) : step === 'limited' ? (
         <div className="space-y-2 text-sm">
           <p>{limited}。原订单的成功结果可在 24 小时内取回。</p>
           <a className="text-ink underline" href="/#catalog/public">
             查看公开数据（不占试用次数）
           </a>
         </div>
-      ) : !profile ? (
+      ) : step === 'login' ? (
         <div className="space-y-3">
           <p className="guide">登录后即可在这里创建 API 密钥并发送请求。</p>
           <button className="btn btn-primary" onClick={start}>
@@ -126,7 +121,7 @@ export function Console({
             注册并试用
           </button>
         </div>
-      ) : needsPoints && !pending ? (
+      ) : step === 'claim' ? (
         <Form
           caption="领取 1.00 测试点"
           submit={async () => {
@@ -134,21 +129,18 @@ export function Console({
             await refresh()
           }}
         />
-      ) : funds < p.price && !pending ? (
+      ) : step === 'fund' ? (
         <div className="guide">
           可用余额 {amount(funds, p.currency)}，不足以发起这次调用。
           <a href="/#dashboard" className="text-ink underline">
             查看余额
           </a>
         </div>
-      ) : !hasKey && !key ? (
+      ) : step === 'key' ? (
         <Form
           caption="创建 API 密钥"
           submit={async (f) => {
-            const result = await api<{ key: string }>('/api/me/keys', {
-              label: str(f, 'label'),
-              currency: p.currency,
-            })
+            const result = await issueKey(str(f, 'label'), p.currency)
             save(result.key)
             await refresh()
           }}

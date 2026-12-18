@@ -1,9 +1,9 @@
+import { currencies, scale, amount } from '../money/index'
 import type { Failure } from '../http/client'
-import { amount } from '../money/index'
 export type ResponseInfo = {
   nonce: string
   replayed: boolean
-  result?: { requestId: string; charged: number; currency: string; data: unknown }
+  result?: { requestId: string; product: string; charged: number; currency: string; data: unknown }
   failure?: Failure
   message?: string
   code?: string
@@ -33,4 +33,24 @@ export function interpretReceipt(info: ResponseInfo, isSponsored: boolean) {
     billing = '本次未创建新订单，请核对原编号对应的接口、密钥与参数。'
 
   return billing
+}
+
+export function confirmedReceipt(
+  value: unknown,
+  slug: string,
+): value is NonNullable<ResponseInfo['result']> {
+  if (!value || typeof value !== 'object') return false
+  const v = value as Record<string, unknown>
+  return (
+    v.product === slug &&
+    typeof v.requestId === 'string' &&
+    !!v.requestId.trim() &&
+    typeof v.currency === 'string' &&
+    (v.currency === 'TST' || currencies.some((c) => c === v.currency)) &&
+    typeof v.charged === 'number' &&
+    Number.isSafeInteger(v.charged) &&
+    v.charged > 0 &&
+    (v.unitsPerCurrency === undefined || v.unitsPerCurrency === scale(v.currency)) &&
+    v.data !== undefined
+  )
 }

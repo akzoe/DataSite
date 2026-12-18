@@ -1,18 +1,11 @@
-import {
-  fields,
-  fieldsList,
-  groups,
-  type Report,
-  statementQuery,
-  statementDownload,
-} from '@/packages/reporting/client'
-import { useState } from 'react'
+import { fields, fieldsList, groups, thisMonth, statementQuery } from '@/packages/reporting/client'
+import { useMemo, useState } from 'react'
 import { amount, currencyName } from '@/packages/money/index'
 import { Ledger, Paged } from '@/pages/Orders'
 import { Empty, Table, Field } from './shared'
 import { useRecords } from './useRecords'
 
-export const thisMonth = () => new Date().toISOString().slice(0, 7)
+import { periodPattern } from '@/packages/reporting/period'
 export function Month({ value, change }: { value: string; change: (value: string) => void }) {
   return (
     <Field
@@ -23,7 +16,7 @@ export function Month({ value, change }: { value: string; change: (value: string
       max={thisMonth()}
       onChange={(e) => {
         const v = e.currentTarget.value
-        if (/^20\d\d-(0[1-9]|1[012])$/.test(v)) change(v)
+        if (periodPattern.test(v)) change(v)
       }}
     />
   )
@@ -34,12 +27,12 @@ export function Statement({ units }: { units: string[] }) {
     currency: units[0],
     group: 'day' as keyof typeof groups,
   })
-  const query = statementQuery(filter)
-  const { data, status, reload } = useRecords<Report>(query.path, query.filter)
+  const query = useMemo(() => statementQuery(filter), [filter])
+  const { data, status, reload } = useRecords(query.first)
   const { currency, group, month } = filter
   const money = (n: number) => amount(n ?? 0, currency)
   const usage = data?.usage
-  const csv = statementDownload(month, currency, data)
+  const csv = data?.csv
   return (
     <div className="space-y-4 border-t py-4 text-sm tabular-nums">
       <div className="flex flex-wrap items-end gap-3 px-5">
@@ -102,11 +95,11 @@ export function Statement({ units }: { units: string[] }) {
           </div>
           {data.items.length ? (
             data.group === 'ledger' ? (
-              <Paged first={data} load={(after) => query.next(after)}>
+              <Paged first={data} load={query.ledger}>
                 {(rows) => <Ledger entries={rows} utc />}
               </Paged>
             ) : (
-              <Paged first={data} load={(after) => query.next(after)}>
+              <Paged first={data} load={query.usage}>
                 {(rows) => (
                   <Table
                     head={[
