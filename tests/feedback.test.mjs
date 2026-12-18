@@ -207,7 +207,7 @@ test('Readiness catches an incomplete trial feedback migration before serving pr
 })
 
 test('Trial source identity and the 30-day cutoff apply to links, eligibility and repeat use', async (t) => {
-  const { staff, customer, first, exec, db } = await sandbox(t)
+  const { staff, customer, first, exec, db, backdateSettlement } = await sandbox(t)
   const a = await customer('window')
   const { results } = await db.prepare('SELECT slug,url FROM trial_feeds').all()
   assert.deepEqual(Object.fromEntries(results.map((r) => [r.slug, r.url])), feedUrls)
@@ -242,7 +242,7 @@ test('Trial source identity and the 30-day cutoff apply to links, eligibility an
     SELECT 'earlier',user_id,key_id,currency,slug,price,'earlier-001',fingerprint,?-86400 FROM calls LIMIT 1`,
     ts,
   )
-  await exec(
+  await backdateSettlement(
     "UPDATE calls SET state='succeeded',finished_at=?-86400,result='test' WHERE id='earlier'",
     ts,
   )

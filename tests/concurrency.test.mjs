@@ -91,7 +91,7 @@ test('Invalid, redirected, oversized and slow upstream responses release all hol
 })
 
 test('Interrupted request is released by one of two sweepers, late settlement fails, cached results expire without rebilling', async (t) => {
-  const { admin, user, id, first, exec, mf } = await scenario(t)
+  const { admin, user, id, first, exec, mf, backdateSettlement } = await scenario(t)
   await user.post('/api/me/trial', {}, 201)
   const insert = (name, age) =>
     exec(
@@ -106,7 +106,7 @@ test('Interrupted request is released by one of two sweepers, late settlement fa
   await insert('crash', 121)
   await insert('fresh', 1)
   await insert('old', 86000)
-  await exec(
+  await backdateSettlement(
     "UPDATE calls SET state='succeeded',result='encrypted',finished_at=unixepoch()-86401 WHERE id='old'",
   )
   const before = await admin.get('/api/ops/reconcile')
@@ -206,7 +206,7 @@ test('A test deployment cannot use previously enabled live settings', async (t) 
 })
 
 test('Replaying after 24 hours returns the original charge with 410, before and after cache cleanup', async (t) => {
-  const { admin, user, id, first, exec, observed, call } = await scenario(t)
+  const { admin, user, id, first, exec, observed, call, backdateSettlement } = await scenario(t)
   await user.post('/api/me/trial', {}, 201)
   const nonce = randomUUID()
   const { createHash } = await import('node:crypto')
@@ -221,7 +221,7 @@ test('Replaying after 24 hours returns the original charge with 410, before and 
     nonce,
     fp,
   )
-  await exec(
+  await backdateSettlement(
     "UPDATE calls SET state='succeeded',result='unavailable',finished_at=unixepoch()-86400 WHERE id='archived'",
   )
   const replay = async () => {

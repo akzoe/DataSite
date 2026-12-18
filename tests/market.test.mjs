@@ -180,7 +180,7 @@ test('Pausing a trial, its site or all trials survives publishing. Previous rece
 })
 
 test('Order history pages, same-second inserts, retained customer results, operator lookup and 105 pending reviews', async (t) => {
-  const { first, exec, register, client } = await createTestMarket(t)
+  const { first, exec, register, client, backdateSettlement } = await createTestMarket(t)
   const staff = await register('ops', true),
     owner = await register('owner'),
     other = await register('other')
@@ -257,7 +257,7 @@ test('Order history pages, same-second inserts, retained customer results, opera
     owner.id,
     id,
   )
-  await exec(
+  await backdateSettlement(
     "UPDATE calls SET state='succeeded',result='old',finished_at=unixepoch()-86400 WHERE id='expired'",
   )
   assert.equal((await owner.get('/api/me/orders/expired')).order.retrievable, 0)
