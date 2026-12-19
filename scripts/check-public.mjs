@@ -158,7 +158,7 @@ try {
   assert.equal(await page.locator('article').count(), 4)
   await page.getByRole('slider').press('Home')
   await page.getByRole('slider').press('ArrowRight')
-  await page.locator('output').filter({ hasText: '$3.00' }).waitFor()
+  await page.locator('output').filter({ hasText: '$19.99' }).waitFor()
   await fit()
   const trust = ['', 'about', 'privacy', 'terms', 'cookies', 'copyright', 'contact']
   const before = downloads.length
