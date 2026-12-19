@@ -8,6 +8,8 @@
 
 改代码、做验收、交接证据 → 先读[构建与验证](docs/BUILD.md)，每步按完成标准走。
 
+故障复发、检查漏检、规则有争议 → [维护与防复发](docs/MAINTENANCE.md)，经验索引在 [LESSONS.md](LESSONS.md)。
+
 新增或引用深模块前，先读[包入口与私有实现](src/packages/README.md)和[全仓候选清单](docs/DEEP-MODULES.md)。
 
 - 页面、商品、参数、示例或上下架 → [商城与接口](docs/CONTRACTS.md#商城与接口)
