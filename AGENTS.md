@@ -4,6 +4,8 @@
 
 按任务选读一节，沿链接核对实现、数据库和回归测试。
 
+排优先级、定目标、恢复或交接任务 → 先读[项目上下文](project-context.md)，再按其链接行动。
+
 新增或引用深模块前，先读[包入口与私有实现](src/packages/README.md)和[全仓候选清单](docs/DEEP-MODULES.md)。
 
 - 页面、商品、参数、示例或上下架 → [商城与接口](docs/CONTRACTS.md#商城与接口)
