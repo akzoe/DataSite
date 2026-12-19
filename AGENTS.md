@@ -6,6 +6,8 @@
 
 排优先级、定目标、恢复或交接任务 → 先读[项目上下文](project-context.md)，再按其链接行动。
 
+改代码、做验收、交接证据 → 先读[构建与验证](docs/BUILD.md)，每步按完成标准走。
+
 新增或引用深模块前，先读[包入口与私有实现](src/packages/README.md)和[全仓候选清单](docs/DEEP-MODULES.md)。
 
 - 页面、商品、参数、示例或上下架 → [商城与接口](docs/CONTRACTS.md#商城与接口)
