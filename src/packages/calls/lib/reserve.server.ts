@@ -32,7 +32,7 @@ export async function reserveCall(c: Ctx) {
   const existing = () =>
     sql(
       db,
-      `SELECT id,currency,price,state,fingerprint,failure,sponsored,
+      `SELECT id,currency,price,state,fingerprint,failure,sponsored,points,
     ${retainedResult} AS result FROM calls
     WHERE user_id=? AND currency=? AND nonce=?`,
       uid,
@@ -76,11 +76,28 @@ export async function reserveCall(c: Ctx) {
     fail(409, 'configuration_changed')
   const deliver = prepareDelivery(c.env, source, input.value)
   const id = uuid()
+  const member = unit === 'TST' ? null : await sql(
+    db,
+    'SELECT points FROM memberships WHERE user_id=? AND expires_at>unixepoch() AND points>0',
+    uid,
+  ).first<number>('points')
+  const points = member && member > 0 ? 1 : 0
   // The insert, balance guard and ledger trigger run inside one SQLite write transaction.
+  // Membership points pay first; an exhausted or expired membership falls back to the wallet (overage).
   const reserved = await sql(
     db,
-    `INSERT INTO calls(id,user_id,key_id,currency,slug,price,nonce,fingerprint,sponsored)
-    SELECT ?,k.user_id,k.id,p.currency,p.slug,p.price,?,?,? FROM available_products p
+    points
+      ? `INSERT INTO calls(id,user_id,key_id,currency,slug,price,nonce,fingerprint,sponsored,points)
+    SELECT ?,k.user_id,k.id,p.currency,p.slug,p.price,?,?,0,1 FROM available_products p
+      JOIN api_keys k ON k.id=? AND k.currency=p.currency
+      JOIN memberships m ON m.user_id=k.user_id AND m.points>=1 AND m.expires_at>unixepoch()
+    WHERE p.slug=? AND p.source_id=? AND p.price=? AND p.published=1 AND k.revoked_at IS NULL
+      AND NOT EXISTS(SELECT 1 FROM call_restrictions WHERE user_id=k.user_id)
+      AND k.user_id=? AND (p.currency='TST' OR
+        EXISTS(SELECT 1 FROM settings WHERE currency=p.currency AND active=1))
+    ON CONFLICT(user_id,currency,nonce) DO NOTHING RETURNING id`
+      : `INSERT INTO calls(id,user_id,key_id,currency,slug,price,nonce,fingerprint,sponsored,points)
+    SELECT ?,k.user_id,k.id,p.currency,p.slug,p.price,?,?,?,0 FROM available_products p
       JOIN api_keys k ON k.id=? AND k.currency=p.currency
       JOIN wallets w ON w.currency=p.currency AND w.user_id=k.user_id
     WHERE p.slug=? AND p.source_id=? AND p.price=? AND p.published=1 AND k.revoked_at IS NULL
@@ -95,15 +112,9 @@ export async function reserveCall(c: Ctx) {
     id,
     idempotency,
     fingerprint,
-    Number(sponsored),
-    kid,
-    product,
-    source.id,
-    source.price,
-    uid,
-    Number(sponsored),
-    sponsorship.total,
-    sponsorship.perAccount,
+    ...(points
+      ? [kid, product, source.id, source.price, uid]
+      : [Number(sponsored), kid, product, source.id, source.price, uid, Number(sponsored), sponsorship.total, sponsorship.perAccount]),
   ).first()
   if (!reserved) {
     const winner = await existing()
@@ -129,6 +140,6 @@ export async function reserveCall(c: Ctx) {
     fail(409, 'configuration_changed')
   }
 
-  return { kind: 'reserved' as const, id, product, unit, source, deliver, existing }
+  return { kind: 'reserved' as const, id, product, unit, source, deliver, existing, points }
 }
 export type Reservation = Extract<Awaited<ReturnType<typeof reserveCall>>, { kind: 'reserved' }>

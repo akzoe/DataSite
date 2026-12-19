@@ -8,8 +8,8 @@ import { body, type Ctx, fail, label, sql } from '../http/server'
 import { cursor, historyPage } from '../pagination/server'
 type Cursor = z.infer<typeof cursor>
 type Row = Record<string, unknown>
-const columns = `c.id,c.slug,c.key_id,c.nonce,c.currency,c.price,c.state,c.failure,c.created_at,c.finished_at,c.sponsored,
-  CASE WHEN c.state='succeeded' THEN c.price ELSE 0 END AS charged,v.title,v.contract,
+const columns = `c.id,c.slug,c.key_id,c.nonce,c.currency,c.price,c.state,c.failure,c.created_at,c.finished_at,c.sponsored,c.points,
+  CASE WHEN c.state='succeeded' AND c.points=0 THEN c.price ELSE 0 END AS charged,v.title,v.contract,
   k.label AS key_label,k.prefix AS key_prefix`
 const tables = `FROM calls c JOIN order_versions v ON v.call_id=c.id JOIN api_keys k ON k.id=c.key_id`
 

@@ -57,11 +57,11 @@ test('Chromium: discover, sign up in place, copy, run, retrieve, diagnose, pause
   await p.getByText(/Only the free trial is available/).waitFor()
   await p.getByRole('slider').press('Home')
   await p.getByRole('slider').press('ArrowRight')
-  await p.locator('output').filter({ hasText: '$3.00 / month' }).waitFor()
-  await link('Ask about monthly plans')
+  await p.locator('output').filter({ hasText: '$19.99 / month' }).waitFor()
+  await link('Ask about enterprise plans')
   assert.match(
     await field('Message').inputValue(),
-    /monthly plan\. I expect 1,000 successful API calls per month/,
+    /enterprise plan\. I expect 1,000 successful API calls per month/,
   )
   assert.equal(catalogs.length, 0)
   await link('DataSite home')

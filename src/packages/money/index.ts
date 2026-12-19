@@ -16,7 +16,16 @@ export const costInput = (n: number | null) => (n === null ? '' : (n / 1_000_000
 // USD API calls can cost fractions of a cent. Store only integer ledger units.
 const precision = (currency: string) => (currency === 'USD' ? 3 : 2)
 export const scale = (currency: string) => 10 ** precision(currency)
-export const directoryOffer = { currency: 'USD', price: 3, unitsPerCurrency: scale('USD') } as const
+export const directoryOffer = { currency: 'USD', price: 5, unitsPerCurrency: scale('USD') } as const
+export const membershipPlans = [
+  { id: 'member_5000', name: 'Member 5000', points: 5000, price: 19990 },
+  { id: 'member_25000', name: 'Member 25000', points: 25000, price: 99990 },
+  { id: 'member_50000', name: 'Member 50000', points: 50000, price: 199990 },
+] as const
+export type MembershipPlan = (typeof membershipPlans)[number]
+export const membershipPlan = (id: string) => membershipPlans.find((p) => p.id === id)
+export const membershipDays = 30
+export const pointsLabel = (n: number) => n.toLocaleString('en-US') + (Math.abs(n) === 1 ? ' point' : ' points')
 export const cardPending = 'Airwallex 信用卡收款尚未开通。请勿付款或提交卡号、有效期或安全码。'
 export const isCardPending = (instructions: string) => instructions.includes('信用卡收款尚未开通')
 

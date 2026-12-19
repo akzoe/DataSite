@@ -326,7 +326,7 @@ export function Demand() {
           {data?.map((row) => (
             <section key={row.offer} className="rounded-lg border p-4">
               <h3 className="font-medium">
-                {row.price === 3 ? '搜索与采集' : '公开数据'} · 每千次 {row.price} USD
+                {row.price === 3 || row.price === 5 ? '搜索与采集' : '公开数据'} · 每千次 {row.price} USD
               </h3>
               <p className="guide">
                 UTC {new Date(row.starts * 1000).toISOString().slice(0, 16).replace('T', ' ')} 至{' '}

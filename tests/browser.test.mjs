@@ -507,7 +507,7 @@ test('Chromium: browse the data directory without calling upstream and replace a
   await page.getByRole('link', { name: 'Pricing', exact: true }).click()
   await page.getByRole('slider').press('Home')
   await page.getByRole('slider').press('ArrowRight')
-  await page.locator('output').filter({ hasText: '$3.00 / month' }).waitFor()
+  await page.locator('output').filter({ hasText: '$19.99 / month' }).waitFor()
   await page.getByRole('link', { name: 'DataSite home' }).first().click()
   assert.equal(await page.locator('a[href$="#catalog/datasets"]').count(), 0)
   const methods = page.getByRole('navigation', { name: 'Scraping methods' })
@@ -576,7 +576,7 @@ test('Chromium: browse the data directory without calling upstream and replace a
       sourceId: id,
       title: 'Google Search',
       description: 'Example search',
-      price: 3,
+      price: 5,
     },
     201,
   )
@@ -588,7 +588,7 @@ test('Chromium: browse the data directory without calling upstream and replace a
   await page.getByRole('heading', { level: 1, name: /Available APIs/ }).waitFor()
   assert.equal(await page.locator('article').count(), 1)
   await page.getByRole('link', { name: 'Google Search', exact: true }).click()
-  await page.getByText('Charged on success · 0.003 USD', { exact: true }).waitFor()
+  await page.getByText('Charged on success · 0.005 USD', { exact: true }).waitFor()
   assert.equal(await page.evaluate(() => document.title), 'Google Search · DataSite')
   assert.match(
     await page.evaluate(() => document.querySelector('meta[name="description"]').content),

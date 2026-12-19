@@ -4,7 +4,7 @@
 
 一个 Cloudflare Worker 托管 React 静态页面和 Hono API。一个 D1 保存账号、权限、配置、申请、流水、余额和调用。线上运行不依赖开发电脑或 Ubuntu。
 
-[全部商品](https://datasite.moneycome.workers.dev/#catalog)可按名称、域名或产品 ID 搜索，分类、页码和商品详情均可通过链接分享。[可调用 API](https://datasite.moneycome.workers.dev/#catalog/available) 单独列出已开放的接口。当前仅开放测试点（TST）调用。搜索与采集器共 1,931 个试用接口，每次成功扣 0.01 测试点。全站累计 1,000 次，每账号 10 次，受理后失败仍计次数。正式单价为每次成功调用 0.003 USD。信用卡收款尚未启用。请勿付款或提交银行卡信息。
+[全部商品](https://datasite.moneycome.workers.dev/#catalog)可按名称、域名或产品 ID 搜索，分类、页码和商品详情均可通过链接分享。[可调用 API](https://datasite.moneycome.workers.dev/#catalog/available) 单独列出已开放的接口。当前仅开放测试点（TST）调用。搜索与采集器共 1,931 个试用接口，每次成功扣 0.01 测试点。全站累计 1,000 次，每账号 10 次，受理后失败仍计次数。正式收费为月会员积分制：5,000 积分 19.99 USD/月、25,000 积分 99.99 USD/月、50,000 积分 199.99 USD/月，1 积分抵 1 次成功调用，积分购买后 30 天到期并重置；超出积分的调用按每次 0.005 USD 从 USD 余额扣除。信用卡收款尚未启用。请勿付款或提交银行卡信息。
 
 ## 网站信息
 
@@ -40,7 +40,7 @@ curl https://datasite.moneycome.workers.dev/v1/population \
 
 搜索和采集器的结果位于 `data.result`。搜索类传关键词或指定参数，最长 512 个字符。采集参数最长 4,096 个字符。采集器的 `value` 为单条输入的 JSON 字符串，如 `{"value":"{\"keyword\":\"咖啡\"}"}`。
 
-成功响应包含 `requestId`（订单编号）、`product`、`currency`、`charged`、`source` 和 `data`。金额使用整数，USD 按千分之一美元记账，其他币种和测试点按百分之一记账。按 `charged / unitsPerCurrency` 换算。比如 `charged: 3` 在 USD 下代表 0.003 美元， `charged: 2` 代表 0.02 测试点。重复返回的原收据仍显示原价，响应头 `Idempotency-Replayed: true` 表示重放。
+成功响应包含 `requestId`（订单编号）、`product`、`currency`、`charged`、`source` 和 `data`。金额使用整数，USD 按千分之一美元记账，其他币种和测试点按百分之一记账。按 `charged / unitsPerCurrency` 换算。比如 `charged: 5` 在 USD 下代表 0.005 美元， `charged: 2` 代表 0.02 测试点。会员积分调用的回执为 `charged: 0` 并带 `points: 1`。重复返回的原收据仍显示原价，响应头 `Idempotency-Replayed: true` 表示重放。
 
 | 状态            | 处理                                                                                                                                                             |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |

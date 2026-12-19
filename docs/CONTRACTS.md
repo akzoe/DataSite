@@ -33,6 +33,7 @@
 
 ## 资金与报表
 
+- **会员积分**。[套餐定义](../src/packages/money/index.ts) 为 5,000 积分 19.99 USD、25,000 积分 99.99 USD、50,000 积分 199.99 USD（整数毫美元 19990/99990/199990），1 积分抵 1 次成功调用。[0020](../migrations/0020_membership.sql) 给 `payments` 加 `plan`、`calls` 加 `points` 并新建 `memberships`；审核通过套餐付款时触发器写入积分和 30 天到期（`unixepoch()+2592000`），不记 USD 账本。续费把积分重置为新套餐额度，到期日延长到当前到期日或现在起再加 30 天，未用积分不结转。[受理](../src/packages/calls/lib/reserve.server.ts) 先查有效会员积分，积分调用不进钱包和账本，失败退回积分；积分用完或过期回落到 USD 钱包按超额价扣款（`directoryOffer.price` 5 毫美元，即 0.005 USD/次）。对账视图、[脚本](../scripts/reconcile.mjs) 与月结（含 `pointsUsed`）均排除套餐付款和积分调用。过期积分在读取与受理时视为零，续费时整体重置。
 - **充值与结算**。[客户申请](../src/packages/deposits/server.ts) 和[运营审核](../src/packages/deposits/review.server.ts) 受[正式开关与收款规则](OPERATIONS.md#收款商品与发布)约束。回退时也要用已启用的旧设置测默认构建（`277464d` → `4f4c0bb`）。[金额换算](../src/packages/money/index.ts) 使用整数单位。[账务触发器](../migrations/0003_billing.sql) 从 `payments` 和 `calls` 写 `ledger`，由 `ledger_post` 更新 `wallets`。用 [discrepancies](../migrations/0004_reconciliation.sql) 查逐笔差异，异常时先停下核账，保留原分录。
 - **查询与导出**。[history](../src/packages/orders/server.ts) 区分客户与运营视角。[statement 与 reports](../src/packages/reporting/server.ts) 读取月结和成本，[readAudit](../src/packages/audit/read.server.ts) 读取审计。[成本更正](../migrations/0012_reporting.sql) 追加记录，未知成本与零成本分开。月结按 UTC 和币种核对。[结算导出](OPERATIONS.md#结算明细)按审核日期取正式入账。
 - **需求调查**。[feedback](../src/packages/demand/server.ts) 按报价、资格和回答版本写入。[两档窗口](COMMERCIAL.md#两档独立调查)分别统计。[需求视图](../migrations/0014_demand.sql)供运营报告读取。改资格时一并查 [interest 写入](../src/packages/demand/server.ts) 与[汇总查询](../src/packages/demand/report.mjs)，避免将重放计为新需求。

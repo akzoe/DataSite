@@ -10,6 +10,7 @@ export type Order = {
   result: string | null
   failure: string | null
   sponsored: number
+  points: number
 }
 export async function reply(c: Ctx, order: Order, replay: boolean) {
   c.header('X-Request-ID', order.id)
@@ -28,7 +29,8 @@ export async function reply(c: Ctx, order: Order, replay: boolean) {
         reason: order.failure,
         requestId: order.id,
         charged: 0,
-        released: order.price,
+        released: order.points ? 0 : order.price,
+        points: order.points,
         currency: order.currency,
         unitsPerCurrency: scale(order.currency),
         attempts: order.sponsored,
@@ -40,7 +42,8 @@ export async function reply(c: Ctx, order: Order, replay: boolean) {
       {
         error: 'result_expired',
         requestId: order.id,
-        charged: order.price,
+        charged: order.points ? 0 : order.price,
+        points: order.points,
         currency: order.currency,
         unitsPerCurrency: scale(order.currency),
       },

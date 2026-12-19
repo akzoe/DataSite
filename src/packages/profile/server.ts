@@ -19,7 +19,7 @@ customers.get('/', async (c) => {
   const member = c.var.member
   const db = c.env.DB
   const mine = (query: string) => sql(db, query, member.id)
-  const [wallets, keys, payments, calls, ledger, settings, trial] = await db.batch<
+  const [wallets, keys, payments, calls, ledger, settings, trial, membership] = await db.batch<
     Record<string, unknown>
   >([
     mine('SELECT currency,available,held FROM wallets WHERE user_id=?'),
@@ -34,6 +34,9 @@ customers.get('/', async (c) => {
       coalesce((SELECT threshold FROM usage_alerts WHERE user_id=?1),90) AS alertThreshold,
       ${surveyEligibility},
       EXISTS(SELECT 1 FROM operators WHERE role IN ('admin','finance') AND user_id<>?1) AS reviewer`),
+    mine(
+      'SELECT plan,points,expires_at AS expiresAt FROM memberships WHERE user_id=? AND expires_at>unixepoch()',
+    ),
   ])
   const collecting = prelaunch(c.env) && !settings.results.length
   const keysPage = historyPage(keys.results, 'keys'),
@@ -43,6 +46,7 @@ customers.get('/', async (c) => {
   return c.json({
     member,
     wallets: wallets.results,
+    membership: membership.results[0] ?? null,
     keys: keysPage.items,
     payments: paymentsPage.items,
     calls: callsPage.items,

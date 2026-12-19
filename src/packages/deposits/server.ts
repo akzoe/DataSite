@@ -1,4 +1,4 @@
-import { validPayment } from '../money/index'
+import { membershipPlan, validPayment } from '../money/index'
 import { z } from 'zod'
 import { currency, money } from '../money/validation.server'
 import { body, type Ctx, fail, nonce, sql, uuid } from '../http/server'
@@ -30,9 +30,17 @@ export async function claimTrial(c: Ctx) {
 export async function requestDeposit(c: Ctx) {
   const form = await body(
     c,
-    z.strictObject({ currency, amount: money, nonce, instructions: z.string().max(800).optional() }),
+    z.strictObject({
+      currency,
+      amount: money,
+      nonce,
+      instructions: z.string().max(800).optional(),
+      plan: z.enum(['member_5000', 'member_25000', 'member_50000']).optional(),
+    }),
   )
   if (!validPayment(form.amount, form.currency)) fail(400, 'invalid_input')
+  if (form.plan && (form.currency !== 'USD' || form.amount !== membershipPlan(form.plan)?.price))
+    fail(400, 'invalid_input')
   requireEnabled(c.env, 'deposit', form.currency)
   const { id: uid } = c.var.member,
     db = c.env.DB
@@ -40,7 +48,7 @@ export async function requestDeposit(c: Ctx) {
   const [, found] = await db.batch<Record<string, unknown>>([
     sql(
       db,
-      `INSERT INTO payments(id,user_id,currency,amount,nonce) SELECT ?,?,?,?,?
+      `INSERT INTO payments(id,user_id,currency,amount,nonce,plan) SELECT ?,?,?,?, ?,?
       WHERE (?='TST' OR EXISTS(SELECT 1 FROM settings WHERE currency=? AND active=1
         AND instructions=coalesce(?,instructions))
         AND EXISTS(SELECT 1 FROM operators WHERE role IN ('admin','finance') AND user_id<>?))
@@ -51,6 +59,7 @@ export async function requestDeposit(c: Ctx) {
       form.currency,
       form.amount,
       form.nonce,
+      form.plan ?? null,
       form.currency,
       form.currency,
       form.instructions ?? null,
@@ -60,7 +69,7 @@ export async function requestDeposit(c: Ctx) {
     ),
     sql(
       db,
-      'SELECT id,currency,amount,state FROM payments WHERE user_id=? AND nonce=?',
+      'SELECT id,currency,amount,state,plan FROM payments WHERE user_id=? AND nonce=?',
       uid,
       form.nonce,
     ),
@@ -88,7 +97,11 @@ export async function requestDeposit(c: Ctx) {
   )
     fail(409, 'reviewer_required')
   if (!payment) fail(409, 'payment_limit_or_inactive')
-  if (payment.currency !== form.currency || payment.amount !== form.amount)
+  if (
+    payment.currency !== form.currency ||
+    payment.amount !== form.amount ||
+    (payment.plan ?? null) !== (form.plan ?? null)
+  )
     fail(409, 'idempotency_conflict')
   return c.json(payment, payment.id === id ? 201 : 200)
 }

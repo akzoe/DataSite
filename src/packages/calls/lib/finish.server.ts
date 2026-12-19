@@ -5,7 +5,7 @@ import { reservationSeconds } from './window'
 import type { Reservation } from './reserve.server'
 import type { Order } from './receipt.server'
 export async function finishCall(c: Ctx, reservation: Reservation) {
-  const { id, product, unit, source, deliver, existing } = reservation
+  const { id, product, unit, source, deliver, existing, points } = reservation
   const db = c.env.DB
   let sealed: string | null = null
   let failure: string | null = null
@@ -18,7 +18,8 @@ export async function finishCall(c: Ctx, reservation: Reservation) {
       requestId: id,
       product,
       currency: unit,
-      charged: source.price,
+      charged: points ? 0 : source.price,
+      points,
       unitsPerCurrency: scale(unit),
       source: source.attribution,
     }
@@ -45,7 +46,7 @@ export async function finishCall(c: Ctx, reservation: Reservation) {
     db,
     `UPDATE calls SET state=?,finished_at=unixepoch(),result=?,failure=?,sent_at=?,upstream_status=?
     WHERE id=? AND state='reserved' AND created_at>unixepoch()-${reservationSeconds}
-    RETURNING id,currency,price,state,fingerprint,failure,sponsored,result`,
+    RETURNING id,currency,price,state,fingerprint,failure,sponsored,points,result`,
     sealed ? 'succeeded' : 'released',
     sealed,
     failure,

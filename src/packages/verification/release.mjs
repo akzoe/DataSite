@@ -33,7 +33,7 @@ export function verifyStorefront(
   assert.equal(catalog.currency, null)
   assert.doesNotMatch(JSON.stringify(catalog), /bright[ _-]*data/i)
 
-  assert.deepEqual(catalog.directoryOffer, { currency: 'USD', price: 3, unitsPerCurrency: 1000 })
+  assert.deepEqual(catalog.directoryOffer, { currency: 'USD', price: 5, unitsPerCurrency: 1000 })
   assert.equal(catalog.directoryUrl, '/directory.json')
 
   assert.equal(new Set(listings.map((i) => i.id)).size, listings.length)

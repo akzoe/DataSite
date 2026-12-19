@@ -191,7 +191,7 @@ test('Chromium: one operation with two selectable offers and stable trial and pa
   )
   await admin.post(
     '/api/ops/products',
-    { sourceId, price: 3, slug: 'live-google', title: 'Google Search', description: 'Search' },
+    { sourceId, price: 5, slug: 'live-google', title: 'Google Search', description: 'Search' },
     201,
   )
   await admin.post('/api/ops/products/live-google', { published: true, rightsConfirmed: true })
@@ -204,9 +204,9 @@ test('Chromium: one operation with two selectable offers and stable trial and pa
   await show('1 data type · 1 API')
   await p.getByRole('link', { name: /2 offers/ }).click()
   await p.waitForURL(url + '/apis/' + google.slug)
-  await p.getByRole('link', { name: 'Pay as you go · 0.003 USD' }).click()
+  await p.getByRole('link', { name: 'Pay as you go · 0.005 USD' }).click()
   await p.waitForURL(url + '/apis/live-google')
-  await show('Charged on success · 0.003 USD')
+  await show('Charged on success · 0.005 USD')
   await fit()
   await p.getByRole('link', { name: 'Trial · 0.01 test credits' }).click()
   await p.waitForURL(url + '/apis/' + google.slug)

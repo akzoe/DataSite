@@ -75,7 +75,7 @@ export function TrialFeedback({ account, directory = false }: { account: string;
           <fieldset className="grid gap-2" disabled={busy}>
             <legend className="mb-2 font-medium">
               {directory
-                ? 'Would you use DataSite for search and scraping at $0.003 per successful call ($3 per 1,000 calls)?'
+                ? 'Would you use DataSite for search and scraping at $0.005 per successful call ($5 per 1,000 calls) beyond a monthly membership?'
                 : 'Would you use DataSite at $0.01 per successful call ($10 per 1,000 calls)?'}
             </legend>
             {Object.entries(answers).map(([id, text]) => (

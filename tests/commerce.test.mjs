@@ -268,9 +268,9 @@ test('Prepared registration creates nothing until the original server key is con
   assert.equal((await c.get('/api/me')).member.email, data.email)
 })
 
-test('One cent covers three USD 0.003 calls, with no rounding, replay charge or loss on failure', async (t) => {
+test('One cent covers two USD 0.005 overage calls, with no rounding, replay charge or loss on failure', async (t) => {
   const currency = 'USD'
-  assert.equal(minor('0.003', currency, 'price'), 3)
+  assert.equal(minor('0.005', currency, 'price'), 5)
   assert.equal(minor('10.05', currency, 'payment'), 10050)
   assert.equal(minor('0.03', 'TST', 'price'), 3)
   assert.throws(() => minor('0.003', 'HKD', 'price'))
@@ -289,7 +289,7 @@ test('One cent covers three USD 0.003 calls, with no rounding, replay charge or 
   }
   await admin.post('/api/ops/settings', { currency, instructions: 'Local fixture', active: true })
   const { directoryOffer } = await buyer.get('/api/catalog')
-  assert.deepEqual(directoryOffer, { currency, price: 3, unitsPerCurrency: 1000 })
+  assert.deepEqual(directoryOffer, { currency, price: 5, unitsPerCurrency: 1000 })
   await product(admin, { currency, price: directoryOffer.price })
   await buyer.post('/api/me/payments', { currency, amount: 3, nonce: randomUUID() }, 400)
   const credit = minor('0.01', currency, 'payment')
@@ -309,13 +309,12 @@ test('One cent covers three USD 0.003 calls, with no rounding, replay charge or 
     client().call('places', key, nonce, { value }, status)
   const nonce = randomUUID()
   const firstCall = await call(nonce)
-  assert.equal(amount(firstCall.body.charged, currency), '0.003 USD')
+  assert.equal(amount(firstCall.body.charged, currency), '0.005 USD')
   assert.deepEqual((await call(nonce)).body, firstCall.body)
   await call(randomUUID(), 'fail', 502)
   await call()
-  await call()
   await call(randomUUID(), 'ok', 402)
-  assert.equal(observed.length, 4)
-  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 1, held: 0 })
+  assert.equal(observed.length, 3)
+  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 0, held: 0 })
   assert.equal((await admin.get('/api/ops/reconcile')).ok, true)
 })

@@ -232,6 +232,7 @@ test('Replaying after 24 hours returns the original charge with 410, before and 
       requestId: 'archived',
       unitsPerCurrency: 100,
       charged: 10,
+      points: 0,
       currency: 'TST',
     })
     assert.equal(observed.length, 0)

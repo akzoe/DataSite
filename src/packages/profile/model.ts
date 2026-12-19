@@ -23,6 +23,7 @@ export type Profile = {
     emailVerified: boolean
   }
   wallets: Wallet[]
+  membership: { plan: string; points: number; expiresAt: number } | null
   keys: Credential[]
   payments: Deposit[]
   calls: Call[]

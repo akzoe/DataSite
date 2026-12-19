@@ -4,7 +4,14 @@ export type ResponseInfo = {
   nonce: string
   replayed: boolean
   retrying?: boolean
-  result?: { requestId: string; product: string; charged: number; currency: string; data: unknown }
+  result?: {
+    requestId: string
+    product: string
+    charged: number
+    points?: number
+    currency: string
+    data: unknown
+  }
   failure?: Failure
   message?: string
   code?: string
@@ -18,10 +25,18 @@ export function interpretReceipt(info: ResponseInfo, isSponsored: boolean) {
   const attempts = failure?.attempts ?? (isSponsored ? 1 : 0)
   let billing =
     'Charge status unknown. Look up the order by request ID before you retry. Use the same ID.'
-  if (result)
+  if (result && result.points)
+    billing = replayed
+      ? 'Original charge of 1 membership point. No additional charge.'
+      : 'Used 1 membership point.'
+  else if (result)
     billing = replayed
       ? 'Original charge of ' + cost + '. No additional charge.'
       : 'Charged ' + cost + (attempts ? ' · 1 trial call used' : '')
+  else if (failure?.points)
+    billing = replayed
+      ? 'Membership point returned. This replay used no additional points.'
+      : 'Membership point returned. No charge.'
   else if (released !== undefined && failure?.currency)
     billing =
       'Released ' +
@@ -62,7 +77,7 @@ export function confirmedReceipt(
     (v.currency === 'TST' || currencies.some((c) => c === v.currency)) &&
     typeof v.charged === 'number' &&
     Number.isSafeInteger(v.charged) &&
-    v.charged > 0 &&
+    (v.charged > 0 || v.points === 1) &&
     (v.unitsPerCurrency === undefined || v.unitsPerCurrency === scale(v.currency)) &&
     v.data !== undefined
   )

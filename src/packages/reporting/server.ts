@@ -45,7 +45,8 @@ export async function statement(c: Ctx) {
   ]
   const counts = `count(*) AS requests,count(*) FILTER(WHERE state='succeeded') AS succeeded,count(*) FILTER(WHERE state='released') AS failed,
     count(*) FILTER(WHERE state='reserved') AS pending,count(*) FILTER(WHERE sponsored=1) AS attempts,
-    coalesce(sum(price) FILTER(WHERE state='succeeded'),0) AS charged`
+    count(*) FILTER(WHERE points=1 AND state='succeeded') AS pointsUsed,
+    coalesce(sum(price) FILTER(WHERE state='succeeded' AND points=0),0) AS charged`
   const details =
     group === 'ledger'
       ? sql(

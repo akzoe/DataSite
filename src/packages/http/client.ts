@@ -5,6 +5,7 @@ export type Failure = {
   reason?: string
   requestId?: string
   charged?: number
+  points?: number
   released?: number
   currency?: string
   attempts?: number

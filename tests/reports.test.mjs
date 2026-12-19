@@ -53,6 +53,7 @@ test('Monthly statements reconcile balances including an earlier hold, separate 
     failed: 1,
     pending: 0,
     attempts: 0,
+    pointsUsed: 0,
     charged: 3,
   })
   for (const [group, expected] of [

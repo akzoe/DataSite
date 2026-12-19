@@ -8,6 +8,7 @@ export type Deposit = {
   trial?: number
   email?: string
   reference?: string
+  plan?: string | null
 }
 export type Review = Deposit & {
   user_id: string

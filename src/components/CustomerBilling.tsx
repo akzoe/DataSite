@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Download, CreditCard, Landmark } from 'lucide-react'
-import { amount } from '@/packages/money/index'
+import { amount, membershipPlans, pointsLabel, type MembershipPlan } from '@/packages/money/index'
+import { beginMembership } from '@/packages/deposits/client'
 import { str } from '@/packages/presentation/index'
 import {
   billingPath,
@@ -21,6 +22,7 @@ export default function CustomerBilling({ path, profile, startDeposit }: Props) 
   if (path === 'dashboard/invoices') return <Invoices key={profile.member.id} />
   return (
     <div className="space-y-5">
+      <Membership profile={profile} />
       <Panel title="Payment methods">
         <div className="divide-y px-5 text-sm">
           <div className="flex items-start gap-3 pb-5">
@@ -67,6 +69,76 @@ export default function CustomerBilling({ path, profile, startDeposit }: Props) 
         Edit billing information
       </a>
     </div>
+  )
+}
+
+function Membership({ profile }: { profile: Profile }) {
+  const [message, tell] = useState('')
+  const [busy, setBusy] = useState('')
+  const current = profile.membership
+  const planName = current ? membershipPlans.find((p) => p.id === current.plan)?.name : null
+  async function buy(plan: MembershipPlan) {
+    if (!profile.settings || busy) return
+    setBusy(plan.id)
+    tell('')
+    try {
+      tell(await beginMembership(profile.settings, plan)())
+    } catch (e) {
+      tell(e instanceof Error ? e.message : 'Request failed. Try again.')
+    } finally {
+      setBusy('')
+    }
+  }
+  return (
+    <Panel title="Membership">
+      <div className="space-y-4 px-5 pb-5 text-sm">
+        {current && planName ? (
+          <p>
+            <span className="font-medium">{planName}</span> · {pointsLabel(current.points)} left ·
+            expires{' '}
+            {new Date(current.expiresAt * 1000).toISOString().slice(0, 10)} UTC. Unused points reset
+            at expiry. Calls beyond your points cost $0.005 each from your USD balance.
+          </p>
+        ) : (
+          <p className="guide">
+            No active membership. Calls use your USD balance at $0.005 each. A membership gives you
+            monthly points — 1 point pays for 1 call — and unused points reset 30 days after purchase.
+          </p>
+        )}
+        {message && (
+          <p className="rounded-md bg-subtle p-3 wrap-anywhere" role="status">
+            {message}
+          </p>
+        )}
+        <div className="grid gap-3 sm:grid-cols-3">
+          {membershipPlans.map((plan) => (
+            <div key={plan.id} className="rounded-md border p-3 space-y-2">
+              <p className="font-medium">{plan.name}</p>
+              <p className="text-muted">
+                {amount(plan.price, 'USD')} / month · {pointsLabel(plan.points)}
+              </p>
+              <button
+                className="btn btn-outline btn-sm"
+                disabled={!profile.settings || profile.settings.currency !== 'USD' || !!busy}
+                onClick={() => buy(plan)}
+              >
+                {busy === plan.id ? 'Submitting…' : 'Buy membership'}
+              </button>
+            </div>
+          ))}
+        </div>
+        {!profile.settings ? (
+          <p className="guide">Membership purchase opens when USD top-ups open.</p>
+        ) : profile.settings.currency !== 'USD' ? (
+          <p className="guide">Membership is priced in USD. Top-ups are currently collected in {profile.settings.currency}.</p>
+        ) : (
+          <p className="guide">
+            Buying sends a purchase request. Pay with the transfer instructions below, then your
+            points activate after review. Renewing early resets unused points and adds 30 days.
+          </p>
+        )}
+      </div>
+    </Panel>
   )
 }
 

@@ -2,9 +2,9 @@ import { scale } from '../src/packages/money/index.ts'
 import { query } from './remote.mjs'
 
 const rows = query(`WITH entries(user_id,currency,funded,spent,reserved,net,held) AS (
-  SELECT user_id,currency,amount,0,0,0,0 FROM payments WHERE state='approved'
-  UNION ALL SELECT user_id,currency,0,price,0,0,0 FROM calls WHERE state='succeeded'
-  UNION ALL SELECT user_id,currency,0,0,price,0,0 FROM calls WHERE state='reserved'
+  SELECT user_id,currency,amount,0,0,0,0 FROM payments WHERE state='approved' AND plan IS NULL
+  UNION ALL SELECT user_id,currency,0,price,0,0,0 FROM calls WHERE state='succeeded' AND points=0
+  UNION ALL SELECT user_id,currency,0,0,price,0,0 FROM calls WHERE state='reserved' AND points=0
   UNION ALL SELECT user_id,currency,0,0,0,available_delta,held_delta FROM ledger
 ), account_totals AS (
   SELECT user_id,currency,sum(funded) paid,sum(spent) spent,sum(reserved) reserved,sum(net) net,sum(held) held

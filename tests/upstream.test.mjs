@@ -124,7 +124,7 @@ test('Provider catalog, fixed destinations, bounded jobs, live-only settlement a
       )
     await admin.post(
       '/api/ops/products',
-      { slug, sourceId: id, title: slug, description: 'Example', price: 3 },
+      { slug, sourceId: id, title: slug, description: 'Example', price: 5 },
       201,
     )
     await admin.post('/api/ops/products/' + slug, { published: true, rightsConfirmed: true })
@@ -148,7 +148,7 @@ test('Provider catalog, fixed destinations, bounded jobs, live-only settlement a
   const receipt = await invoke('google', q, 200, nonce)
   for (const result of [receipt, await admin.get('/api/ops'), await user.get('/api/catalog')])
     assert.doesNotMatch(JSON.stringify(result), /bright[ _-]*data|web unlocker/i)
-  assert.equal(receipt.charged, 3)
+  assert.equal(receipt.charged, 5)
   assert.equal(receipt.unitsPerCurrency, 1000)
   assert.deepEqual(receipt.data.result.organic, records)
   assert.deepEqual(await invoke('google', q, 200, nonce), receipt)
@@ -170,6 +170,6 @@ test('Provider catalog, fixed destinations, bounded jobs, live-only settlement a
   assert.equal(calls.at(-3).u.searchParams.get('discover_by'), 'keyword')
   for (const bad of ['invalid', 'oversize', 'echo', 'redirect', 'pending', 'empty'])
     assert.equal((await invoke('google', bad, 502)).charged, 0)
-  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 79, held: 0 })
+  assert.deepEqual(await first('SELECT available,held FROM wallets'), { available: 65, held: 0 })
   assert.equal((await admin.get('/api/ops/reconcile')).ok, true)
 })

@@ -15,6 +15,7 @@ export type Call = {
   charged: number
   title: string
   sponsored: number
+  points: number
   finished_at: number | null
   key_label: string
   key_prefix: string
