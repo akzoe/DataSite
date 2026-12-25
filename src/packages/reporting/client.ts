@@ -22,13 +22,13 @@ export type Usage = {
   attempts: number
   charged: number
 }
-type Report = {
-  balance: Record<keyof typeof fields, number> | null
-  usage: Usage
-} & (
+type StatementPage =
   | ({ group: 'ledger' } & Page<Entry>)
   | ({ group: Exclude<keyof typeof groups, 'ledger'> } & Page<Usage & { id: string; label?: string }>)
-)
+type Report = StatementPage & {
+  balance: Record<keyof typeof fields, number> | null
+  usage: Usage
+}
 export const fieldsList = Object.keys(fields) as (keyof typeof fields)[]
 
 function statementDownload(month: string, currency: string, data?: Report) {
@@ -52,14 +52,22 @@ function statementDownload(month: string, currency: string, data?: Report) {
 
 export const thisMonth = () => new Date().toISOString().slice(0, 7)
 export function statementQuery(filter: { month: string; currency: string; group: keyof typeof groups }) {
-  async function read(after?: Cursor) {
-    const page = await api<Report>('/api/me/statement', { ...filter, after })
+  const path = '/api/me/statement'
+  function checked<T extends StatementPage>(page: T) {
     if (page.group !== filter.group)
       throw Error('The statement grouping changed. Refresh the statement.')
-    return { ...page, csv: statementDownload(filter.month, filter.currency, page) }
+    return page
+  }
+  async function read(after: Cursor) {
+    return checked(
+      await api<StatementPage>(path, { ...filter, after }, 'POST', { Prefer: 'statement=items' }),
+    )
   }
   return {
-    first: () => read(),
+    async first() {
+      const page = checked(await api<Report>(path, filter))
+      return { ...page, csv: statementDownload(filter.month, filter.currency, page) }
+    },
     async ledger(after: Cursor) {
       const page = await read(after)
       if (page.group !== 'ledger') throw Error('Expected statement transactions.')
