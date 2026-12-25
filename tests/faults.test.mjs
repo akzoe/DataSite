@@ -43,7 +43,9 @@ test('An audit write failure rolls back the payment, wallet and ledger before a 
 })
 
 test('Failed reservation and settlement writes have distinct, retry-safe outcomes', async (t) => {
-  const { register, observed, first, exec, client, mf } = await createTestMarket(t, { live: false })
+  const { register, observed, first, exec, client, mf, backdateHold } = await createTestMarket(t, {
+    live: false,
+  })
   const admin = await register('manager', true)
   const user = await register('consumer')
   await product(admin, { price: 7 })
@@ -80,14 +82,23 @@ test('Failed reservation and settlement writes have distinct, retry-safe outcome
   )
   assert.deepEqual(stored, { state: 'reserved', result: null, finished_at: null })
   assert.ok((await admin.get('/api/ops/reconcile')).ok)
-  if (process.env.DATASITE_FULL_DELAY === '1') {
-    await delay(121000)
-    const worker = await mf.getWorker()
-    await Promise.all([worker.scheduled({ cron: '*/2 * * * *' }), admin.post('/api/ops/recover', {})])
-    assert.equal((await call(failedCapture, 502)).body.error, 'expired_hold')
-    assert.equal(observed.length, 2)
-    assert.deepEqual(await balance(), { available: 93, held: 0, orders: 2, captures: 1, releases: 1 })
-    assert.ok((await admin.get('/api/ops/reconcile')).ok)
+  const realTime = process.env.DATASITE_FULL_DELAY === '1'
+  if (realTime) await delay(121000)
+  else {
+    await backdateHold(pending.body.requestId)
+    await assert.rejects(
+      exec('UPDATE calls SET created_at=unixepoch() WHERE id=?', pending.body.requestId),
+      /immutable_call/,
+    )
+  }
+  assert.equal((await admin.get('/api/ops/reconcile')).issues[0].reason, 'expired_hold')
+  const worker = await mf.getWorker()
+  await Promise.all([worker.scheduled({ cron: '*/2 * * * *' }), admin.post('/api/ops/recover', {})])
+  assert.equal((await call(failedCapture, 502)).body.error, 'expired_hold')
+  assert.equal(observed.length, 2)
+  assert.deepEqual(await balance(), { available: 93, held: 0, orders: 2, captures: 1, releases: 1 })
+  assert.ok((await admin.get('/api/ops/reconcile')).ok)
+  if (realTime) {
     console.log(
       'Full 121s settlement failure recovery: 100 credited, 7 charged, 7 released, 93 available',
     )

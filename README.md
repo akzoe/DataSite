@@ -73,7 +73,7 @@ DATASITE_FULL_DELAY=1 npm run verify
 node scripts/measure-history.mjs
 ```
 
-首个命令会在本地建立临时客户并核对测试点。日常运行 `npm test` 会先重新构建，避免测试旧产物。完整验证生成类型、检查 TypeScript、构建 Worker 和前端，然后用 Miniflare、D1、SQLite 与 Chromium 运行测试。开启 `DATASITE_FULL_DELAY` 会额外等待 121 秒再验证扣款失败后的恢复。测试中出现的写入失败是故障注入，结果以断言和退出码为准。
+首个命令会在本地建立临时客户并核对测试点。日常运行 `npm test` 会先重新构建，避免测试旧产物。完整验证生成类型、检查 TypeScript、构建 Worker 和前端，然后用 Miniflare、D1、SQLite 与 Chromium 运行测试。日常测试只在临时 D1 中把扣款失败的冻结时间往前调 121 秒，恢复字段保护后，再核对定时和人工恢复是否只退款一次。`DATASITE_FULL_DELAY=1` 保留真实的 121 秒等待，发布前仍需运行。测试中出现的写入失败是故障注入，结果以断言和退出码为准。
 
 后端使用 Zod 校验输入，Better Auth 和 Drizzle 管理用户与会话。账务使用参数化 D1 SQL 和触发器。前端使用 Vite、React、Tailwind 和 Radix Dialog。目录 `migrations/` 是数据库变更的唯一来源。详见[运行与故障处理](docs/OPERATIONS.md)。
 

@@ -106,19 +106,25 @@ export async function openFixture(
       .prepare(q)
       .bind(...args)
       .run()
-  // Seed a historical settled row atomically while restoring the production window trigger.
-  const backdateSettlement = async (q, ...args) => {
-    const trigger = await first(
-      "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='call_finish'",
-    )
+  const backdate = async (guard, q, ...args) => {
+    const trigger = await first("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name=?", guard)
     assert.ok(trigger?.sql)
     return db.batch([
-      db.prepare('DROP TRIGGER call_finish'),
+      db.prepare('DROP TRIGGER ' + guard),
       db.prepare(q).bind(...args),
       db.prepare(trigger.sql),
     ])
   }
-  return { mf, db, observed, url, first, exec, backdateSettlement }
+  const backdateSettlement = (q, ...args) => backdate('call_finish', q, ...args)
+  const backdateHold = async (id) => {
+    const [, result] = await backdate(
+      'call_fixed',
+      "UPDATE calls SET created_at=unixepoch()-121 WHERE id=? AND state='reserved'",
+      id,
+    )
+    assert.equal(result.meta.changes, 1)
+  }
+  return { mf, db, observed, url, first, exec, backdateSettlement, backdateHold }
 }
 
 async function migrateD1(db) {
