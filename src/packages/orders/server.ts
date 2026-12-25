@@ -136,17 +136,23 @@ export async function savedResult(c: Ctx) {
 
 export function reviewQueue(db: D1Database, pending: boolean, after?: Cursor) {
   const condition = pending ? "p.state='pending'" : "p.state<>'pending'"
+  const query = `SELECT p.*,u.email,r.email AS reviewer_email FROM payments p JOIN user u ON p.user_id=u.id LEFT JOIN user r ON r.id=p.reviewer
+    WHERE ${condition} AND p.nonce<>'TRIAL'`
+  if (pending && after?.rank === 1)
+    return sql(
+      db,
+      `${query} AND (p.currency='TST')=1 AND (p.created_at,p.id)>(?,?) ORDER BY p.created_at,p.id LIMIT 101`,
+      after.time,
+      after.id,
+    )
+  // currency is NOT NULL. Both ranks let SQLite use payments_review in queue order.
+  const ranks = pending ? " AND (p.currency='TST') IN (0,1)" : ''
   const sort = pending ? "(p.currency='TST'),p.created_at,p.id" : 'p.reviewed_at DESC,p.id DESC'
   const page = pending
     ? "AND ((p.currency='TST'),p.created_at,p.id)>(?,?,?)"
     : 'AND (p.reviewed_at,p.id)<(?,?)'
   const args = after ? [...(pending ? [after.rank ?? 0] : []), after.time, after.id] : []
-  return sql(
-    db,
-    `SELECT p.*,u.email,r.email AS reviewer_email FROM payments p JOIN user u ON p.user_id=u.id LEFT JOIN user r ON r.id=p.reviewer
-    WHERE ${condition} AND p.nonce<>'TRIAL' ${after ? page : ''} ORDER BY ${sort} LIMIT 101`,
-    ...args,
-  )
+  return sql(db, `${query}${ranks} ${after ? page : ''} ORDER BY ${sort} LIMIT 101`, ...args)
 }
 export function reviewPage(rows: Row[], pending: boolean) {
   const last = rows[99]
