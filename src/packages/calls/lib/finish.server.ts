@@ -42,20 +42,22 @@ export async function finishCall(c: Ctx, reservation: Reservation) {
     else failure = 'invalid_payload'
   }
   // A failed acknowledgement is ambiguous. Only the stored transition may decide the outcome.
+  const state = sealed ? 'succeeded' : 'released'
   const updated = await sql(
     db,
     `UPDATE calls SET state=?,finished_at=unixepoch(),result=?,failure=?,sent_at=?,upstream_status=?
     WHERE id=? AND state='reserved' AND created_at>unixepoch()-${reservationSeconds}
-    RETURNING id,currency,price,state,fingerprint,failure,sponsored,points,result`,
-    sealed ? 'succeeded' : 'released',
+    RETURNING id,currency,price,state,fingerprint,failure,sponsored,points`,
+    state,
     sealed,
     failure,
     trace.sentAt,
     trace.status,
     id,
-  ).first<Order>()
+  ).first<Omit<Order, 'result'>>()
+  if (updated?.id === id && updated.state === state) return { ...updated, result: sealed }
   // A sweeper may have won the race, or the hold may have just expired.
-  const settled = updated ?? (await existing())
+  const settled = await existing()
   if (!settled) fail(503, 'retry_same_key')
   return settled
 }
