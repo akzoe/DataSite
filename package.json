@@ -14,7 +14,9 @@
     "lint:boundaries": "NODE_OPTIONS=--import=./scripts/depcruise.mjs depcruise src shared worker scripts tests cloudflare.config.ts vite.config.ts",
     "test:packages": "node --import tsx --test 'src/packages/*/tests/**/*.test.{ts,tsx}'",
     "test": "npm run test:packages && npm run build && node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:overlap": "npm run test:packages && npm run build && node scripts/test-integration.mjs",
     "verify": "npm run types && npm run typecheck && npm run lint:boundaries && npm test",
+    "verify:overlap": "npm run types && npm run typecheck && npm run lint:boundaries && npm run test:overlap",
     "setup": "node scripts/setup.mjs",
     "reconcile": "node scripts/reconcile.mjs",
     "smoke": "node scripts/smoke.mjs"

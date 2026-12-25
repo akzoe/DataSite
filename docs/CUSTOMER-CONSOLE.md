@@ -13,4 +13,4 @@
 | Edit Profile、Security | `/profile`、`/account` | `POST /api/me/profile` 仅更新显示名。邮箱验证、会话、一次性恢复密钥沿用原有接口。没有新增 MFA，注销走隐私申请。 |
 | Team | `/team` | `GET/POST /api/me/team` 已验证邮箱可建队和站内邀请。邀请七天过期，每人至多加入一个团队。仅共享显示名与最近 30 天在组时间重叠的调用总数。团队所有者管理名册，不能代成员操作或查阅个人数据。 |
 
-[页面回归](../tests/customer-console.test.mjs)覆盖 21 个入口，另有[指标](../tests/customer-metrics.test.mjs)、[账单](../tests/customer-billing.test.mjs)、[团队](../tests/customer-team.test.mjs)及[资料](../tests/edit-profile.test.mjs)接口测试。上线前按[发布手册](OPERATIONS.md#发布与回退)执行迁移。
+[页面回归](../tests/customer-console.test.mjs)覆盖登录与仪表盘导航，核对资料、提醒和账单保存后的持久化，以及试玩页检索不会创建订单；另有[指标](../tests/customer-metrics.test.mjs)、[账单](../tests/customer-billing.test.mjs)、[团队](../tests/customer-team.test.mjs)及[资料](../tests/edit-profile.test.mjs)接口测试。上线前按[发布手册](OPERATIONS.md#发布与回退)执行迁移。
