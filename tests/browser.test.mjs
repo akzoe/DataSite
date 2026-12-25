@@ -480,6 +480,69 @@ test('Chromium: retrying a lost top-up response after approval never asks for a 
   assert.equal((await first('SELECT count(*) n FROM payments')).n, 1)
 })
 
+test('Chromium: reuse catalog groups across pages and refresh them on a new search or release', async (t) => {
+  const { product } = await import('../src/packages/verification/market.mjs')
+  const { url, register } = await createTestMarket(t, { browser: true, live: false })
+  const admin = await register('publisher', true)
+  await product(admin)
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  page.setDefaultTimeout(6000)
+  const categories = page.getByRole('navigation', { name: 'Categories' })
+  const category = (name) => categories.getByRole('link', { name })
+  const cards = () =>
+    page.evaluate(() => Array.from(document.querySelectorAll('article a'), (a) => a.pathname))
+  await page.goto(url + '/#catalog')
+  await category('Available APIs 1').waitFor()
+  await page.evaluate(() => {
+    window.scraperReads = 0
+    const split = String.prototype.split
+    String.prototype.split = function (...args) {
+      if (args[0] === ':' && this.startsWith('scrape:')) window.scraperReads++
+      return split.apply(this, args)
+    }
+  })
+  const scrapers = category(/^Scrapers /)
+  const count = Number((await scrapers.textContent()).match(/\d+$/)[0])
+  await scrapers.click()
+  await page.getByRole('heading', { level: 1, name: /^Scrapers/ }).waitFor()
+  const initialReads = await page.evaluate(() => window.scraperReads)
+  const first = await cards()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByRole('button', { name: 'Previous', disabled: false }).waitFor()
+  const second = await cards()
+  assert.equal(second.length, 12)
+  assert.ok(second.every((href) => !first.includes(href)))
+  await page.getByRole('button', { name: 'Previous' }).click()
+  await page.getByRole('button', { name: 'Previous', disabled: true }).waitFor()
+  assert.deepEqual(await cards(), first)
+  const select = page.getByLabel('Select page')
+  await select.selectOption({ index: (await select.locator('option').count()) - 1 })
+  await page.getByRole('button', { name: 'Next', disabled: true }).waitFor()
+  assert.ok((await cards()).every((href) => !first.includes(href) && !second.includes(href)))
+  await select.selectOption('1')
+  await page.getByRole('button', { name: 'Previous', disabled: true }).waitFor()
+  assert.deepEqual(await cards(), first)
+  assert.equal((await page.evaluate(() => window.scraperReads)) - initialReads, 0)
+  assert.equal(initialReads, count)
+
+  const search = page.getByRole('searchbox')
+  for (const site of ['github.com', 'amazon.com']) {
+    await search.fill(site)
+    await search.press('Enter')
+    await page.locator(`article a[href="/sites/${site}"]`).waitFor()
+    assert.deepEqual(await cards(), ['/sites/' + site])
+  }
+  await admin.post('/api/ops/products/places', { published: false })
+  await page.getByRole('link', { name: 'Pricing', exact: true }).first().click()
+  await page.getByRole('heading', { name: 'Pricing and plans' }).waitFor()
+  await page.getByRole('link', { name: 'All APIs', exact: true }).first().click()
+  await category('Available APIs 0').click()
+  await page.getByText('No products in this category yet.').waitFor()
+  assert.deepEqual(await cards(), [])
+})
+
 test('Chromium: browse the data directory without calling upstream and replace a preview when published', async (t) => {
   const { url, register, observed } = await createTestMarket(t, { browser: true })
   const admin = await register('publisher', true)
