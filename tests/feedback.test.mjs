@@ -69,8 +69,12 @@ test('Only completed trials qualify. Repeat opens, concurrent changes, withdrawa
   const nonce = randomUUID()
   await a.use('data', 200, nonce)
   await a.use('data', 200, nonce)
+  assert.equal((await b.get('/api/me')).trialFeedback, false)
+  const profile = await a.get('/api/me')
+  assert.equal(profile.trialFeedback, true)
+  assert.equal(profile.directoryFeedback, false)
+  assert.equal(profile.observing, true)
   await b.use()
-  assert.equal((await a.get('/api/me')).trialFeedback, true)
   assert.equal(bounds(await prospects()), null)
   await a.post(path, { ...a.details, choice: 'accept', revision: 0 }, 403)
   const baseline = await untouched()
@@ -119,13 +123,27 @@ test('Only completed trials qualify. Repeat opens, concurrent changes, withdrawa
   console.log('Isolated survey', JSON.stringify({ beforeWithdrawal: snapshot, afterWithdrawal: end }))
 })
 
-test('Live-capable builds keep the test survey disabled even with a successful trial', async (t) => {
-  const { customer, first } = await sandbox(t, { live: true })
+test('Live-capable profiles skip survey views with transfers both off and on', async (t) => {
+  const { customer, first, exec } = await sandbox(t, { live: true })
   const a = await customer('trial')
   await a.use()
-  assert.equal((await a.get('/api/me')).trialFeedback, false)
+  const profile = await a.get('/api/me')
+  assert.equal(profile.trialFeedback, false)
+  assert.equal(profile.directoryFeedback, false)
+  assert.equal(profile.observing, false)
+  assert.equal(profile.settings, null)
   await a.post(path, a.details, 403)
   assert.equal((await first('SELECT count(*) n FROM trial_feedback')).n, 0)
+
+  await exec('DROP VIEW trial_audience')
+  assert.deepEqual(await a.get('/api/me'), profile)
+  const settings = { currency: 'USD', instructions: 'Test transfer' }
+  await exec(
+    'UPDATE settings SET active=1,currency=?,instructions=?',
+    settings.currency,
+    settings.instructions,
+  )
+  assert.deepEqual(await a.get('/api/me'), { ...profile, settings })
 })
 
 test('Chromium: compare the free source, opt in, decline, change and withdraw without paying', async (t) => {
