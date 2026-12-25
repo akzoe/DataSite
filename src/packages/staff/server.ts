@@ -93,6 +93,7 @@ export async function prepareVerification(c: Ctx) {
 }
 export async function readUsage(c: Ctx) {
   // UTC days, limited to seven. No queries, credentials, contact details or payloads.
+  // Hint a sparse week so SQLite can seek by date before ANALYZE and still use calls_product after it.
   const results = await c.env.DB.prepare(
     `WITH traffic AS (
     SELECT slug,count(*) AS accepted,sum(sponsored) AS attempts,count(sent_at) AS submitted,
@@ -103,14 +104,18 @@ export async function readUsage(c: Ctx) {
       sum(failure='no_results') AS empty,sum(failure='invalid_payload') AS invalid,
       sum(failure='source_rejected') AS refused,sum(failure='source_busy') AS busy,
       count(r.seq) AS known,sum(r.usd_micros) AS micros
-    FROM calls c LEFT JOIN current_costs r ON r.call_id=c.id WHERE c.created_at>=(unixepoch()/86400-6)*86400 GROUP BY slug
-  ), invalids AS (
-    SELECT slug,sum(rejected) AS rejected FROM input_rejections WHERE day>=unixepoch()/86400-6 GROUP BY slug
+    FROM calls c LEFT JOIN current_costs r ON r.call_id=c.id
+    WHERE likelihood(c.created_at>=(unixepoch()/86400-6)*86400,0.005) GROUP BY slug
+  ), activity AS (
+    SELECT slug,sum(rejected) AS rejected FROM (
+      SELECT slug,rejected FROM input_rejections WHERE day>=unixepoch()/86400-6
+      UNION ALL SELECT slug,NULL FROM traffic
+    ) GROUP BY slug
   )
   SELECT p.slug,p.site,p.currency,t.accepted,t.attempts,t.submitted,t.pending,t.successes,
-    t.failed,t.returned,t.duration,t.denied,t.timed_out,t.empty,t.invalid,t.refused,t.busy,i.rejected,t.known,t.micros
-    FROM api_operations p LEFT JOIN traffic t ON t.slug=p.slug
-    LEFT JOIN invalids i ON i.slug=p.slug WHERE t.accepted IS NOT NULL OR i.rejected IS NOT NULL
+    t.failed,t.returned,t.duration,t.denied,t.timed_out,t.empty,t.invalid,t.refused,t.busy,a.rejected,t.known,t.micros
+    FROM activity a JOIN api_operations p ON p.slug=a.slug
+    LEFT JOIN traffic t ON t.slug=a.slug
     ORDER BY t.failed DESC,t.accepted DESC,p.slug`,
   ).all()
   return c.json(results.results)
