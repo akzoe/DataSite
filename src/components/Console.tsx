@@ -2,7 +2,7 @@ import { sponsored, accessFor, pauseMessage } from '@/packages/trials/client'
 import { issueKey } from '@/packages/keys/client'
 import { callSession } from '@/packages/calls/client'
 import { interpretReceipt, type ResponseInfo } from '@/packages/calls/receipt'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ArrowRight, Check, KeyRound } from 'lucide-react'
 import { str } from '@/packages/presentation/index'
 import { messages } from '@/packages/presentation/messages'
@@ -18,6 +18,7 @@ const storageNotice =
 
 function Receipt({ info, op }: { info: ResponseInfo; op: Operation }) {
   const { result, failure, nonce, message, code } = info
+  const response = useMemo(() => (result ? JSON.stringify(result, null, 2) : ''), [result])
   const reason = failure?.reason ?? code
   const order = result?.requestId ?? failure?.requestId
   const billing = interpretReceipt(info, sponsored(op.product))
@@ -68,10 +69,10 @@ function Receipt({ info, op }: { info: ResponseInfo; op: Operation }) {
         <>
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium">Response</span>
-            <CopyValue label="Copy response" value={JSON.stringify(result, null, 2)} />
+            <CopyValue label="Copy response" value={response} />
           </div>
           <pre data-testid="result" className="max-h-96 rounded-lg bg-subtle p-3">
-            {JSON.stringify(result, null, 2)}
+            {response}
           </pre>
         </>
       )}
