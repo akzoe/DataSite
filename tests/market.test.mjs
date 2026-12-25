@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import 'tsx/esm'
 import { createTestMarket, product } from '../src/packages/verification/market.mjs'
 import { offers, activate, verifyTrials } from '../src/packages/catalog/release.mjs'
 import { sponsorship } from '../src/packages/trials/index.ts'
@@ -109,6 +110,7 @@ test('Invalid keywords, types, URLs, and nested inputs consume zero requests. A 
   const own = await customer.get('/api/me/orders/' + body.requestId)
   const admin = await staff.get('/api/ops/orders/' + body.requestId)
   assert.equal(own.order.failure, body.reason)
+  assert.deepEqual(own.ledger, admin.ledger)
   assert.deepEqual(
     admin.ledger.map((row) => row.kind),
     ['hold', 'release'],
@@ -180,7 +182,7 @@ test('Pausing a trial, its site or all trials survives publishing. Previous rece
 })
 
 test('Order history pages, same-second inserts, retained customer results, operator lookup and 105 pending reviews', async (t) => {
-  const { first, exec, register, client, backdateSettlement } = await createTestMarket(t)
+  const { db, first, exec, register, client, backdateSettlement } = await createTestMarket(t)
   const staff = await register('ops', true),
     owner = await register('owner'),
     other = await register('other')
@@ -209,6 +211,27 @@ test('Order history pages, same-second inserts, retained customer results, opera
   )
   await exec(
     "UPDATE calls SET state='released',failure='expired_hold',finished_at=unixepoch() WHERE id LIKE 'order-%'",
+  )
+  const { orderDetail } = await import('../src/packages/orders/server.ts')
+  const DB = {
+    prepare: (query) => db.prepare(query),
+    async batch(statements) {
+      const results = await db.batch(statements)
+      const reads = results[1].meta.rows_read
+      assert.ok(reads < 20, `Single order read ${reads} ledger rows`)
+      return results
+    },
+  }
+  const { ledger } = await orderDetail(false)({
+    env: { DB },
+    var: { member: owner },
+    req: { param: () => receipt.requestId },
+    json: (value) => value,
+  })
+  assert.deepEqual(ledger, ops.ledger)
+  assert.deepEqual(
+    ledger.map((row) => row.kind),
+    ['hold', 'capture'],
   )
   const me = await owner.get('/api/me')
   assert.equal(me.calls.length, 50)

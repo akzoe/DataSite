@@ -105,10 +105,11 @@ export function orderDetail(operator: boolean) {
           WHERE c.id=? ${operator ? '' : 'AND c.user_id=?'}`,
         ...args,
       ),
+      // +seq keeps integer order without favoring an account-wide scan over (kind,event_id) lookups.
       sql(
         db,
         `SELECT seq,event_id,kind,currency,available_delta,held_delta,created_at FROM ledger
-        WHERE event_id=? AND kind IN ('hold','capture','release') ${operator ? '' : 'AND user_id=?'} ORDER BY seq`,
+        WHERE event_id=? AND kind IN ('hold','capture','release') ${operator ? '' : 'AND user_id=?'} ORDER BY +seq`,
         ...args,
       ),
     ])
