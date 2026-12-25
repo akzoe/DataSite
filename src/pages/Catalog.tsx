@@ -1,7 +1,7 @@
 import { sponsored, offerStatus, quotaInfo } from '@/packages/trials/client'
 import { siteUrl, categories, shopLink, type Route } from '@/packages/navigation/index'
-import { searchMarket, matches } from '@/packages/store/search'
-import { useState } from 'react'
+import { prepareMarketSearch, matches } from '@/packages/store/search'
+import { useMemo, useState } from 'react'
 import {
   ArrowRight,
   ArrowLeft,
@@ -221,10 +221,11 @@ function SectionLink({
 
 export function Catalog({ current, market, ...actions }: Actions & { market: Market; current: Route }) {
   const { profile, start } = actions
-  const { query } = current
+  const { path, query } = current
   const home = current.section === 'home'
+  const selectPage = useMemo(() => prepareMarketSearch(market, path, query), [market, path, query])
   const { mode, active, entries, sections, methods, items, filtered, total, pages, page, visible } =
-    searchMarket(market, current)
+    selectPage(current.page)
   const jump = (n: number) => {
     location.hash = shopLink(current.path, query, n).slice(1)
   }
