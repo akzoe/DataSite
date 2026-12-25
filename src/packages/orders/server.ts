@@ -38,16 +38,24 @@ export function transactions(
   kind: 'payments' | 'ledger' | 'keys',
   after?: Cursor,
 ) {
+  const rank = after?.rank ?? 0
+  const args = after ? [rank, after.time, after.id] : []
+  function page(group: string) {
+    // In the last group, ordering by the fixed rank makes SQLite sort all remaining rows.
+    if (after && rank === 0)
+      return `AND (${group})=? AND (created_at,id)<(?,?) ORDER BY created_at DESC,id DESC`
+    const filter = after ? `AND ((${group}),created_at,id)<(?,?,?)` : ''
+    return `${filter} ORDER BY (${group}) DESC,created_at DESC,id DESC`
+  }
   if (kind === 'keys')
     return sql(
       db,
       `SELECT k.id,k.label,k.prefix,k.currency,k.created_at,k.revoked_at,
       (SELECT max(c.created_at) FROM calls c WHERE c.key_id=k.id) last_used,
       (SELECT count(*) FROM calls c WHERE c.key_id=k.id) calls
-      FROM api_keys k WHERE k.user_id=? ${after ? 'AND ((k.revoked_at IS NULL),k.created_at,k.id)<(?,?,?)' : ''}
-      ORDER BY (k.revoked_at IS NULL) DESC,k.created_at DESC,k.id DESC LIMIT 51`,
+      FROM api_keys k WHERE k.user_id=? ${page('k.revoked_at IS NULL')} LIMIT 51`,
       owner,
-      ...(after ? [after.rank ?? 0, after.time, after.id] : []),
+      ...args,
     )
   if (kind === 'ledger')
     return sql(
@@ -60,10 +68,9 @@ export function transactions(
   return sql(
     db,
     `SELECT id,currency,amount,state,created_at,reviewed_at,note,nonce='TRIAL' AS trial
-    FROM payments WHERE user_id=? ${after ? "AND ((state='pending'),created_at,id)<(?,?,?)" : ''}
-    ORDER BY (state='pending') DESC,created_at DESC,id DESC LIMIT 51`,
+    FROM payments WHERE user_id=? ${page("state='pending'")} LIMIT 51`,
     owner,
-    ...(after ? [after.rank ?? 0, after.time, after.id] : []),
+    ...args,
   )
 }
 
