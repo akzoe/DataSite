@@ -13,7 +13,7 @@ export async function listCustomers(c: Ctx) {
     c.env.DB,
     `SELECT u.id,u.name,u.email,u.email_verified,u.created_at,
     r.created_at AS restricted,
-    (SELECT count(*) FROM api_keys k WHERE k.user_id=u.id AND revoked_at IS NULL) AS keys,
+    (SELECT count(*) FROM api_keys k WHERE k.user_id=u.id AND (revoked_at IS NULL)=1) AS keys,
     (SELECT count(*) FROM calls x WHERE x.user_id=u.id) AS requests,
     (SELECT max(x.created_at) FROM calls x WHERE x.user_id=u.id) AS latest,
     (SELECT count(*) FROM calls x WHERE x.user_id=u.id AND sponsored=1) AS attempts
