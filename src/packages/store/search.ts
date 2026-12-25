@@ -1,9 +1,17 @@
 import { groupBy, type Market, type Operation } from './client'
 import { categories, scraperTabs, scraperTab, type Route } from '../navigation/index'
 const pageSize = 12
-export function matches(items: Operation[], query: string) {
+export function matches(items: Operation[], query: string, limit = Infinity) {
+  if (limit <= 0) return []
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
-  return terms.length ? items.filter((i) => terms.every((term) => i.search.includes(term))) : items
+  if (!terms.length) return limit < items.length ? items.slice(0, limit) : items
+  const results: Operation[] = []
+  for (const item of items) {
+    if (!terms.every((term) => item.search.includes(term))) continue
+    results.push(item)
+    if (results.length >= limit) break
+  }
+  return results
 }
 
 export function searchMarket(market: Market, current: Route) {

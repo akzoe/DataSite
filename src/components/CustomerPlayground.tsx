@@ -37,7 +37,7 @@ export default function CustomerPlayground({ profile, market }: { profile: Profi
   const [input, setInput] = useState('')
   const query = input.trim()
   const direct = query && market.directMatch(query)
-  const results = query && !direct ? matches(market.items, query) : []
+  const results = query && !direct ? matches(market.items, query, 8) : []
   // A recent paid call and a trial on the same target have different terms.
   const recent = new Map<string, { op: Operation; call: Profile['calls'][number] }>()
   for (const call of profile.calls) {
@@ -76,11 +76,7 @@ export default function CustomerPlayground({ profile, market }: { profile: Profi
       {query ? (
         <Panel title="Matching APIs">
           <div className="divide-y border-t px-5">
-            {direct ? (
-              <Target op={direct} />
-            ) : (
-              results.slice(0, 8).map((op) => <Target op={op} key={op.href} />)
-            )}
+            {direct ? <Target op={direct} /> : results.map((op) => <Target op={op} key={op.href} />)}
             {!direct && !results.length && (
               <Empty>No matching APIs. Try a domain or a shorter phrase.</Empty>
             )}
