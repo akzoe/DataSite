@@ -138,6 +138,52 @@ test('Real cost is independent of price. Zero, unknown, failed orders, correctio
   assert.doesNotMatch(JSON.stringify(await customer.get('/api/me/orders/' + a)), /INV-|micros/)
 })
 
+test('Audit search merges subject, action and operator matches once per sequence across pages', async (t) => {
+  const { register, exec } = await createTestMarket(t, { live: false })
+  const admin = await register('auditor', true)
+  const other = await register('other', true)
+  const path = '/api/ops/audit'
+  await exec(
+    `WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<240)
+    INSERT INTO audit(seq,user_id,action,subject,details,created_at)
+    SELECT i,CASE WHEN i%2=0 THEN ? ELSE ? END,
+      CASE WHEN i%3=0 THEN ? ELSE 'access_changed' END,
+      CASE WHEN i%4=1 THEN ? ELSE 'customer-'||i END,
+      CASE WHEN i=3 THEN '{bad' ELSE json_object('n',i) END,1 FROM n`,
+    admin.id,
+    other.id,
+    admin.email,
+    admin.email,
+  )
+  const all = Array.from({ length: 240 }, (_, i) => 240 - i)
+  for (const [query, expected] of [
+    ['  ', all],
+    [admin.email, all.filter((i) => i % 2 === 0 || i % 3 === 0 || i % 4 === 1)],
+    [` ${admin.email.toUpperCase()} `, all.filter((i) => i % 2 === 0)],
+    ['customer-3', [3]],
+    ['missing', []],
+  ]) {
+    let after
+    for (let offset = 0; ; offset += 50) {
+      const { items, next } = await admin.post(path, { query, after })
+      const ids = expected.slice(offset, offset + 50)
+      assert.deepEqual(
+        items.map((item) => item.seq),
+        ids,
+        query,
+      )
+      for (const { seq, operator, details } of items) {
+        assert.equal(operator, seq % 2 === 0 ? admin.email : other.email)
+        assert.equal(details, seq === 3 ? null : JSON.stringify({ n: seq }))
+      }
+      assert.deepEqual(next, offset + 50 < expected.length ? { time: ids.at(-1), id: '' } : null)
+      if (!next) break
+      after = next
+    }
+  }
+  await admin.post(path, { query: admin.email, after: { time: '240', id: '' } }, 400)
+})
+
 test('Same-second customers, revoked keys, costs, grouped usage and audit page without gaps or unrelated rows', async (t) => {
   const { admin, customer, exec, first } = await fixture(t)
   const series = 'WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<55) '
