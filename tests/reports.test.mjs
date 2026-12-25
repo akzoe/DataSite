@@ -1,7 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import 'tsx/esm'
 import { createTestMarket, product } from '../src/packages/verification/market.mjs'
+
+async function statementItems(actor, body, status = 200) {
+  return (await actor.request('/api/me/statement', 'POST', body, status, { Prefer: 'statement=items' }))
+    .body
+}
 
 const month = new Date().toISOString().slice(0, 7)
 async function fixture(t) {
@@ -15,8 +21,50 @@ async function fixture(t) {
     env.client().call('places', key, nonce, { value }, status)
   return { ...env, admin, customer, call }
 }
+test('Statement retry keeps the cursor and accepts both page formats without replacing the first summary', async (t) => {
+  const { statementQuery } = await import('../src/packages/reporting/client.ts')
+  const filter = { month: '2025-03', currency: 'USD', group: 'ledger' }
+  const after = { time: 52, id: '' }
+  const first = {
+    group: 'ledger',
+    items: [{ seq: 53 }],
+    next: after,
+    balance: { closing: 1500 },
+    usage: { requests: 27 },
+  }
+  const second = { group: 'ledger', items: [{ seq: 51 }], next: null }
+  const replies = [
+    first,
+    null,
+    second,
+    { ...first, ...second, balance: { closing: 2500 } },
+    { ...second, group: 'key' },
+    { ...first, balance: { closing: 3000 } },
+  ]
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    requests.push([url, JSON.parse(String(init.body)), new Headers(init.headers).get('Prefer')])
+    const reply = replies.shift()
+    if (!reply) throw Error('offline')
+    return Response.json(reply)
+  })
+  const query = statementQuery(filter)
+  const original = await query.first()
+  await assert.rejects(query.ledger(after), /Connection lost/)
+  assert.deepEqual(await query.ledger(after), second)
+  assert.deepEqual((await query.ledger(after)).items, second.items)
+  await assert.rejects(query.ledger(after), /grouping changed/)
+  const refreshed = await query.first()
+  assert.match(decodeURIComponent(original.csv.href), /,1\.500,/)
+  assert.match(decodeURIComponent(refreshed.csv.href), /,3\.000,/)
+  assert.deepEqual(original.usage, first.usage)
+  const full = ['/api/me/statement', filter, null]
+  const next = ['/api/me/statement', { ...filter, after }, 'statement=items']
+  assert.deepEqual(requests, [full, next, next, next, next, full])
+})
+
 test('Monthly statements reconcile balances including an earlier hold, separate keys, releases and other customers', async (t) => {
-  const { customer, call, register, exec, first } = await fixture(t)
+  const { customer, call, register, exec, first, client } = await fixture(t)
   const path = '/api/me/statement',
     args = { month, currency: 'TST' }
   const other = await register('other')
@@ -65,6 +113,22 @@ test('Monthly statements reconcile balances including an earlier hold, separate 
     assert.ok(JSON.stringify(report.items).includes(expected))
     assert.doesNotMatch(JSON.stringify(report), /secret search|ds_test_[\w-]{7}/)
   }
+  const ledger = { ...args, group: 'ledger' }
+  assert.deepEqual(await statementItems(customer, ledger), await customer.post(path, ledger))
+  const request = { ...ledger, after: { time: Number.MAX_SAFE_INTEGER, id: '' } }
+  await statementItems(client(), request, 401)
+  await statementItems(customer, { ...request, owner: other.id }, 400)
+  await statementItems(customer, { ...request, after: { time: '1', id: '' } }, 400)
+  await statementItems(customer, { ...request, month: '2026-13' }, 400)
+  const emptyPage = { group: 'ledger', items: [], next: null }
+  assert.deepEqual(await statementItems(other, request), emptyPage)
+  assert.deepEqual(await statementItems(customer, { ...request, currency: 'USD' }), emptyPage)
+  const priorMonth = new Date(previous * 1000).toISOString().slice(0, 7)
+  const prior = await statementItems(customer, { ...request, month: priorMonth })
+  assert.deepEqual(
+    prior.items.map((row) => row.created_at),
+    [previous, previous],
+  )
   const empty = await other.post(path, args)
   assert.equal(empty.balance, null)
   assert.ok(Object.values(empty.usage).every((n) => n === 0))
@@ -184,13 +248,21 @@ test('Same-second customers, revoked keys, costs, grouped usage and audit page w
     [customer, '/api/me/history', { kind: 'keys' }, 56],
   ]) {
     let page = body.kind ? { items: me.keys, next: me.next.keys } : await actor.post(path, body)
+    const initial = page
     const ids = []
     for (;;) {
       ids.push(...page.items.map((r) => r.seq ?? r.id))
       assert.ok(ids.length <= count, path)
       if (!page.next) break
       assert.equal(page.items.length, 50)
-      page = await actor.post(path, { ...body, after: page.next })
+      const request = { ...body, after: page.next }
+      page = await actor.post(path, request)
+      if (path === '/api/me/statement') {
+        const { balance, usage, ...items } = page
+        assert.deepEqual(balance, initial.balance)
+        assert.deepEqual(usage, initial.usage)
+        assert.deepEqual(await statementItems(actor, request), items)
+      }
     }
     assert.equal(new Set(ids).size, count, path)
   }

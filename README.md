@@ -77,6 +77,6 @@ node scripts/measure-history.mjs
 
 后端使用 Zod 校验输入，Better Auth 和 Drizzle 管理用户与会话。账务使用参数化 D1 SQL 和触发器。前端使用 Vite、React、Tailwind 和 Radix Dialog。目录 `migrations/` 是数据库变更的唯一来源。详见[运行与故障处理](docs/OPERATIONS.md)。
 
-客户在「用量与账单」按 UTC 月、接口或密钥查用量，下载分币种月结汇总。运营人员可按权限查客户、订单、成本和操作审计。目录发布、回滚、暂停和账务核对见[运维手册](docs/OPERATIONS.md)。
+客户在「用量与账单」按 UTC 月、接口或密钥查用量，下载分币种月结汇总。翻页时汇总和下载内容保持不变。要看最新汇总，点击「Refresh statement」。运营人员可按权限查客户、订单、成本和操作审计。目录发布、回滚、暂停和账务核对见[运维手册](docs/OPERATIONS.md)。
 
 搜索与采集的每千次 3 USD 和原三项公开来源的每千次 10 USD [价格调查](docs/COMMERCIAL.md)各有 30 天窗口。符合条件的账号可在控制台选择或撤回答案。调查不会创建订单或收款。

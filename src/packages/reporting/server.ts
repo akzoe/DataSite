@@ -65,6 +65,11 @@ export async function statement(c: Ctx) {
           ...args,
           ...(after ? [after.id] : []),
         )
+  const kind = group === 'ledger' ? 'ledger' : 'groups'
+  if (after && c.req.header('Prefer') === 'statement=items') {
+    const rows = await details.all()
+    return c.json({ group, ...historyPage(rows.results, kind) })
+  }
   const [rows, balance, totals] = await db.batch<Record<string, unknown>>([
     details,
     // Run backwards from the wallet. Later postings cancel out, including holds released next month.
@@ -89,7 +94,7 @@ export async function statement(c: Ctx) {
       ...args,
     ),
   ])
-  const page = historyPage(rows.results, group === 'ledger' ? 'ledger' : 'groups')
+  const page = historyPage(rows.results, kind)
   return c.json({ group, ...page, balance: balance.results[0] ?? null, usage: totals.results[0] })
 }
 
