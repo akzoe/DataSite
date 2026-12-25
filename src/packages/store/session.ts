@@ -3,12 +3,13 @@ import { directoryOffer } from '../money/index'
 import { describeItem } from '../trials/index'
 import { api, describe, ServerError } from '../http/client'
 import { type Status } from '../store/models'
-import { type Profile } from '../profile/model'
+import { type SessionProfile } from '../profile/model'
 import { marketplace, type Market } from './client'
+const storefrontPages = ['catalog', 'home', 'sites', 'apis', 'docs']
 export function requiresCatalog(page: string) {
-  return ['catalog', 'home', 'sites', 'apis', 'docs', 'dashboard/playground'].includes(page)
+  return storefrontPages.includes(page) || page === 'dashboard/playground'
 }
-type Snapshot = { market?: Market; state: Status; me: Profile | null }
+type Snapshot = { market?: Market; state: Status; me: SessionProfile | null }
 export function createStorefront(load = loadMarket, request = api) {
   let generation = 0
   let cached: Awaited<ReturnType<typeof loadMarket>> | null = null
@@ -32,8 +33,10 @@ export function createStorefront(load = loadMarket, request = api) {
             state = data.catalog
           }
         }
+        if (id !== generation) return
+        const headers = storefrontPages.includes(page) ? { Prefer: 'profile=storefront' } : undefined
         const me = state.sessionPresent
-          ? await request<Profile>('/api/me').catch((e) => {
+          ? await request<SessionProfile>('/api/me', undefined, 'GET', headers).catch((e) => {
               if (e instanceof ServerError && e.status === 401) return null
               throw e
             })

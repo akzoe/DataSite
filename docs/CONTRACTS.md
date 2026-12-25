@@ -16,6 +16,7 @@
 
 [客户后台入口、接口与数据范围](CUSTOMER-CONSOLE.md)
 
+- **登录状态与历史**。`GET /api/me` 默认返回完整资料和四类首页历史。[商城会话](../src/packages/store/session.ts) 在商城路由用 `Prefer: profile=storefront` 读取成员、钱包、试用、设置和有效密钥的币种；控制台路由读完整响应。未知偏好和旧服务仍返回完整资料。改动同时核对商城与控制台往返、迟到响应、退出和换号。
 - **登录与恢复**。[access 与 signedIn](../src/packages/identity/server.ts) 管登录密钥和会话。[account 与 restore](../src/packages/identity/account.server.ts) 管恢复、验证申请和轮换确认。[rotateKey](../src/packages/keys/server.ts) 同批签发新密钥并撤销旧密钥。区分会话、恢复密钥和 [issueKey](../src/packages/keys/server.ts) 签发的分币种 API 密钥。核对[确认与失效规则](OPERATIONS.md#访问和密钥)，覆盖确认前中断和旧客户端。
 - **运营授权**。[staff](../src/packages/staff/server.ts) 写 `operators`。[operatorOnly](../src/packages/identity/server.ts) 将路由映射到[角色表](../src/packages/access/index.ts)。新入口同时测菜单和直接请求，确认其他角色取不到数据。客户暂停由 [setRestriction](../src/packages/access/server.ts) 写入 `call_restrictions`，影响新调用，保留旧回执。
 - **留言与法务**。[法务目录](../src/packages/presentation/legal.ts) 维护 `/legal/`、各文档路径和旧版页脚入口。[Trust](../src/pages/Trust.tsx) 按需加载[正文](../src/packages/presentation/legal-content.ts)，预选的联系主题沿用后台原值。页面承诺需与[联系流程](OPERATIONS.md#联系留言)一致。[contact](../src/packages/support/server.ts) 接收访客或登录客户留言，关联订单时检查归属。`inbox` 兼容旧 GET 和分页 POST。`handleContact` 在认领和重开时要求版本号，关闭时可省略。处理动作和审计一起落库。[scheduled](../worker/index.ts) 分批清理过期留言。

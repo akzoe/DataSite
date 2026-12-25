@@ -1,6 +1,6 @@
 import { survey } from './lib/offers.ts'
 import { useEffect, useRef } from 'react'
-import type { Profile } from '../profile/model'
+import type { SessionProfile } from '../profile/model'
 import type { Product } from '../store/models'
 import { api } from '../http/client'
 export const answers = {
@@ -25,7 +25,7 @@ export function answerOffer(
   })
 }
 
-export function useInterest(profile: Profile | null, query: string, product?: Product) {
+export function useInterest(profile: SessionProfile | null, query: string, product?: Product) {
   const observed = useRef(new Set<string>())
   const event = query
     ? 'search'

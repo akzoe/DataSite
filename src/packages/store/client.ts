@@ -1,11 +1,11 @@
 import { dataDescription, dataTitle, searchAlias } from './titles'
 import { parseOperation } from '../operation/index.ts'
 import { type Product, type Status } from '../store/models'
-import { type Profile } from '../profile/model'
+import { type SessionProfile } from '../profile/model'
 
 export type Actions = {
   quota: Status['sponsorship']
-  profile: Profile | null
+  profile: SessionProfile | null
   start: () => void
   refresh: () => Promise<void>
 }
