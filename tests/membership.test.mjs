@@ -69,6 +69,7 @@ test('Monthly membership points: grant, spend, refund, overage, renewal and expi
   const overage = await call()
   assert.equal(overage.body.charged, 5)
   assert.equal(overage.body.points, 0)
+  assert.deepEqual((await buyer.get('/api/me/orders/' + firstCall.body.requestId)).ledger, [])
   assert.deepEqual(await first('SELECT available,held FROM wallets WHERE currency=?', 'USD'), {
     available: 5,
     held: 0,
