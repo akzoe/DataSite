@@ -66,6 +66,41 @@ test('Replacing API and login keys requires confirmation. Sessions are isolated 
   assert.equal((await first('SELECT count(*) n FROM discrepancies')).n, 0)
 })
 
+test('Scheduled expiry removes week-old mailbox requests without scanning fresh ones', async (t) => {
+  const { default: worker } = await import('../.cloudflare/output/v1/workers/default/bundle/index.js')
+  const { db, exec, first } = await createTestMarket(t)
+  await exec(`WITH RECURSIVE ids(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM ids WHERE i<5002)
+    INSERT INTO user(id,name,email,created_at,updated_at)
+    SELECT 'u'||i,'U','u'||i||'@example.org',0,0 FROM ids`)
+  await exec(`INSERT INTO email_requests(user_id,requested_at)
+    SELECT id,unixepoch()-CASE id WHEN 'u1' THEN 604801 WHEN 'u2' THEN 604800 ELSE 0 END FROM user`)
+  let cleanup
+  const stats = []
+  const DB = {
+    prepare(sql) {
+      const statement = db.prepare(sql)
+      if (/DELETE FROM email_requests/i.test(sql)) cleanup = statement
+      return statement
+    },
+    async batch(statements) {
+      const results = await db.batch(statements)
+      const index = statements.indexOf(cleanup)
+      if (index >= 0) stats.push(results[index].meta)
+      return results
+    },
+  }
+  for (let i = 0; i < 2; i++) await worker.scheduled({ cron: '*/2 * * * *' }, { DB })
+  assert.deepEqual(
+    stats.map((m) => m.changes),
+    [2, 0],
+  )
+  assert.equal((await first("SELECT count(*) n FROM email_requests WHERE user_id IN ('u1','u2')")).n, 0)
+  for (const { rows_read, rows_written } of stats) {
+    t.diagnostic(`Mailbox expiry read ${rows_read} rows and wrote ${rows_written}`)
+    assert.ok(rows_read < 10, `read ${rows_read} rows`)
+  }
+})
+
 test('Requested mailbox verification is scoped, time-limited and distinct from account recovery. Operator roles limit both data and actions', async (t) => {
   const { register, exec, first } = await createTestMarket(t)
   const admin = await register('staff', true)
