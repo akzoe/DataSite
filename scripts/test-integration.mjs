@@ -10,13 +10,15 @@ if (!files.includes(recovery)) throw Error('Missing recovery tests')
 
 process.env.DATASITE_FULL_DELAY = '1'
 const overlap = loadavg()[0] < availableParallelism() - 1
-console.log(overlap ? 'Recovery first, at most two files' : 'Limited capacity, running serially')
-const suite = run({
-  files: overlap ? [recovery, ...files.filter((file) => file !== recovery)] : files,
-  concurrency: overlap ? 2 : 1,
-  isolation: 'process',
-})
-suite.on('test:fail', () => {
-  process.exitCode = 1
-})
-suite.compose(new spec()).pipe(process.stdout)
+console.log(
+  overlap ? 'Running recovery alongside the serial suite' : 'Limited capacity, running serially',
+)
+const groups = overlap ? [[recovery], files.filter((file) => file !== recovery)] : [files]
+for (const group of groups) {
+  if (group.length === 0) continue
+  const suite = run({ files: group, concurrency: 1, isolation: 'process' })
+  suite.on('test:fail', () => {
+    process.exitCode = 1
+  })
+  suite.compose(new spec()).pipe(process.stdout)
+}
