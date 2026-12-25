@@ -34,6 +34,9 @@ export default function Workspace(props: Props) {
         <button className="btn btn-outline" onClick={retry}>
           Retry
         </button>
+        <button className="btn btn-link" onClick={() => location.reload()}>
+          Reload page
+        </button>
       </div>
     )
   if (!spec)

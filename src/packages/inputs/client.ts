@@ -4,17 +4,30 @@ import { describe, api } from '../http/client'
 import { scraperFields, type InputField } from './index'
 import { type Operation, pilots } from '../store/client'
 import { messages } from '../presentation/messages'
-import fieldUrl from '../../lib/output-fields.json?url'
+import { fieldShard, type FieldShard, type Fields } from './shards'
 
 export type Values = Record<string, string>
-export type Fields = [string, string][]
-type Reference = { groups: Fields[]; routes: Record<string, [number, Record<string, unknown>]> }
-let cache: Promise<Reference> | undefined
-function reference() {
-  return (cache ??= api<Reference>(fieldUrl).catch((e) => {
-    cache = undefined
-    throw e
-  }))
+export type { Fields }
+declare const __OUTPUT_FIELD_URLS__: string[]
+const cache = new Map<string, Promise<FieldShard> | null>()
+function reference(shard: number) {
+  const url = __OUTPUT_FIELD_URLS__[shard]
+  const cached = cache.get(url)
+  if (cached) return cached
+  // A missing immutable asset can cache the SPA's HTML fallback under this URL.
+  const headers = cached === null ? { 'Cache-Control': 'no-cache' } : undefined
+  const pending = api<FieldShard>(url, undefined, 'GET', headers)
+    .then((data) => {
+      if (data?.shard !== shard || !data.routes || !Array.isArray(data.groups))
+        throw new Error('The field list has changed. Reload this page.')
+      return data
+    })
+    .catch((e) => {
+      cache.set(url, null)
+      throw e
+    })
+  cache.set(url, pending)
+  return pending
 }
 
 const github = 'https://github.com/facebook/react/blob/main/README.md'
@@ -264,7 +277,7 @@ export function resultPath(field: string) {
   return 'data[' + JSON.stringify(field) + ']'
 }
 
-function contract(op: Operation, ref?: Reference) {
+function contract(op: Operation, ref?: FieldShard) {
   const { id, product: p } = op
   const scrape = op.category === 'scrapers'
   const fields: InputField[] = !p.parameter
@@ -357,24 +370,28 @@ export function issueText(op: Operation, spec: Contract, issue: Issue) {
 }
 
 export function useContract(op: Operation) {
-  const [ref, load] = useState<Reference>()
-  const [error, warn] = useState('')
-  const scrape = op.category === 'scrapers'
+  const shard = op.category === 'scrapers' ? fieldShard(op.site) : undefined
+  const [state, setState] = useState<{ shard: number; ref?: FieldShard; error?: string }>()
+  const { ref, error = '' } = state && state.shard === shard ? state : {}
   useEffect(() => {
-    if (!scrape || error) return
+    if (shard === undefined || error) return
     let current = true
-    reference().then(
-      (r) => {
-        if (current) load(r)
+    reference(shard).then(
+      (ref) => {
+        if (current) setState({ shard, ref })
       },
       (e) => {
-        if (current) warn(describe(e))
+        if (current) setState({ shard, error: describe(e) })
       },
     )
     return () => {
       current = false
     }
-  }, [scrape, error])
+  }, [shard, error])
 
-  return { error, retry: () => warn(''), spec: scrape && !ref ? undefined : contract(op, ref) }
+  return {
+    error,
+    retry: () => setState(undefined),
+    spec: shard !== undefined && !ref ? undefined : contract(op, ref),
+  }
 }
