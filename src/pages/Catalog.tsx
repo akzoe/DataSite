@@ -480,7 +480,7 @@ export function SitePage({ site, ...actions }: Actions & { site: Group }) {
 export function Docs({ market, start, profile }: Actions & { market: Market }) {
   const [query, set] = useState('')
   const results = query.trim()
-    ? matches(market.items, query).slice(0, 8)
+    ? matches(market.items, query, 8)
     : [...market.quick, ...market.items.filter((i) => !i.site).slice(0, 3)]
   return (
     <article className="mx-auto max-w-3xl">

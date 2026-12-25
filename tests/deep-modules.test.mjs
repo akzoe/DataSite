@@ -17,7 +17,7 @@ const { callSession } = await import('../src/packages/calls/client.ts')
 const { ServerError } = await import('../src/packages/http/client.ts')
 const { interpretReceipt } = await import('../src/packages/calls/receipt.ts')
 const { createStorefront } = await import('../src/packages/store/session.ts')
-const { searchMarket } = await import('../src/packages/store/search.ts')
+const { matches, searchMarket } = await import('../src/packages/store/search.ts')
 
 test('no dispatch without readable and writable request storage', async () => {
   let sent = 0
@@ -193,6 +193,18 @@ test('only the latest storefront commits, initial failures can retry', async () 
   await old
   assert.deepEqual(states, [3])
   assert.equal(errors.length, 1)
+})
+test('search suggestions stop after eight matches in catalog order', () => {
+  const hits = Array.from({ length: 8 }, (_, i) => ({ search: 'github 代码托管 ' + i }))
+  const tail = {
+    get search() {
+      assert.fail('read past the eighth match')
+    },
+  }
+  const items = [{ search: 'github' }, ...hits, tail]
+  assert.deepEqual(matches(items, '  代码托管  GitHub ', 8), hits)
+  assert.deepEqual(matches(hits, 'GitHub 7', 8), [hits[7]])
+  assert.deepEqual(matches(hits, 'GitHub 8', 8), [])
 })
 test('direct links tolerate bad escapes, constrain order IDs and clamp pages', () => {
   const route = (pathname, hash = '') => parseRoute({ pathname, hash })
