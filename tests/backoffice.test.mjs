@@ -111,6 +111,67 @@ async function openBrowser(t) {
   }
 }
 
+test('Chromium: switching management tabs ignores slow responses, accepts a full view and retries both queue and page reads', async (t) => {
+  const { admin, user, url, exec } = await sample(t)
+  await exec(
+    `WITH RECURSIVE nums(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM nums WHERE n<202)
+     INSERT INTO payments(id,user_id,currency,amount,nonce,created_at)
+     SELECT printf('pay-%03d',n),?,'TST',1,'payment-'||n,unixepoch()-90000 FROM nums`,
+    user.id,
+  )
+  await exec(
+    `UPDATE payments SET state='rejected',note='Reviewed',reviewer=?,reviewed_at=unixepoch()
+     WHERE id BETWEEN 'pay-102' AND 'pay-202'`,
+    admin.id,
+  )
+  const page = await openBrowser(t)
+  const { p, click, show } = await page(url + '/#ops/settings', 1280, admin)
+  await show('保存设置')
+  const path = url + '/api/ops'
+  const delayed = Promise.withResolvers()
+  let legacy = false,
+    offline = true
+  await p.route(path, async (route) => {
+    const headers = route.request().headers()
+    if (legacy) return route.continue({ headers: { ...headers, prefer: undefined } })
+    if (headers.prefer === 'ops=products') await delayed.promise
+    else if (offline) {
+      offline = false
+      return route.abort()
+    }
+    return route.continue()
+  })
+  const [request] = await Promise.all([p.waitForRequest(path), click('数据源与商品')])
+  assert.equal(request.headers().prefer, 'ops=products')
+  await click('充值审核')
+  await show('网络中断')
+  await click('重新加载')
+  await show('待审 101')
+  await show('101 笔申请已等待超过 24 小时')
+  delayed.resolve()
+  await (await request.response()).finished()
+  await p.route(path + '/reviews', (route) => route.abort(), { times: 1 })
+  await click('下一页')
+  await show('网络中断')
+  await show('pay-001')
+  await click('下一页')
+  await show('pay-101')
+  await click('上一页')
+  await show('pay-001')
+  await click('已审核')
+  await show('pay-202')
+  await click('下一页')
+  await show('pay-102')
+  legacy = true
+  await click('站点设置')
+  await show('保存设置')
+  await click('数据源与商品')
+  await show('添加数据源')
+  await click('充值审核')
+  await show('待审 101')
+  assert.equal(await p.getByText('添加数据源').count(), 0)
+})
+
 test('Chromium: monthly statement download, customer controls, verified costs, audit and separate demand reports', async (t) => {
   const { admin, user, url, call, first } = await sample(t)
   const receipt = await call('account-100')

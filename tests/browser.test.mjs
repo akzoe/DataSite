@@ -154,8 +154,10 @@ test('Chromium: two separate sessions complete an operator-reviewed HKD top-up a
   }
   const a = await signIn(staff, 1360)
   let reconciliations = 0
+  const views = []
   a.p.on('request', (r) => {
     if (r.url() === url + '/api/ops/reconcile') reconciliations++
+    if (r.url() === url + '/api/ops') views.push(r.headers().prefer)
   })
   await a.by('Admin', 'link').click()
   await a.by('站点设置').click()
@@ -164,6 +166,8 @@ test('Chromium: two separate sessions complete an operator-reviewed HKD top-up a
   for (const check of await a.p.getByRole('checkbox').all()) await check.check()
   await a.by('保存设置').click()
   await a.text('已保存收款设置。').waitFor()
+  await a.p.locator('select[name=currency]:disabled').waitFor()
+  assert.deepEqual(views.slice(-2), ['ops=settings', 'ops=settings'])
   const { product } = await import('../src/packages/verification/market.mjs')
   await product(staff, { slug: 'verified', price: 29, currency: 'HKD' })
   const b = await signIn(customer, 390)
@@ -186,6 +190,10 @@ test('Chromium: two separate sessions complete an operator-reviewed HKD top-up a
   await a.field('核实到账金额 · HKD').fill('10.05')
   await a.by('确认入账').click()
   await a.text('款项已入账。').waitFor()
+  await a.text('暂无待审申请').waitFor()
+  await a.by('已审核').click()
+  await a.text('LOCAL-BANK-0001').waitFor()
+  assert.deepEqual(views.slice(-2), ['ops=reviews', 'ops=reviews'])
   await b.by('Refresh').click()
   await b.text('Credited').waitFor()
   await b.field('Go to dashboard page').selectOption('dashboard/invoices')

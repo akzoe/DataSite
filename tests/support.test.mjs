@@ -67,7 +67,7 @@ test('Replacing API and login keys requires confirmation. Sessions are isolated 
 })
 
 test('Requested mailbox verification is scoped, time-limited and distinct from account recovery. Operator roles limit both data and actions', async (t) => {
-  const { register, exec, first } = await createTestMarket(t)
+  const { register, exec, first, client } = await createTestMarket(t)
   const admin = await register('staff', true)
   const support = await register('support'),
     finance = await register('finance'),
@@ -127,6 +127,34 @@ test('Requested mailbox verification is scoped, time-limited and distinct from a
   assert.equal((await catalog.get('/api/ops')).payments.length, 0)
   const queue = await finance.get('/api/ops')
   assert.equal(queue.pending, 1)
+  const read = async (user, view, status = 200) =>
+    (await user.request('/api/ops', 'GET', undefined, status, { Prefer: 'ops=' + view })).body
+  const full = await admin.get('/api/ops')
+  const { settings, canActivate, pending, overdue, reviews, hosts, sources, products, sponsored } = full
+  assert.deepEqual(await read(admin, 'settings'), { settings, canActivate })
+  for (const user of [admin, finance])
+    assert.deepEqual(await read(user, 'reviews'), { pending, overdue, reviews, canActivate })
+  for (const user of [admin, catalog])
+    assert.deepEqual(await read(user, 'products'), {
+      settings: { currency: settings.currency },
+      hosts,
+      sources,
+      products,
+      sponsored,
+    })
+  for (const [user, expected] of [
+    [admin, full],
+    [support, view],
+    [finance, queue],
+  ])
+    assert.deepEqual(await read(user, 'unknown'), expected)
+  for (const section of ['settings', 'products', 'reviews']) {
+    await read(client(), section, 401)
+    await read(customer, section, 403)
+    await read(support, section, 403)
+    if (section !== 'reviews') await read(finance, section, 403)
+    if (section !== 'products') await read(catalog, section, 403)
+  }
   await finance.post('/api/ops/payments/' + queue.payments[0].id, {
     state: 'rejected',
     note: 'Review complete',

@@ -103,12 +103,27 @@ export function OperatorPanel(props: OperatorProps) {
     </div>
   )
 }
+async function readManagement(tab: string) {
+  const read = <T,>(view: string) => api<T>('/api/ops', undefined, 'GET', { Prefer: 'ops=' + view })
+  if (tab === 'ops/settings')
+    return { funding: await read<Pick<Operations, 'settings' | 'canActivate'>>('settings') }
+  if (tab === 'ops/products') {
+    type Catalog = Pick<Operations, 'hosts' | 'sources' | 'products' | 'sponsored'> & {
+      settings: Pick<Operations['settings'], 'currency'>
+    }
+    return { catalog: await read<Catalog>('products') }
+  }
+  return {
+    queue: await read<Pick<Operations, 'pending' | 'overdue' | 'reviews' | 'canActivate'>>('reviews'),
+  }
+}
+
 function Management({ path: tab, memberId, refresh }: OperatorProps) {
   const [modal, set] = useState<Overlay>(null)
   const [reviewed, viewHistory] = useState(false)
   const [revision, update] = useState(0)
   const initial = new URLSearchParams(location.hash.split('?')[1]).get('slug') ?? ''
-  const [account, load] = useState<Operations>()
+  const [account, load] = useState<Awaited<ReturnType<typeof readManagement>>>()
   const [sourceId, selectSource] = useState('')
   const [notice, tell] = useState(''),
     [error, warn] = useState('')
@@ -117,14 +132,14 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
     const id = ++generation.current
     warn('')
     try {
-      const ops = await api<Operations>('/api/ops')
+      const ops = await readManagement(tab)
       if (id !== generation.current) return
       load(ops)
       update(id)
     } catch (e) {
       if (id === generation.current) warn(describe(e))
     }
-  }, [])
+  }, [tab])
   useEffect(() => {
     set(null)
     tell('')
@@ -149,10 +164,13 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
         )}
       </div>
     )
-  const { settings, canActivate, hosts, sources, products } = account
+  const { funding, queue, catalog } = account
+  const settings = funding?.settings
+  const { hosts = [], sources = [], products = [] } = catalog ?? {}
+  const currency = catalog?.settings.currency ?? null
   const chosen = sources.find((s) => s.id === sourceId) ?? sources[0]
   const fixedPrice = fixedRate(chosen)
-  const choices = units(settings.currency)
+  const choices = units(currency)
   const testReview = modal && typeof modal === 'object' && 'd' in modal && modal.d.currency === 'TST'
   return (
     <div className="space-y-5">
@@ -162,7 +180,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
           {notice}
         </p>
       )}
-      {tab === 'ops' && (
+      {queue && (
         <Panel
           title="充值申请"
           action={
@@ -172,7 +190,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
                 aria-pressed={!reviewed}
                 onClick={() => viewHistory(false)}
               >
-                待审 {account.pending}
+                待审 {queue.pending}
               </button>
               <button
                 className="btn btn-outline btn-sm"
@@ -184,14 +202,14 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
             </div>
           }
         >
-          {!reviewed && account.overdue > 0 && (
+          {!reviewed && queue.overdue > 0 && (
             <p role="status" className="mx-5 mb-4 rounded-lg bg-warning p-3 text-sm text-warning">
-              {account.overdue} 笔申请已等待超过 24 小时
+              {queue.overdue} 笔申请已等待超过 24 小时
             </p>
           )}
           <Paged
             key={String(reviewed) + revision}
-            first={reviewed ? account.reviews.reviewed : account.reviews.pending}
+            first={reviewed ? queue.reviews.reviewed : queue.reviews.pending}
             load={(after) => api('/api/ops/reviews', { pending: !reviewed, after })}
           >
             {(payments) =>
@@ -216,7 +234,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
                           <div className="flex gap-2">
                             <button
                               className="btn btn-primary btn-sm"
-                              disabled={d.currency !== 'TST' && !canActivate}
+                              disabled={d.currency !== 'TST' && !queue.canActivate}
                               onClick={() => set({ d, approve: true })}
                             >
                               {d.currency === 'TST' ? '发放测试点' : '核实到账'}
@@ -247,13 +265,13 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
           </Paged>
         </Panel>
       )}
-      {tab === 'ops/products' && (
+      {catalog && (
         <>
           <TrialControls
             initial={initial}
             refresh={revision}
             onDone={done}
-            used={account.sponsored.used}
+            used={catalog.sponsored.used}
           />
           <Panel
             title="上游数据源"
@@ -326,7 +344,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
           </Panel>
         </>
       )}
-      {tab === 'ops/settings' && (
+      {settings && (
         <div className="space-y-6">
           <LegalSettingsPanel />
           <Panel title="正式收款">
@@ -380,8 +398,8 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
                 <input
                   type="checkbox"
                   name="active"
-                  disabled={!canActivate}
-                  defaultChecked={canActivate && !!settings.active}
+                  disabled={!funding.canActivate}
+                  defaultChecked={funding.canActivate && !!settings.active}
                 />
                 向客户开放正式商品和收款
               </label>
@@ -391,7 +409,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
                   信用卡收款。开通后按充值申请创建固定金额的单次付款链接，内部参考号填申请编号。核实到账后用支付流水号入账。
                 </p>
               )}
-              {!canActivate && (
+              {!funding.canActivate && (
                 <p className="guide">
                   当前仅开放试用。确认 Workers Paid 已生效并部署正式配置后，才能开启收款。
                 </p>
@@ -401,7 +419,7 @@ function Management({ path: tab, memberId, refresh }: OperatorProps) {
         </div>
       )}
       {modal === 'directory' && (
-        <DirectorySources currency={settings.currency} close={close} done={done} hosts={hosts} />
+        <DirectorySources currency={currency} close={close} done={done} hosts={hosts} />
       )}
       {modal === 'source' && (
         <Modal
