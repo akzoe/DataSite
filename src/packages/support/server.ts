@@ -45,11 +45,20 @@ export async function inbox(c: Ctx) {
   const { after, query, state } = legacy ? schema.parse({}) : await body(c, schema)
   const condition =
     state === 'any' ? '1' : state === 'open' ? 'm.handled_at IS NULL' : 'm.handled_at IS NOT NULL'
+  // Seek contact_queue from the later of the cursor and cutoff. Exact searches need the ID indexes.
+  const closedList = state === 'closed' && !query
+  const cutoff = `unixepoch()-${lifetime}`
+  const recent = `m.created_at>${cutoff}`
+  const start = closedList ? `max(?,${cutoff})` : '?'
+  const cursor = after ? `AND (m.created_at,m.id)>(${start},?)` : ''
+  const match = query ? 'AND (m.id=? OR m.order_id=?)' : ''
+  const where = closedList
+    ? `(m.handled_at IS NULL)=0 ${cursor} AND ${recent}`
+    : `${condition} AND ${recent} ${match} ${cursor}`
   const rows = await sql(
     c.env.DB,
     `SELECT m.id,m.order_id,m.revision,m.created_at,m.handled_at,m.payload,m.owner,u.name AS assigned
-    FROM contact_messages m LEFT JOIN user u ON m.owner=u.id WHERE ${condition} AND m.created_at>unixepoch()-${lifetime}
-    ${query ? 'AND (m.id=? OR m.order_id=?)' : ''} ${after ? 'AND (m.created_at,m.id)>(?,?)' : ''}
+    FROM contact_messages m LEFT JOIN user u ON m.owner=u.id WHERE ${where}
     ORDER BY m.created_at,m.id LIMIT 31`,
     ...(query ? [query, query] : []),
     ...(after ? [after.time, after.id] : []),

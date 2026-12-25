@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import 'tsx/esm'
+import { Hono } from 'hono'
 import { createTestMarket, product } from '../src/packages/verification/market.mjs'
 
 test('Replacing API and login keys requires confirmation. Sessions are isolated and recovery is single-use', async (t) => {
@@ -179,11 +181,63 @@ test('Contact queue paginates beyond 30, links only owned orders, supports claim
   await update('close', 1)
   assert.equal((await admin.post(path, { query: id })).items.length, 0)
   assert.ok((await read()).handled_at)
+  const closed = (filters) => admin.post(path, { state: 'closed', ...filters })
+  for (const query of [id, orderId]) assert.equal((await closed({ query })).items[0].id, id)
   await update('reopen', 2)
   assert.equal((await read()).handled_at, null)
   await exec('UPDATE contact_messages SET created_at=unixepoch()-90*86400 WHERE id=?', id)
   assert.equal(await read(), undefined)
+  await exec(
+    'UPDATE contact_messages SET handled_at=0,created_at=CASE WHEN id=? THEN created_at ELSE unixepoch() END',
+    id,
+  )
+  const page = await closed()
+  const last = await closed({ after: page.next })
+  const expected = [...initial.items, ...rest.items]
+    .map((m) => m.id)
+    .filter((v) => v !== id)
+    .sort()
+  assert.equal(page.items.length, 30)
+  assert.deepEqual(
+    [...page.items, ...last.items].map((m) => m.id),
+    expected,
+  )
+  assert.equal(last.next, null)
   assert.equal((await first('SELECT count(*) n FROM discrepancies')).n, 0)
+})
+
+test('Closed inbox skips unrelated rows on first page, at the cursor and on exact misses', async (t) => {
+  const { exec, first } = await createTestMarket(t)
+  const { inbox } = await import('../src/packages/support/server.ts')
+  const app = new Hono().post('/', inbox)
+  async function check(filters) {
+    let reads
+    const all = async (q, args) => {
+      const result = await exec(q, ...args)
+      reads = result.meta.rows_read
+      return result
+    }
+    const DB = { prepare: (q) => ({ bind: (...args) => ({ all: () => all(q, args) }) }) }
+    const request = new Request('https://example.test/', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ state: 'closed', ...filters }),
+    })
+    const response = await app.fetch(request, { DB })
+    assert.deepEqual(await response.json(), { items: [], next: null })
+    assert.ok(reads < 100, `${JSON.stringify(filters)} read ${reads} rows`)
+  }
+  await exec(`WITH RECURSIVE gen(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM gen WHERE i<1000)
+    INSERT INTO contact_messages(id,payload) SELECT printf('00000000-0000-4000-8000-%012d',i),'' FROM gen`)
+  await check({})
+  await exec('UPDATE contact_messages SET handled_at=unixepoch()')
+  const after = await first(
+    'SELECT id,created_at AS time FROM contact_messages ORDER BY id DESC LIMIT 1',
+  )
+  await check({ after })
+  await check({ query: randomUUID() })
+  await exec('UPDATE contact_messages SET created_at=unixepoch()-91*86400')
+  await check({ after: { ...after, time: 0 } })
 })
 
 test('Legal settings keep drafts private, publish reviewed revisions and withdraw atomically', async (t) => {
