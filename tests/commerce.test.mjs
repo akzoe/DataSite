@@ -71,6 +71,96 @@ test('Workers, D1, Better Auth and the manual payment workflow', async (t) => {
   await visitor.call('places', key, randomUUID(), { value: 'Rome' }, 401)
 })
 
+for (const analyze of [false, true]) {
+  test(`Deposit reads stay bounded ${analyze ? 'after ANALYZE' : 'without statistics'}`, async (t) => {
+    await import('tsx/esm')
+    const { requestDeposit } = await import('../src/packages/deposits/server.ts')
+    const { register, db, exec, url } = await createTestMarket(t)
+    const reviewer = await register('reviewer', true)
+    const customer = await register('customer')
+    await exec(
+      `WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i<256)
+       INSERT INTO payments(id,user_id,currency,amount,nonce)
+       SELECT 'old-'||i,?,'TST',100,'rejected-'||i FROM ids`,
+      customer.id,
+    )
+    await exec(
+      "UPDATE payments SET state='rejected',reviewer=?,reviewed_at=unixepoch(),note='Cancelled'",
+      reviewer.id,
+    )
+    await customer.post('/api/me/trial', {}, 201)
+    if (analyze) await exec('ANALYZE')
+
+    async function apply(stage) {
+      let reads
+      const DB = {
+        prepare: (sql) => db.prepare(sql),
+        async batch(statements) {
+          const results = await db.batch(statements)
+          reads = results.reduce((sum, result) => sum + result.meta.rows_read, 0)
+          return results
+        },
+      }
+      const raw = new Request(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ currency: 'TST', amount: 100, nonce: randomUUID() }),
+      })
+      const status = await requestDeposit({
+        req: { raw, header: (name) => raw.headers.get(name) },
+        var: { member: customer },
+        env: { DB },
+        json: (_, status) => status,
+      })
+      assert.equal(status, 201)
+      t.diagnostic(`${stage} read ${reads} rows`)
+      assert.ok(reads > 0 && reads < 16, `${stage} read ${reads} rows`)
+    }
+    await apply('One account with no pending requests')
+    await exec(`INSERT INTO user(id,name,email,created_at,updated_at)
+      SELECT id,'Other',id||'@example.org',0,0 FROM payments WHERE state='rejected'`)
+    await exec(`INSERT INTO payments(id,user_id,currency,amount,nonce)
+      SELECT 'new-'||id,id,'TST',100,'pending-'||id FROM user WHERE id LIKE 'old-%'`)
+    await apply('256 new accounts')
+    if (analyze) {
+      await exec('ANALYZE')
+      await apply('Updated statistics')
+    }
+  })
+}
+
+test('Only one concurrent deposit takes the last slot per account and currency', async (t) => {
+  const { register, first } = await createTestMarket(t)
+  const admin = await register('reviewer', true)
+  const customer = await register('customer')
+  const other = await register('other')
+  const path = '/api/me/payments'
+  const currency = 'USD'
+  await admin.post('/api/ops/settings', { currency, active: true, instructions: 'Local fixture' })
+  const form = { currency, amount: 19990, nonce: randomUUID(), plan: 'member_5000' }
+  const initial = await customer.post(path, form, 201)
+  await other.post(path, form, 201)
+  await customer.post(path, { currency: 'TST', amount: 100, nonce: randomUUID() }, 201)
+  const topUp = () => ({ currency, amount: 100, nonce: randomUUID() })
+  for (let i = 0; i < 3; i++) await customer.post(path, topUp(), 201)
+  const results = await Promise.all(
+    Array.from({ length: 4 }, () => customer.request(path, 'POST', topUp())),
+  )
+  assert.deepEqual(results.map((r) => r.status).sort(), [201, 409, 409, 409])
+  for (const r of results) if (r.status === 409) assert.equal(r.body.error, 'payment_limit_or_inactive')
+  assert.deepEqual(await customer.post(path, form), initial)
+  const conflict = await customer.post(path, { ...form, plan: undefined }, 409)
+  assert.equal(conflict.error, 'idempotency_conflict')
+  assert.deepEqual(
+    await first(
+      "SELECT count(*) n FROM payments WHERE user_id=? AND currency=? AND state='pending'",
+      customer.id,
+      currency,
+    ),
+    { n: 5 },
+  )
+})
+
 test('Unresolved manual transfers keep their original instructions until review, including across a pause', async (t) => {
   const { register, first } = await createTestMarket(t)
   const admin = await register('review', true)

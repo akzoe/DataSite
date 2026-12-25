@@ -52,7 +52,8 @@ export async function requestDeposit(c: Ctx) {
       WHERE (?='TST' OR EXISTS(SELECT 1 FROM settings WHERE currency=? AND active=1
         AND instructions=coalesce(?,instructions))
         AND EXISTS(SELECT 1 FROM operators WHERE role IN ('admin','finance') AND user_id<>?))
-      AND (SELECT count(*) FROM payments WHERE user_id=? AND currency=? AND state='pending')<5
+      AND (SELECT count(*) FROM payments INDEXED BY payments_account_page
+        WHERE user_id=? AND currency=? AND (state='pending')=1)<5
       ON CONFLICT(user_id,nonce) DO NOTHING`,
       id,
       uid,
