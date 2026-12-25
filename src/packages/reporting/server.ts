@@ -109,21 +109,32 @@ export async function readCosts(c: Ctx) {
     missing,
   } = await body(c, searchPage.extend({ month, missing: z.boolean().default(false) }))
   const db = c.env.DB
-  const from = `FROM calls c LEFT JOIN current_costs r ON r.call_id=c.id
-    WHERE c.state<>'reserved' AND c.created_at>=? AND c.created_at<? ${query ? 'AND (c.id=? OR c.slug=? OR r.evidence=?)' : ''}
+  const from = `calls c LEFT JOIN current_costs r ON r.call_id=c.id
+    WHERE c.state<>'reserved' AND c.created_at>=?1 AND c.created_at<?2
     ${missing ? 'AND r.seq IS NULL' : ''}`
-  const args = [...range(period), ...(query ? [query, query, query] : [])]
+  const args = [...range(period), ...(query ? [query] : [])]
+  const fields = 'c.id,c.created_at,c.slug,c.state,r.revision,r.usd_micros,r.evidence,r.reason'
+  // Stream product matches in index order. CROSS JOIN keeps the other branch driven by distinct IDs.
+  const matches = (columns: string) => `(
+    SELECT ${columns} FROM ${from} AND c.slug=?3
+    UNION ALL
+    SELECT ${columns} FROM (SELECT ?3 AS id UNION SELECT call_id FROM current_costs WHERE evidence=?3) hit
+    CROSS JOIN ${from} AND c.id=hit.id AND c.slug<>?3)`
+  const before = '(c.created_at,c.id)<(?,?)'
+  const page = query
+    ? `SELECT * FROM ${matches(fields)} c ${after ? 'WHERE ' + before : ''}`
+    : `SELECT ${fields} FROM ${from} ${after ? 'AND ' + before : ''}`
   const [rows, summary] = await db.batch<Record<string, unknown>>([
     sql(
       db,
-      `SELECT c.id,c.created_at,c.slug,c.state,r.revision,r.usd_micros,r.evidence,r.reason
-      ${from} ${after ? 'AND (c.created_at,c.id)<(?,?)' : ''} ORDER BY c.created_at DESC,c.id DESC LIMIT 51`,
+      `${page} ORDER BY c.created_at DESC,c.id DESC LIMIT 51`,
       ...args,
       ...(after ? [after.time, after.id] : []),
     ),
     sql(
       db,
-      `SELECT count(*) AS total,count(r.seq) AS known,sum(r.usd_micros) AS micros ${from}`,
+      `SELECT count(*) AS total,count(r.seq) AS known,sum(r.usd_micros) AS micros
+      FROM ${query ? matches('r.seq,r.usd_micros') + ' r' : from}`,
       ...args,
     ),
   ])

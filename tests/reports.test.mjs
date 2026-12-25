@@ -196,3 +196,56 @@ test('Same-second customers, revoked keys, costs, grouped usage and audit page w
   }
   assert.equal((await first('SELECT count(*) n FROM discrepancies')).n, 0)
 })
+
+test('Cost search merges product, call ID and current evidence once across pages and keeps monthly totals', async (t) => {
+  const { admin, exec } = await fixture(t)
+  await product(admin, { slug: 'popular', price: 1 })
+  const start = Date.UTC(2025, 2, 1) / 1000
+  const end = Date.UTC(2025, 3, 1) / 1000
+  await exec(
+    `WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<50),
+      orders(ref,slug,at) AS (
+        SELECT 'row-'||i,'popular',?1 FROM n
+        UNION ALL VALUES ('popular','popular',?1),('voucher','places',?1),('same','places',?1),
+          ('prior','popular',?1-1),('next','places',?2),('pending','popular',?1)
+      )
+      INSERT INTO calls(id,user_id,key_id,currency,slug,price,nonce,fingerprint,created_at)
+      SELECT ref,k.user_id,k.id,k.currency,p.slug,p.price,'nonce-'||ref,'test',at
+      FROM orders JOIN products p USING(slug) JOIN api_keys k ON k.currency=p.currency`,
+    start,
+    end,
+  )
+  await exec(
+    "UPDATE calls SET state='released',failure='expired_hold',finished_at=unixepoch() WHERE id<>'pending'",
+  )
+  const path = '/api/ops/costs'
+  const record = (id, evidence, micros, revision = 0) =>
+    admin.post(path + '/record', { id, evidence, micros, revision, reason: 'verified' })
+  await record('popular', 'zero', 0)
+  await record('voucher', 'old-bill', 3)
+  await record('voucher', 'popular', 7, 1)
+  await record('same', 'same', 5)
+
+  const read = (query, options = {}) => admin.post(path, { month: '2025-03', query, ...options })
+  const page = await read('popular')
+  assert.equal(page.items.length, 50)
+  assert.equal(page.items[0].id, 'voucher')
+  assert.equal(page.items[0].revision, 2)
+  const tail = await read('popular', { after: page.next })
+  assert.deepEqual(
+    tail.items.map((r) => r.id),
+    ['row-1', 'popular'],
+  )
+  assert.equal(tail.next, null)
+  for (const { total, known, micros } of [page, tail])
+    assert.deepEqual([total, known, micros], [52, 2, 7])
+  const missing = await read('popular', { missing: true })
+  assert.deepEqual([missing.total, missing.known, missing.micros, missing.next], [50, 0, null, null])
+  assert.equal((await read('row-1', { missing: true })).total, 1)
+  assert.equal((await read('same', { missing: true })).total, 0)
+  assert.equal((await read('zero')).micros, 0)
+  const same = await read('same')
+  assert.deepEqual([same.items.length, same.total, same.micros], [1, 1, 5])
+  for (const query of ['old-bill', 'prior', 'next', 'pending'])
+    assert.equal((await read(query)).total, 0)
+})
