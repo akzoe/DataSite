@@ -18,6 +18,7 @@ export const customers = new Hono<Site>()
 customers.get('/', async (c) => {
   const member = c.var.member
   const db = c.env.DB
+  const isPrelaunch = prelaunch(c.env)
   const mine = (query: string) => sql(db, query, member.id)
   const [wallets, keys, payments, calls, ledger, settings, trial, membership] = await db.batch<
     Record<string, unknown>
@@ -32,13 +33,13 @@ customers.get('/', async (c) => {
       EXISTS(SELECT 1 FROM call_restrictions WHERE user_id=?1) AS restricted,
       (SELECT count(*) FROM calls WHERE sponsored=1 AND user_id=?1) AS used,
       coalesce((SELECT threshold FROM usage_alerts WHERE user_id=?1),90) AS alertThreshold,
-      ${surveyEligibility},
+      ${isPrelaunch ? surveyEligibility + ',' : ''}
       EXISTS(SELECT 1 FROM operators WHERE role IN ('admin','finance') AND user_id<>?1) AS reviewer`),
     mine(
       'SELECT plan,points,expires_at AS expiresAt FROM memberships WHERE user_id=? AND expires_at>unixepoch()',
     ),
   ])
-  const collecting = prelaunch(c.env) && !settings.results.length
+  const collecting = isPrelaunch && !settings.results.length
   const keysPage = historyPage(keys.results, 'keys'),
     callsPage = historyPage(calls.results, 'calls'),
     ledgerPage = historyPage(ledger.results, 'ledger'),
