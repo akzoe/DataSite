@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 export function verifyVersion(expected, active) {
   assert.equal(active.versions.length, 1)
   const [{ version_id: version, percentage }] = active.versions
@@ -15,6 +16,27 @@ export function verifyAsset(target, expected, status, data) {
   if (!target.endsWith('.woff2'))
     assert.ok(!/bright[ _-]*data|web unlocker/i.test(data.toString()), target)
 }
+
+export async function verifyAssets(targets, readBuild, download) {
+  const hashes = {}
+  const batchSize = 12
+  for (let i = 0; i < targets.length; i += batchSize) {
+    const batch = targets.slice(i, i + batchSize)
+    const results = await Promise.all(
+      batch.map(async (target) => {
+        const response = await download(target)
+        const data = Buffer.from(await response.arrayBuffer())
+        verifyAsset(target, readBuild(target), response.status, data)
+        return createHash('sha256').update(data).digest('hex')
+      }),
+    )
+    batch.forEach((target, index) => {
+      hashes[target] = results[index]
+    })
+  }
+  return hashes
+}
+
 export function verifyOffers(offers, trialRows, release) {
   const expectedOffers = new Map(offers.map((o) => [o.slug, o]))
   for (const row of trialRows) {

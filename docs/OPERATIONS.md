@@ -54,7 +54,7 @@
 
 ## 目录、工单和账号
 
-- [0010](../migrations/0010_market_access.sql) 分开记录发布清单和人工暂停。单接口、站点、全站任一暂停均生效。批量同步不清除暂停。`/api/storefront` 返回普通商品和试用清单，`/api/status` 用于检查目录版本和额度。`/api/catalog` 继续返回实际开放商品。`scripts/check-release.mjs` 核对每个 ID、路径、币种、价格、暂停及三个公开来源。
+- [0010](../migrations/0010_market_access.sql) 分开记录发布清单和人工暂停。单接口、站点、全站任一暂停均生效。批量同步不清除暂停。`/api/storefront` 返回普通商品和试用清单，`/api/status` 用于检查目录版本和额度。`/api/catalog` 继续返回实际开放商品。`scripts/check-release.mjs` 核对每个 ID、路径、币种、价格、暂停及三个公开来源。部署后还会分批下载静态资源，每批最多 12 个。逐个核对状态码和文件内容，任一项失败就停止后续批次。
 - 刷新公开目录后，从[字段定义](https://docs.brightdata.com/scrapers-full.json)取得当期快照，保存到 `tmp/`，执行 `node scripts/compile-contracts.mjs tmp/scrapers-full.json tmp/directory.json`。检查 `public/directory.json`、`shared/inputs.json` 和 `src/lib/output-fields.json` 差异并跑测试。不要提交原始样本。字段未知的操作保留 JSON 编辑。新来源需要核对授权和真实交付，不能把模拟通过标成实测。
 - [0011](../migrations/0011_support.sql) 保留已有管理员。管理员在「成员与验证」处理已申请的邮箱验证。将验证码发到界面所列的注册邮箱，30 分钟内有效，7 天清理申请。只有验证过邮箱的账号可由管理员按 ID 与邮箱授予有限角色。客服可查订单和工单，财务可查单、审核、对账及释放过期冻结，商品运营可管理来源、商品、试用状态和监控。仅管理员能改收款设置和运营成员。账号恢复与邮箱验证分开。不要向用户索取登录密钥、恢复密钥或 API 密钥。
 - 「联系留言」支持按编号或关联订单号查询、认领、解决和重开，每页 30 条。仅登录用户能关联本人的订单。订单详情仅向客户本人返回保留期内的查询结果，运营侧只查看收据。客户订单与流水每页 50 条，审核队列每页 100 条，超过 24 小时显示提醒。

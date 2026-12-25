@@ -1,11 +1,10 @@
 import {
   verifyStorefront,
   verifyVersion,
-  verifyAsset,
+  verifyAssets,
   verifyOffers,
 } from '../src/packages/verification/release.mjs'
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { client, withOperator, query } from './remote.mjs'
@@ -67,19 +66,16 @@ if (process.argv[2] === '--preflight') {
 }
 const [active] = cf('workers', 'deployments', 'list', '--worker', config.name).deployments
 const { version, percentage } = verifyVersion(process.argv[2], active)
-const assets = {}
 const directory = base + 'assets/'
-for (const path of readdirSync(directory, { recursive: true }).sort()) {
-  if (path === '_headers' || !statSync(directory + path).isFile()) continue
-  const target = path === 'index.html' ? '/' : '/' + path
-  const response = await fetch(origin + target, {
-    redirect: 'error',
-    signal: AbortSignal.timeout(15000),
-  })
-  const data = Buffer.from(await response.arrayBuffer())
-  verifyAsset(target, readFileSync(directory + path), response.status, data)
-  assets[target] = createHash('sha256').update(data).digest('hex')
-}
+const targets = readdirSync(directory, { recursive: true })
+  .sort()
+  .filter((path) => path !== '_headers' && statSync(directory + path).isFile())
+  .map((path) => (path === 'index.html' ? '/' : '/' + path))
+const assets = await verifyAssets(
+  targets,
+  (target) => readFileSync(directory + (target === '/' ? 'index.html' : target.slice(1))),
+  (target) => fetch(origin + target, { redirect: 'error', signal: AbortSignal.timeout(15000) }),
+)
 const anon = client()
 const health = await anon.get('/api/health')
 assert.equal(health.ready, true)
