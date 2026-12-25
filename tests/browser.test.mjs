@@ -225,6 +225,82 @@ test('Chromium: two separate sessions complete an operator-reviewed HKD top-up a
   assert.equal(await b.p.evaluate(() => document.querySelector('main').scrollWidth <= innerWidth), true)
 })
 
+test('Chromium: format each receipt once and copy only the current response', async (t) => {
+  const { url, register } = await createTestMarket(t, { browser: true, live: false })
+  const { product } = await import('../src/packages/verification/market.mjs')
+  await product(await register('operator', true), { price: 11 })
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const p = await browser.newPage()
+  const field = (name) => p.getByLabel(name, { exact: true })
+  const button = (name) => p.getByRole('button', { name, exact: true })
+  const query = field('Parameter · q')
+  const result = p.getByTestId('result')
+  const submit = () =>
+    p.getByRole('region', { name: 'Try this API' }).locator('button[type="submit"]').click()
+  const copy = button('Copy response')
+  await p.goto(url)
+  await p.evaluate(() => {
+    window.formatted = []
+    const stringify = JSON.stringify
+    JSON.stringify = function (value, replacer, space) {
+      if (value?.product === 'places' && value.requestId && space === 2)
+        window.formatted.push(value.requestId)
+      return stringify(value, replacer, space)
+    }
+    navigator.clipboard.writeText = async (text) => {
+      window.copied = text
+    }
+  })
+  async function signIn(name) {
+    const user = await register(name)
+    await user.post('/api/me/trial', {}, 201)
+    const { key } = await user.post('/api/me/keys', { label: 'Local', currency: 'TST' }, 201)
+    await button('Sign in').first().click()
+    await field('Email').fill(user.email)
+    await field('Sign-in key').fill(user.loginKey)
+    await p.getByRole('dialog').getByRole('button', { name: 'Sign in', exact: true }).click()
+    await p.getByRole('link', { name: 'All APIs', exact: true }).click()
+    await p.getByRole('link', { name: 'Places', exact: true }).click()
+    await field('API key').fill(key)
+    assert.equal(await result.count(), 0)
+    assert.equal(await copy.count(), 0)
+  }
+  async function send(requestId, city) {
+    const json = { product: 'places', requestId, charged: 11, currency: 'TST', data: { city } }
+    const expected = JSON.stringify(json, null, 2)
+    await p.route('**/v1/places', (route) => route.fulfill({ json }), { times: 1 })
+    await query.fill(city)
+    await submit()
+    await result.filter({ hasText: city }).waitFor()
+    await query.fill('')
+    await query.pressSequentially('SanFrancisco')
+    assert.equal(await query.inputValue(), 'SanFrancisco')
+    assert.equal(await result.textContent(), expected)
+    await copy.click()
+    assert.equal(await p.evaluate(() => window.copied), expected)
+  }
+  await signIn('first')
+  await send('one', 'Paris')
+  await send('two', 'Tokyo')
+  assert.deepEqual(await p.evaluate(() => window.formatted), ['one', 'two'])
+  await button('Sign out').click()
+  await button('Sign in').first().waitFor()
+  await signIn('second')
+  await send('one', '北京')
+  await query.fill('Oslo')
+  await p.route('**/v1/places', (route) => route.abort('failed'), { times: 1 })
+  await submit()
+  await p
+    .getByRole('alert')
+    .filter({ hasText: /Connection lost/ })
+    .waitFor()
+  assert.equal(await result.count(), 0)
+  assert.equal(await copy.count(), 0)
+  await send('three', 'Oslo')
+  assert.deepEqual(await p.evaluate(() => window.formatted), ['one', 'two', 'one', 'three'])
+})
+
 test('Chromium: losing a paid response, reloading and hitting a temporary limit must preserve the original order', async (t) => {
   const { url, register, first, observed } = await createTestMarket(t, { browser: true, live: false })
   const { product } = await import('../src/packages/verification/market.mjs')
