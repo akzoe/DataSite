@@ -1,12 +1,11 @@
 # 深模块
 
-复制或删除 [example](example/index.ts) 即可。运行 `npm run lint:boundaries` 检查引用，`npm run test:packages` 测试公开行为。`npm run verify` 包含两项检查。
+复制或删除 [example](example/index.ts) 即可。运行 `npm run lint:boundaries` 检查引用，`npm run test:packages` 运行各包 `tests/` 下的公开行为测试。`npm run verify` 包含两项检查。
 
 ```text
 src/packages/example/
   index.ts               对外入口
   lib/impl.ts            私有实现
-  tests/example.test.ts  通过 ../index 测试
 ```
 
 1. **外部只引用包根文件。** 包是 `src/packages/` 的直接子目录。应用和其他包可引用 `index.ts`、`client.ts` 等多个小入口。禁止穿透任何子目录。避免用一个桶文件重新导出整个目录。

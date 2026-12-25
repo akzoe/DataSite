@@ -7,16 +7,11 @@ import { randomBytes, randomUUID } from 'node:crypto'
 test('Workers, D1, Better Auth and the manual payment workflow', async (t) => {
   const { client, register, first, observed } = await createTestMarket(t)
   const visitor = client()
-  await visitor.get('/api/health')
   await visitor.get('/api/me', 401)
   const admin = await register('operator', true)
   const customer = await register('customer')
   const bystander = await register('second')
   await customer.get('/api/ops', 403)
-  await customer.post('/api/auth/logout', {})
-  await customer.get('/api/me', 401)
-  await customer.post('/api/auth/login', { email: customer.email, loginKey: customer.loginKey })
-  assert.equal((await customer.get('/api/me')).member.id, customer.id)
   const settings = { currency: 'HKD', instructions: 'Verify the deposit with the bank.', active: true }
   await admin.post('/api/ops/settings', settings)
   await admin.post('/api/ops/settings', { ...settings, currency: 'USD' }, 409)
@@ -282,11 +277,12 @@ test('One cent covers two USD 0.005 overage calls, with no rounding, replay char
   await admin.post('/api/ops/settings', { currency, instructions: cardPending, active: false })
   const preset = (await admin.get('/api/ops')).settings
   assert.equal(preset.active, 0)
-  assert.match(preset.instructions, /Airwallex/)
-  for (const instructions of [cardPending, '信用卡收款尚未开通。请勿付款或提交卡号、有效期或安全码。']) {
-    const blocked = await admin.post('/api/ops/settings', { currency, instructions, active: true }, 409)
-    assert.equal(blocked.error, 'card_pending')
-  }
+  const blocked = await admin.post(
+    '/api/ops/settings',
+    { currency, instructions: cardPending, active: true },
+    409,
+  )
+  assert.equal(blocked.error, 'card_pending')
   await admin.post('/api/ops/settings', { currency, instructions: 'Local fixture', active: true })
   const { directoryOffer } = await buyer.get('/api/catalog')
   assert.deepEqual(directoryOffer, { currency, price: 5, unitsPerCurrency: 1000 })

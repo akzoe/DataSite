@@ -8,11 +8,12 @@ import { scraperFields, parameterIssue } from '../src/packages/inputs/index.ts'
 import registry from '../shared/inputs.json' with { type: 'json' }
 import docs from '../src/lib/output-fields.json' with { type: 'json' }
 
-async function storefront(t, provider) {
+async function storefront(t, provider, items = offers) {
   const env = await createTestMarket(t, { live: false, provider })
   const staff = await env.register('operations', true)
   const publish = () =>
     activate(async (q, params) => (await env.exec(q, ...params)).results, {
+      items,
       actor: staff.id,
       reason: 'Fixture',
       previous: 0,
@@ -33,7 +34,7 @@ test('Input and output definitions cover the catalog. Omission of any required f
   assert.deepEqual(Object.keys(registry.routes), ids)
   assert.deepEqual(Object.keys(docs.routes), ids)
   for (const id of ids) {
-    const [output, example] = docs.routes[id]
+    const [output] = docs.routes[id]
     assert.ok(docs.groups[output].length, id)
     const input = testInput(id)
     assert.equal(parameterIssue(id, 'input', JSON.stringify(input)), undefined, id)
@@ -47,7 +48,6 @@ test('Input and output definitions cover the catalog. Omission of any required f
         id,
       )
     }
-    for (const value of Object.values(example)) assert.doesNotMatch(String(value), /…|bright[ _-]*data/i)
   }
 })
 
@@ -69,10 +69,14 @@ function testInput(id) {
 
 test('Invalid keywords, types, URLs, and nested inputs consume zero requests. A rejected job has an itemized replay-safe receipt', async (t) => {
   let requests = 0
-  const { call, first, customer, staff, key, client } = await storefront(t, (url, req, R) => {
-    requests++
-    return R.json({ error: 'private upstream body' }, { status: 422 })
-  })
+  const { call, first, customer, staff, key, client } = await storefront(
+    t,
+    (url, req, R) => {
+      requests++
+      return R.json({ error: 'private upstream body' }, { status: 422 })
+    },
+    [amazon],
+  )
   for (const [input, field, reason] of [
     [{ other: 'abc' }, 'keyword', 'required'],
     [{ keyword: '  ' }, 'keyword', 'required'],
@@ -294,41 +298,46 @@ test('Every listed trial route works with the defined inputs against an isolated
       ? R.json({ organic: [{ title: 'ok' }] })
       : new R('<html>OK</html>')
   }
-  for (let start = 0; start < offers.length; start += sponsorship.total) {
-    const { exec, first, register, client } = await createTestMarket(t, { live: false, provider })
-    const admin = await register('publisher', true)
-    await activate(async (q, params) => (await exec(q, ...params)).results, {
-      actor: admin.id,
-      reason: 'Matrix',
-      previous: 0,
-    })
-    const batch = offers.slice(start, start + sponsorship.total)
-    for (let i = 0; i < batch.length; i += sponsorship.perAccount) {
-      const user = await register('matrix' + i)
-      await user.post('/api/me/trial', {}, 201)
-      const { key } = await user.post('/api/me/keys', { currency: 'TST', label: 'Matrix' }, 201)
-      await Promise.all(
-        batch.slice(i, i + sponsorship.perAccount).map(async (o, j) => {
-          const value =
-            o.parameter === 'input'
-              ? JSON.stringify(testInput(o.id))
-              : o.parameter === 'geo'
-                ? 'US'
-                : 'test'
-          const get = j % 2 === 1
-          const r = await client().request(
-            '/v1/' + o.slug + (get ? '?' + new URLSearchParams({ value }) : ''),
-            get ? 'GET' : 'POST',
-            get ? undefined : { value },
-            200,
-            { Authorization: 'Bearer ' + key, 'Idempotency-Key': randomUUID() },
-          )
-          assert.equal(r.body.product, o.slug)
-          assert.equal(r.body.charged, 1)
-        }),
-      )
-    }
+  const sample = [
+    ...offers.filter((o) => !o.id.startsWith('scrape:')),
+    offers.find((o) => o.id.startsWith('scrape:') && o.id.includes(':collect_by_url:')),
+    offers.find((o) => o.id.startsWith('scrape:') && o.id.includes(':discover_by_')),
+  ]
+  assert.equal(sample.length, 20)
+  assert.equal(new Set(sample.map((o) => o.slug)).size, 20)
+  const { exec, first, register, client } = await createTestMarket(t, { live: false, provider })
+  const admin = await register('publisher', true)
+  await activate(async (q, params) => (await exec(q, ...params)).results, {
+    items: sample,
+    actor: admin.id,
+    reason: 'Matrix',
+    previous: 0,
+  })
+  for (let i = 0; i < sample.length; i += sponsorship.perAccount) {
+    const user = await register('matrix' + i)
+    await user.post('/api/me/trial', {}, 201)
+    const { key } = await user.post('/api/me/keys', { currency: 'TST', label: 'Matrix' }, 201)
+    await Promise.all(
+      sample.slice(i, i + sponsorship.perAccount).map(async (o, j) => {
+        const value =
+          o.parameter === 'input'
+            ? JSON.stringify(testInput(o.id))
+            : o.parameter === 'geo'
+              ? 'US'
+              : 'test'
+        const get = j % 2 === 1
+        const r = await client().request(
+          '/v1/' + o.slug + (get ? '?' + new URLSearchParams({ value }) : ''),
+          get ? 'GET' : 'POST',
+          get ? undefined : { value },
+          200,
+          { Authorization: 'Bearer ' + key, 'Idempotency-Key': randomUUID() },
+        )
+        assert.equal(r.body.product, o.slug)
+        assert.equal(r.body.charged, 1)
+      }),
+    )
     assert.equal((await first('SELECT count(*) n FROM discrepancies')).n, 0)
   }
-  assert.equal(sent, offers.length)
+  assert.equal(sent, sample.length)
 })

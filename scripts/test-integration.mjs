@@ -9,7 +9,8 @@ const recovery = 'tests/faults.test.mjs'
 if (!files.includes(recovery)) throw Error('Missing recovery tests')
 
 process.env.DATASITE_FULL_DELAY = '1'
-const overlap = loadavg()[0] < availableParallelism() - 1
+const cpus = availableParallelism()
+const overlap = cpus >= 2 && (process.env.CI === 'true' || loadavg()[0] < cpus - 1)
 console.log(
   overlap ? 'Running recovery alongside the serial suite' : 'Limited capacity, running serially',
 )

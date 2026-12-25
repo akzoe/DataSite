@@ -4,18 +4,18 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-test('finishing recovery early never starts a second ordinary file in parallel', (t) => {
+function runnerSandbox(t, cpus, load) {
   mkdirSync('tmp', { recursive: true })
   const cwd = mkdtempSync('tmp/runner-')
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   mkdirSync(`${cwd}/tests`)
   writeFileSync(
-    `${cwd}/idle.mjs`,
+    `${cwd}/probe.mjs`,
     `
     import os from 'node:os'
     import { syncBuiltinESMExports } from 'node:module'
-    os.availableParallelism = () => 4
-    os.loadavg = () => [0, 0, 0]
+    os.availableParallelism = () => ${cpus}
+    os.loadavg = () => ${JSON.stringify(load)}
     syncBuiltinESMExports()
   `,
   )
@@ -35,6 +35,19 @@ test('finishing recovery early never starts a second ordinary file in parallel',
     `,
     )
   }
+  const run = (env = {}) => {
+    const merged = { ...process.env, DATASITE_FULL_DELAY: '0', CI: '', ...env }
+    delete merged.NODE_TEST_CONTEXT
+    return spawnSync(
+      process.execPath,
+      ['--import', './probe.mjs', resolve('scripts/test-integration.mjs')],
+      { cwd, env: merged, encoding: 'utf8', timeout: 15000 },
+    )
+  }
+  return { cwd, fixture, run }
+}
+
+function overlapFixtures(fixture) {
   fixture(
     'faults',
     `
@@ -59,18 +72,31 @@ test('finishing recovery early never starts a second ordinary file in parallel',
     mark('last')
   `,
   )
-  const env = { ...process.env, DATASITE_FULL_DELAY: '0' }
-  delete env.NODE_TEST_CONTEXT
-  const result = spawnSync(
-    process.execPath,
-    ['--import', './idle.mjs', resolve('scripts/test-integration.mjs')],
-    {
-      cwd,
-      env,
-      encoding: 'utf8',
-      timeout: 15000,
-    },
-  )
+}
+
+function assertOverlapped(result, cwd) {
   assert.equal(result.status, 0, result.error?.message ?? result.stdout + result.stderr)
   assert.ok(existsSync(`${cwd}/last`), 'last test was not executed')
+}
+
+test('finishing recovery early never starts a second ordinary file in parallel', (t) => {
+  {
+    const { cwd, fixture, run } = runnerSandbox(t, 4, [0, 0, 0])
+    overlapFixtures(fixture)
+    assertOverlapped(run(), cwd)
+  }
+  {
+    const { cwd, fixture, run } = runnerSandbox(t, 2, [50, 50, 50])
+    overlapFixtures(fixture)
+    assertOverlapped(run({ CI: 'true' }), cwd)
+  }
+  {
+    const { cwd, fixture, run } = runnerSandbox(t, 4, [50, 50, 50])
+    fixture('faults', `mark('faults')`)
+    fixture('only', `assert.ok(existsSync('faults')); mark('serial')`)
+    const result = run()
+    assert.equal(result.status, 0, result.error?.message ?? result.stdout + result.stderr)
+    assert.ok(existsSync(`${cwd}/serial`))
+    assert.match(result.stdout, /Limited capacity, running serially/)
+  }
 })

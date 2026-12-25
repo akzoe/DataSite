@@ -19,6 +19,4 @@ jobs:
           package-manager-cache: false
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run verify
-        env:
-          DATASITE_FULL_DELAY: '1'
+      - run: npm run verify:overlap
