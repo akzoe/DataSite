@@ -14,7 +14,7 @@ import { OperatorPanel } from '@/pages/Operations'
 import { str } from '@/packages/presentation/index'
 import { describe } from '@/packages/http/client'
 import { type Status } from '@/packages/store/models'
-import { type Profile } from '@/packages/profile/model'
+import { type SessionProfile } from '@/packages/profile/model'
 import {
   categories,
   scraperTabs,
@@ -54,7 +54,8 @@ function App() {
   const marketPage = marketSection(current)
   const admin = page === 'ops'
   const text = (english: string, chinese: string) => (admin ? chinese : english)
-  const [profile, who] = useState<Profile | null>(null)
+  const [profile, who] = useState<SessionProfile | null>(null)
+  const fullProfile = profile && 'next' in profile ? profile : null
   const [status, setStatus] = useState<Status>()
   const [store, setStore] = useState<Market>()
   const [storefront] = useState(() => createStorefront())
@@ -366,7 +367,7 @@ function App() {
           <Suspense fallback={<p role="status">Loading page…</p>}>
             <Trust key={location.href} page={info} />
           </Suspense>
-        ) : !status || (needsMarket && !store) ? (
+        ) : !status || (needsMarket && !store) || (page === 'dashboard' && profile && !fullProfile) ? (
           !error && (
             <div role="status" aria-label={text('Loading', '正在加载')} className="space-y-6">
               <div className="h-72 rounded-lg bg-subtle" />
@@ -415,7 +416,7 @@ function App() {
             role={profile.member.role!}
             refresh={refresh}
           />
-        ) : page === 'dashboard' && profile ? (
+        ) : page === 'dashboard' && fullProfile ? (
           <Suspense fallback={<p role="status">Loading dashboard…</p>}>
             <Dashboard
               order={current.order}
@@ -423,8 +424,8 @@ function App() {
               start={start}
               quota={common.quota}
               path={current.path}
-              key={profile.member.id}
-              profile={profile}
+              key={fullProfile.member.id}
+              profile={fullProfile}
               refresh={refresh}
             />
           </Suspense>
