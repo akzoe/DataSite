@@ -3,16 +3,20 @@ import { test } from 'node:test'
 import 'tsx/esm'
 import reference from '../src/lib/output-fields.json' with { type: 'json' }
 
-test('shared billing labels and errors switch languages on each route change', async (t) => {
-  const { amount } = await import('../src/packages/money/index.ts')
-  const { stateName } = await import('../src/packages/presentation/index.ts')
-  const { messages } = await import('../src/packages/presentation/messages.ts')
+function setRoute(t, hash) {
   const previous = globalThis.location
   t.after(() => {
     if (previous === undefined) delete globalThis.location
     else globalThis.location = previous
   })
-  globalThis.location = { pathname: '/', hash: '#ops/orders' }
+  globalThis.location = { pathname: '/', hash }
+}
+
+test('shared billing labels and errors switch languages on each route change', async (t) => {
+  const { amount } = await import('../src/packages/money/index.ts')
+  const { stateName } = await import('../src/packages/presentation/index.ts')
+  const { messages } = await import('../src/packages/presentation/messages.ts')
+  setRoute(t, '#ops/orders')
   assert.equal(amount(100, 'TST'), '1.00 测试点')
   assert.equal(stateName('approved'), '已入账')
   assert.match(messages.rate_limited, /请求太频繁/)
@@ -20,6 +24,55 @@ test('shared billing labels and errors switch languages on each route change', a
   assert.equal(amount(100, 'TST'), '1.00 test credit')
   assert.equal(stateName('approved'), 'Credited')
   assert.match(messages.rate_limited, /Too many requests/)
+})
+
+test('a list of 50 orders shares one date formatter', async (t) => {
+  const { when } = await import('../src/packages/presentation/index.ts')
+  setRoute(t, '#dashboard/calls')
+  const direct = t.mock.method(Date.prototype, 'toLocaleString')
+  const formats = t.mock.method(Intl, 'DateTimeFormat')
+  for (let i = 0; i < 50; i++) when(1710000000 + i)
+  assert.equal(direct.mock.callCount() + formats.mock.callCount(), 1)
+})
+
+test('order times follow route changes, daylight saving and the next render’s local zone', async (t) => {
+  const { when } = await import('../src/packages/presentation/index.ts')
+  setRoute(t, '#dashboard/calls')
+  const previous = process.env.TZ
+  t.after(() => {
+    if (previous === undefined) delete process.env.TZ
+    else process.env.TZ = previous
+  })
+  const times = [
+    Date.parse('2024-03-10T06:59:59Z'),
+    Date.parse('2024-03-10T07:00:00Z'),
+    Date.parse('2024-11-03T05:59:59Z'),
+    Date.parse('2024-11-03T06:00:00Z'),
+    0,
+    NaN,
+    Infinity,
+    9e15,
+  ]
+  for (const timeZone of ['America/New_York', 'Asia/Hong_Kong']) {
+    process.env.TZ = timeZone
+    for (const hash of ['#dashboard/calls', '#ops/orders', '#dashboard/calls']) {
+      globalThis.location.hash = hash
+      const admin = hash === '#ops/orders'
+      for (const ms of times) {
+        const expected = new Date(ms).toLocaleString(admin ? 'zh-CN' : 'en-US', {
+          timeZone,
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: !admin,
+        })
+        assert.equal(when(ms / 1000), expected)
+      }
+    }
+    await Promise.resolve()
+  }
 })
 
 test('all published response fields have English display labels', async () => {
