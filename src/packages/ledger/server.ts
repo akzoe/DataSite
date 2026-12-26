@@ -7,6 +7,7 @@ function reconciliationRows(db: D1Database, kind: 'issues' | 'holds', after?: z.
     return sql(
       db,
       `SELECT id,slug,currency,price,created_at FROM calls WHERE state='reserved'
+    AND created_at<=(SELECT max(created_at) FROM calls WHERE state='reserved')
     ${after ? 'AND (created_at,id)>(?,?)' : ''} ORDER BY created_at,id LIMIT 51`,
       ...(after ? [after.time, after.id] : []),
     )
