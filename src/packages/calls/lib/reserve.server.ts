@@ -33,8 +33,9 @@ export async function reserveCall(c: Ctx) {
     sql(
       db,
       `SELECT id,currency,price,state,fingerprint,failure,sponsored,points,
-    ${retainedResult} AS result FROM calls
+    CASE WHEN fingerprint=? THEN ${retainedResult} END AS result FROM calls
     WHERE user_id=? AND currency=? AND nonce=?`,
+      fingerprint,
       uid,
       unit,
       idempotency,
