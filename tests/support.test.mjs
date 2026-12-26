@@ -168,6 +168,10 @@ test('Contact queue paginates beyond 30, links only owned orders, supports claim
   for (let i = 0; i < 32; i++)
     await client().post('/api/contact', { ...message, orderId: undefined }, 201)
   const path = '/api/ops/inbox'
+  await client().post(path, { state: 'any' }, 401)
+  await other.post(path, {}, 403)
+  await admin.post(path, { after: { time: 0, id: 'invalid' } }, 400)
+  for (const query of [id, orderId]) assert.equal((await admin.post(path, { query })).items[0].id, id)
   const initial = await admin.post(path, {})
   const rest = await admin.post(path, { after: initial.next })
   assert.equal(initial.items.length, 30)
@@ -206,7 +210,37 @@ test('Contact queue paginates beyond 30, links only owned orders, supports claim
   assert.equal((await first('SELECT count(*) n FROM discrepancies')).n, 0)
 })
 
-test('Closed inbox skips unrelated rows on first page, at the cursor and on exact misses', async (t) => {
+test('Open and unfiltered inbox pages keep same-second order after an expired cursor', async (t) => {
+  const { client, register, exec } = await createTestMarket(t)
+  const admin = await register('staff', true)
+  const path = '/api/ops/inbox'
+  const guest = client()
+  const ids = []
+  for (let i = 0; i < 34; i++) {
+    const message = { topic: '其他', email: 'guest@example.org', message: `Case ${i}` }
+    ids.push((await guest.post('/api/contact', message, 201)).id)
+  }
+  ids.sort()
+  const expired = ids.pop()
+  await exec(
+    `UPDATE contact_messages SET created_at=unixepoch()-CASE WHEN id=? THEN 90*86400 ELSE 0 END,
+      handled_at=CASE WHEN id=? THEN 0 END`,
+    expired,
+    ids[1],
+  )
+  for (const state of ['open', 'any']) {
+    const page = await admin.post(path, { state, after: { id: expired, time: 0 } })
+    if (state === 'open') assert.deepEqual(await admin.get(path), page.items)
+    const last = await admin.post(path, { state, after: page.next })
+    assert.deepEqual(
+      [...page.items, ...last.items].map((m) => m.id),
+      state === 'open' ? ids.filter((id) => id !== ids[1]) : ids,
+    )
+    assert.equal(last.next, null)
+  }
+})
+
+async function inboxReadChecks(t, state) {
   const { exec, first } = await createTestMarket(t)
   const { inbox } = await import('../src/packages/support/server.ts')
   const app = new Hono().post('/', inbox)
@@ -221,7 +255,7 @@ test('Closed inbox skips unrelated rows on first page, at the cursor and on exac
     const request = new Request('https://example.test/', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ state: 'closed', ...filters }),
+      body: JSON.stringify({ state, ...filters }),
     })
     const response = await app.fetch(request, { DB })
     assert.deepEqual(await response.json(), { items: [], next: null })
@@ -229,13 +263,32 @@ test('Closed inbox skips unrelated rows on first page, at the cursor and on exac
   }
   await exec(`WITH RECURSIVE gen(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM gen WHERE i<1000)
     INSERT INTO contact_messages(id,payload) SELECT printf('00000000-0000-4000-8000-%012d',i),'' FROM gen`)
+  const end = () => first('SELECT id,created_at AS time FROM contact_messages ORDER BY id DESC LIMIT 1')
+  async function checkExpiredTies() {
+    await exec('UPDATE contact_messages SET created_at=unixepoch()-90*86400')
+    await check({ after: { id: '00000000-0000-4000-8000-000000000000', time: 0 } })
+  }
+  return { exec, end, check, checkExpiredTies }
+}
+
+for (const state of ['open', 'any']) {
+  test(`${state} inbox skips earlier rows on later pages and exact misses`, async (t) => {
+    const { exec, end, check, checkExpiredTies } = await inboxReadChecks(t, state)
+    if (state === 'any') await exec('UPDATE contact_messages SET created_at=created_at+rowid-1000')
+    await check({ after: await end() })
+    await check({ query: randomUUID() })
+    await checkExpiredTies()
+  })
+}
+
+test('Closed inbox skips unrelated rows on first page, at the cursor and on exact misses', async (t) => {
+  const { exec, end, check, checkExpiredTies } = await inboxReadChecks(t, 'closed')
   await check({})
   await exec('UPDATE contact_messages SET handled_at=unixepoch()')
-  const after = await first(
-    'SELECT id,created_at AS time FROM contact_messages ORDER BY id DESC LIMIT 1',
-  )
+  const after = await end()
   await check({ after })
   await check({ query: randomUUID() })
+  await checkExpiredTies()
   await exec('UPDATE contact_messages SET created_at=unixepoch()-91*86400')
   await check({ after: { ...after, time: 0 } })
 })
