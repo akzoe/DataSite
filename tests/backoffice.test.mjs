@@ -180,6 +180,109 @@ test('Chromium: monthly statement download, customer controls, verified costs, a
   await fit()
 })
 
+test('Chromium: editing order filters leaves rows and pagination on the submitted search', async (t) => {
+  const { url, register } = await createTestMarket(t, { browser: true, live: false })
+  const page = await openBrowser(t)
+  function observeOrderReads() {
+    const json = Response.prototype.json
+    window.orderReads = 0
+    Response.prototype.json = async function () {
+      const data = await json.call(this)
+      if (this.url.endsWith('/history')) {
+        data.items = data.items.map((order) => ({
+          ...order,
+          get nonce() {
+            window.orderReads++
+            return order.nonce
+          },
+        }))
+      }
+      return data
+    }
+  }
+  const after = { id: 'sample', time: 1735200000 }
+  for (const operator of [false, true]) {
+    const account = await register(operator ? 'orderstaff' : 'orderbuyer', operator)
+    const start = operator ? 'ops/orders?customer=buyer' : 'dashboard/calls?slug=try-google'
+    const { p, field, click, show } = await page(url + '/#' + start, 1280, account)
+    await show(operator ? '没有匹配的订单' : 'No matching orders')
+    await p.addInitScript(observeOrderReads)
+    const reads = () => p.evaluate(() => window.orderReads)
+    const clock = await p.context().newCDPSession(p)
+    await clock.send('Emulation.setTimezoneOverride', { timezoneId: 'UTC' })
+    const requests = []
+    const path = operator ? '/api/ops/history' : '/api/me/history'
+    let offline = true
+    await p.route(url + path, (route) => {
+      const body = route.request().postDataJSON()
+      requests.push(body)
+      if (body.after && offline) {
+        offline = false
+        return route.abort()
+      }
+      const nonce = body.after ? 'older-order' : body.query === 'places' ? 'new-order' : 'first-order'
+      const row = {
+        id: body.after ? 'older' : after.id,
+        created_at: after.time,
+        title: 'Places',
+        state: 'succeeded',
+        charged: 3,
+        currency: 'TST',
+        nonce,
+      }
+      return route.fulfill({ json: { items: [row], next: body.after ? null : after } })
+    })
+    const query = field(operator ? '查找订单' : 'Search orders')
+    const scope = field('限定客户 ID')
+    const unit = field('限定币种')
+    await p.reload()
+    await show('first-order')
+    const rendered = await reads()
+    assert.ok(rendered > 0)
+    assert.equal(await query.inputValue(), operator ? '' : 'try-google')
+    await query.fill('  /v1/')
+    await query.pressSequentially('places  ')
+    if (operator) {
+      assert.equal(await scope.inputValue(), 'buyer')
+      await scope.fill('  other  ')
+      await unit.selectOption('TST')
+    }
+    assert.equal(await reads(), rendered)
+    assert.deepEqual(requests, [operator ? { query: '', customer: 'buyer' } : { query: 'try-google' }])
+    await query.press('Enter')
+    await show('new-order')
+    await show(operator ? '成功' : 'Succeeded')
+    await show('08:00:00')
+    const filter = operator ? { query: 'places', customer: 'other', unit: 'TST' } : { query: 'places' }
+    assert.deepEqual(requests.at(-1), filter)
+    await query.fill('draft')
+    if (operator) await unit.selectOption('USD')
+    const next = operator ? '下一页' : 'Next'
+    await clock.send('Emulation.setTimezoneOverride', { timezoneId: 'America/New_York' })
+    await click(next)
+    await show(operator ? '网络中断' : 'Connection lost')
+    await show('03:00:00')
+    await click(next)
+    await show('older-order')
+    assert.deepEqual(requests.slice(2), [
+      { ...filter, after },
+      { ...filter, after },
+    ])
+    assert.equal(await query.inputValue(), 'draft')
+    if (operator) assert.equal(await unit.inputValue(), 'USD')
+    await click(operator ? '上一页' : 'Previous')
+    await show('new-order')
+    await click(operator ? '清除' : 'Clear')
+    await show(operator ? 'first-order' : 'No API calls yet')
+    assert.equal(await query.inputValue(), '')
+    if (operator) {
+      assert.equal(await scope.inputValue(), '')
+      assert.equal(await unit.inputValue(), '')
+      assert.deepEqual(requests.at(-1), { query: '' })
+    }
+  }
+})
+
 test('Chromium: one operation with two selectable offers and stable trial and paid URLs', async (t) => {
   const { admin, google, url, first } = await sample(t, true)
   const currency = 'USD'

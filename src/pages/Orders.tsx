@@ -5,7 +5,7 @@ import { ArrowLeft, RefreshCw, Search } from 'lucide-react'
 import { CopyValue, Empty, Feedback, Form, Panel, State, Table, Title } from '@/components/shared'
 import { amount } from '@/packages/money/index'
 import { messages } from '@/packages/presentation/messages'
-import { isAdminPage, when } from '@/packages/presentation/index'
+import { isAdminPage, str, when } from '@/packages/presentation/index'
 import { describe } from '@/packages/http/client'
 import { type Call, type Cursor, type Order, type Page } from '@/packages/orders/models'
 import { type Entry } from '@/packages/ledger/models'
@@ -135,9 +135,7 @@ export function OrderSearch({
     customer: initial,
     unit: '',
   })
-  const [text, edit] = useState(initialQuery)
-  const [scope, scopeTo] = useState(initial)
-  const [currency, choose] = useState('')
+  const [formKey, resetForm] = useState(0)
   const filtered = !!(search || customer || unit)
   const [results, list] = useState<Page<Call>>()
   const [error, warn] = useState('')
@@ -158,12 +156,12 @@ export function OrderSearch({
     }
   }, [search, operator, first, attempt, filtered, customer, unit])
   const data = !filtered && first ? first : results
-  function find(q: string, clear = false) {
+  function find(form = new FormData()) {
     set({
-      search: q,
+      search: str(form, 'query').replace(/^\/v1\//, ''),
       attempt: attempt + 1,
-      customer: clear ? '' : scope.trim(),
-      unit: clear ? '' : currency,
+      customer: str(form, 'customer'),
+      unit: str(form, 'unit'),
     })
     list(undefined)
     warn('')
@@ -171,10 +169,11 @@ export function OrderSearch({
   return (
     <>
       <form
+        key={formKey}
         className="flex flex-wrap gap-2 px-5 pb-4 pt-2"
         onSubmit={(e) => {
           e.preventDefault()
-          find(text.trim().replace(/^\/v1\//, ''))
+          find(new FormData(e.currentTarget))
         }}
       >
         <input
@@ -183,8 +182,8 @@ export function OrderSearch({
           aria-label={operator ? '查找订单' : 'Search orders'}
           maxLength={200}
           autoComplete="off"
-          value={text}
-          onChange={(e) => edit(e.target.value)}
+          name="query"
+          defaultValue={search}
           placeholder={operator ? '订单编号、请求编号或接口路径' : 'Order ID, request ID, or API path'}
         />
         {operator && (
@@ -195,15 +194,10 @@ export function OrderSearch({
               placeholder="限定客户 ID（可选）"
               maxLength={128}
               autoComplete="off"
-              value={scope}
-              onChange={(e) => scopeTo(e.target.value)}
+              name="customer"
+              defaultValue={customer}
             />
-            <select
-              className="input basis-32"
-              aria-label="限定币种"
-              value={currency}
-              onChange={(e) => choose(e.target.value)}
-            >
+            <select className="input basis-32" aria-label="限定币种" name="unit" defaultValue={unit}>
               <option value="">全部币种</option>
               {['TST', 'USD', 'HKD', 'CNY', 'EUR', 'GBP', 'SGD'].map((v) => (
                 <option key={v} value={v}>
@@ -222,10 +216,8 @@ export function OrderSearch({
             type="button"
             className="btn btn-ghost"
             onClick={() => {
-              edit('')
-              scopeTo('')
-              choose('')
-              find('', true)
+              resetForm(formKey + 1)
+              find()
             }}
           >
             {operator ? '清除' : 'Clear'}
