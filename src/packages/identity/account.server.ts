@@ -60,14 +60,13 @@ account.get('/account', async (c) => {
 })
 account.post('/sessions/end', async (c) => {
   const { id } = await body(c, z.strictObject({ id: z.string().min(1).max(128).optional() }))
-  const deleted = await sql(
-    c.env.DB,
-    `DELETE FROM session WHERE user_id=? AND id<>? AND (? IS NULL OR id=?)`,
-    c.var.member.id,
-    c.var.sessionId,
-    id ?? null,
-    id ?? null,
-  ).run()
+  const { member, sessionId } = c.var
+  const query = 'DELETE FROM session WHERE user_id=? AND id<>?'
+  const statement =
+    id === undefined
+      ? sql(c.env.DB, query, member.id, sessionId)
+      : sql(c.env.DB, `${query} AND id=?`, member.id, sessionId, id)
+  const deleted = await statement.run()
   return c.json({ ended: deleted.meta.changes })
 })
 account.post('/recovery', async (c) => {
