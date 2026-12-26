@@ -82,7 +82,10 @@ export async function readDemand(c: Ctx) {
   return c.json((await c.env.DB.prepare('SELECT * FROM offer_demand ORDER BY price').all()).results)
 }
 
-export const surveyEligibility = `EXISTS(SELECT 1 FROM directory_eligible WHERE user_id=?1) AS directory_eligible,
+export const surveyEligibility = `CASE
+        WHEN EXISTS(SELECT 1 FROM calls INDEXED BY sponsored_attempts WHERE user_id=?1 AND sponsored=1)
+        THEN EXISTS(SELECT 1 FROM directory_eligible WHERE user_id=?1)
+        ELSE 0 END AS directory_eligible,
       EXISTS(SELECT 1 FROM trial_audience a, directory_window w WHERE user_id=?1 AND cohort='unverified' AND unixepoch()>=w.starts AND unixepoch()<w.ends) AS observing,
       EXISTS(SELECT 1 FROM trial_eligible WHERE user_id=?1) AS eligible`
 export function surveyFlags(row: Record<string, unknown> | undefined, collecting: boolean) {
