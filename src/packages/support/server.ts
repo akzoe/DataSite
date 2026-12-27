@@ -43,18 +43,18 @@ const schema = z.strictObject({
 export async function inbox(c: Ctx) {
   const legacy = c.req.method === 'GET'
   const { after, query, state } = legacy ? schema.parse({}) : await body(c, schema)
-  const condition =
-    state === 'any' ? '1' : state === 'open' ? 'm.handled_at IS NULL' : 'm.handled_at IS NOT NULL'
-  // Seek contact_queue from the later of the cursor and cutoff. Exact searches need the ID indexes.
-  const closedList = state === 'closed' && !query
   const cutoff = `unixepoch()-${lifetime}`
   const recent = `m.created_at>${cutoff}`
-  const start = closedList ? `max(?,${cutoff})` : '?'
+  // Timestamps are whole seconds. Seek past all expired ties without skipping IDs in the next second.
+  const start = query ? '?' : `max(?,${cutoff}+0.5)`
   const cursor = after ? `AND (m.created_at,m.id)>(${start},?)` : ''
-  const match = query ? 'AND (m.id=? OR m.order_id=?)' : ''
-  const where = closedList
-    ? `(m.handled_at IS NULL)=0 ${cursor} AND ${recent}`
-    : `${condition} AND ${recent} ${match} ${cursor}`
+  // Lists seek from the cursor first. Exact searches need the ID indexes, not contact_queue.
+  const queue = state === 'any' ? '1' : `(m.handled_at IS NULL)=${state === 'open' ? 1 : 0}`
+  const condition =
+    state === 'any' ? '1' : state === 'open' ? 'm.handled_at IS NULL' : 'm.handled_at IS NOT NULL'
+  const where = query
+    ? `${condition} AND ${recent} AND (m.id=? OR m.order_id=?) ${cursor}`
+    : `${queue} ${cursor} AND ${recent}`
   const rows = await sql(
     c.env.DB,
     `SELECT m.id,m.order_id,m.revision,m.created_at,m.handled_at,m.payload,m.owner,u.name AS assigned
