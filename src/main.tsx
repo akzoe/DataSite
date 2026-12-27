@@ -1,6 +1,15 @@
 import { useInterest } from '@/packages/demand/client'
 import { requiresCatalog, createStorefront } from '@/packages/store/session'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  type ComponentType,
+  type ReactNode,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { createRoot } from 'react-dom/client'
 import { ChevronRight, LogOut } from 'lucide-react'
 import { Restore } from '@/components/Account'
@@ -35,9 +44,55 @@ import {
   confirmRegistration,
   type Prepared,
 } from '@/packages/identity/client'
-const Dashboard = lazy(() => import('@/pages/Dashboard'))
+
+function DownloadError() {
+  return (
+    <div className="space-y-3">
+      <p role="alert">Could not load this page. Check your connection and reload.</p>
+      <button className="btn btn-outline" onClick={() => location.reload()}>
+        Reload page
+      </button>
+    </div>
+  )
+}
+
+function lazyPage<P extends object>(load: () => Promise<{ default: ComponentType<P> }>) {
+  let pending: ReturnType<typeof load>
+  const Page = lazy(() => (pending = load().catch(() => ({ default: DownloadError }))))
+  return [Page, () => pending] as const
+}
+
+function PageBoundary({
+  name,
+  initial,
+  children,
+}: {
+  name: string
+  initial?: () => Promise<unknown>
+  children: ReactNode
+}) {
+  const [, wake] = useState(false)
+  const loading = useCallback(() => {
+    if (!initial) return
+    let active = true
+    initial().then(() => {
+      if (active) wake(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [initial])
+  const fallback = (
+    <p role="status" ref={loading}>
+      Loading {name}…
+    </p>
+  )
+  return <Suspense fallback={fallback}>{children}</Suspense>
+}
+
+const [Dashboard, dashboardReady] = lazyPage(() => import('@/pages/Dashboard'))
 const Trust = lazy(() => import('@/pages/Trust'))
-const Workspace = lazy(() => import('@/pages/Workspace'))
+const [Workspace, workspaceReady] = lazyPage(() => import('@/pages/Workspace'))
 const initialDescription = document.querySelector<HTMLMetaElement>('meta[name=description]')!.content
 
 const adminDescription =
@@ -49,6 +104,7 @@ function marketSection({ path, section }: ReturnType<typeof route>) {
 
 function App() {
   const [current, navigate] = useState(route)
+  const [first] = useState(current)
   const previous = useRef(location.href)
   const page = current.section
   const marketPage = marketSection(current)
@@ -363,9 +419,9 @@ function App() {
           </div>
         )}
         {info ? (
-          <Suspense fallback={<p role="status">Loading page…</p>}>
+          <PageBoundary name="page">
             <Trust key={location.href} page={info} />
-          </Suspense>
+          </PageBoundary>
         ) : !status || (needsMarket && !store) ? (
           !error && (
             <div role="status" aria-label={text('Loading', '正在加载')} className="space-y-6">
@@ -378,9 +434,9 @@ function App() {
             </div>
           )
         ) : operation ? (
-          <Suspense fallback={<p role="status">Loading API details…</p>}>
+          <PageBoundary name="API details" initial={current === first ? workspaceReady : undefined}>
             <Workspace {...common} op={operation} market={store!} key={operation.href} />
-          </Suspense>
+          </PageBoundary>
         ) : site ? (
           <SitePage {...common} site={site} />
         ) : detail || title === undefined ? (
@@ -416,7 +472,7 @@ function App() {
             refresh={refresh}
           />
         ) : page === 'dashboard' && profile ? (
-          <Suspense fallback={<p role="status">Loading dashboard…</p>}>
+          <PageBoundary name="dashboard" initial={current === first ? dashboardReady : undefined}>
             <Dashboard
               order={current.order}
               market={store}
@@ -427,7 +483,7 @@ function App() {
               profile={profile}
               refresh={refresh}
             />
-          </Suspense>
+          </PageBoundary>
         ) : (
           <Catalog {...common} market={store!} current={current} />
         )}
