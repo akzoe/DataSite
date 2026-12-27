@@ -84,7 +84,10 @@ export async function readDemand(c: Ctx) {
 
 export const surveyEligibility = `EXISTS(SELECT 1 FROM directory_eligible WHERE user_id=?1) AS directory_eligible,
       EXISTS(SELECT 1 FROM trial_audience a, directory_window w WHERE user_id=?1 AND cohort='unverified' AND unixepoch()>=w.starts AND unixepoch()<w.ends) AS observing,
-      EXISTS(SELECT 1 FROM trial_eligible WHERE user_id=?1) AS eligible`
+      CASE
+        WHEN EXISTS(SELECT 1 FROM trial_window WHERE unixepoch()>=starts AND unixepoch()<ends)
+        THEN EXISTS(SELECT 1 FROM trial_eligible WHERE user_id=?1)
+        ELSE 0 END AS eligible`
 export function surveyFlags(row: Record<string, unknown> | undefined, collecting: boolean) {
   return {
     trialFeedback: collecting && row?.eligible === 1,
