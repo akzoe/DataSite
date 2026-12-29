@@ -1,0 +1,38 @@
+name: Verify
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [api, browser]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      # Start the recovery clock on the API runner without waiting for Chromium.
+      - name: Check types, module boundaries and packages
+        if: matrix.shard == 'browser'
+        run: |
+          npm run types
+          npm run typecheck
+          npm run lint:boundaries
+          npm run test:packages
+          node --test scripts/ci-shard.test.mjs
+      - name: Install Chromium
+        if: matrix.shard == 'browser'
+        run: npx --no-install playwright install --with-deps --only-shell chromium
+      - run: npm run build
+      - run: node scripts/ci-shard.mjs ${{ matrix.shard }}
