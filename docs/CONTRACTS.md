@@ -48,3 +48,5 @@
 2. 定位单项用 `npm run build && node --test tests/delivery.test.mjs`，按上文替换路径。[夹具](../src/packages/verification/market.mjs)读取构建产物，用临时 D1、按序迁移和模拟上游。验证新守护时在副本只破坏一个条件，确认命中目标断言，再恢复并测相邻合法输入。
 3. 最终运行 `npm test`。它重建后串行发现 `tests/*.test.mjs`。核对目标用例确实运行、零失败、无意外跳过且退出码为 0。失败时保留脱敏输入、首个断言和版本，区分环境故障与业务回归。修复后重跑原命令。发布另走[完整验证](../README.md#开发与复测)和[发布与回退](OPERATIONS.md#发布与回退)。本地通过无法证明实网交付、生产迁移或正式收款可用。
 4. 行为变动同步对应章节和用户说明。等价改写只修失效引用。新事故或重要决策按问题合并到[开发记录](CHECKPOINT.md)，写明版本、前后结果、证据、未验项与恢复点。事实未变不追加记录。清理本次临时副本。
+
+[PR 验证](../.github/workflows/verify.yml)在两台独立的 Ubuntu 运行器上各构建一次，两项都须通过。`browser` 负责类型、边界、包测试、分片回归和 Chromium；`api` 在完整目录等测试旁单独运行 `faults`，强制实等 121 秒。每组内部串行。新建 `tests/*.test.mjs` 默认归入 `api`；需要 Chromium 的文件加入[分片脚本](../scripts/ci-shard.mjs)的 `browserFiles`。本地先 `npm run build`，再分别运行 `node scripts/ci-shard.mjs api` 和 `node scripts/ci-shard.mjs browser` 即可复现集成部分。日常 `npm test` 和发布验收命令不变。
