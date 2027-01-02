@@ -12,7 +12,7 @@ export async function issueKey(c: Ctx) {
   const saved = await sql(
     c.env.DB,
     `INSERT INTO api_keys(id,user_id,label,prefix,digest,currency)
-    SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM api_keys WHERE user_id=? AND revoked_at IS NULL)<12
+    SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM api_keys WHERE user_id=? AND (revoked_at IS NULL)=1)<12
     AND (?='TST' OR EXISTS (SELECT 1 FROM settings WHERE currency=? AND active=1)) RETURNING id`,
     id,
     uid,
